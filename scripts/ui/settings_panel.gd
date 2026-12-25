@@ -1,0 +1,102 @@
+class_name SettingsPanel
+extends Control
+## Ayarlar: kayıt, gölge/FPS seçenekleri, yardım metni ve ilerlemeyi sıfırlama.
+
+signal save_pressed
+signal reset_pressed
+signal shadows_toggled(enabled: bool)
+signal fps_toggled(enabled: bool)
+
+var confirm_row: HBoxContainer
+var reset_button: Button
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	_build()
+
+func _build() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.05, 0.62)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	var panel := UITheme.make_panel(UITheme.BG, 18)
+	panel.custom_minimum_size = Vector2(760.0, 560.0)
+	center.add_child(panel)
+	var box := UITheme.vbox(12)
+	UITheme.margin(panel, 22).add_child(box)
+
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	header.add_child(UITheme.make_title(Loc.t("settings_title"), 30))
+	header.add_child(UITheme.spacer())
+	var close_button := UITheme.make_button(Loc.t("btn_close"), 18, false, 110.0)
+	close_button.pressed.connect(close)
+	header.add_child(close_button)
+
+	var shadows := CheckButton.new()
+	shadows.text = Loc.t("settings_shadows")
+	shadows.button_pressed = true
+	shadows.add_theme_font_size_override("font_size", 19)
+	shadows.toggled.connect(func(v: bool) -> void: shadows_toggled.emit(v))
+	box.add_child(shadows)
+
+	var fps := CheckButton.new()
+	fps.text = Loc.t("settings_fps")
+	fps.button_pressed = false
+	fps.add_theme_font_size_override("font_size", 19)
+	fps.toggled.connect(func(v: bool) -> void: fps_toggled.emit(v))
+	box.add_child(fps)
+
+	box.add_child(UITheme.make_label(Loc.t("settings_language"), 17, UITheme.TEXT_DIM))
+
+	var help_title := UITheme.make_label(Loc.t("help_title"), 22, UITheme.TEXT)
+	box.add_child(help_title)
+	var help := UITheme.make_label(Loc.t("help_body"), 16, UITheme.TEXT_DIM)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(help)
+
+	box.add_child(UITheme.spacer())
+
+	var save_button := UITheme.make_button(Loc.t("btn_save"), 19, true, 220.0)
+	save_button.pressed.connect(func() -> void: save_pressed.emit())
+	box.add_child(save_button)
+
+	reset_button = UITheme.make_button(Loc.t("btn_reset"), 18, false, 220.0)
+	reset_button.pressed.connect(_ask_reset)
+	box.add_child(reset_button)
+
+	confirm_row = HBoxContainer.new()
+	confirm_row.add_theme_constant_override("separation", 10)
+	confirm_row.visible = false
+	box.add_child(confirm_row)
+	confirm_row.add_child(UITheme.make_label(Loc.t("settings_reset_confirm"), 16, UITheme.BAD))
+	confirm_row.add_child(UITheme.spacer())
+	var yes := UITheme.make_button(Loc.t("settings_reset_yes"), 17, true, 150.0)
+	yes.pressed.connect(func() -> void:
+		confirm_row.visible = false
+		reset_pressed.emit()
+	)
+	confirm_row.add_child(yes)
+	var no := UITheme.make_button(Loc.t("settings_reset_no"), 17, false, 120.0)
+	no.pressed.connect(func() -> void: confirm_row.visible = false)
+	confirm_row.add_child(no)
+
+func _ask_reset() -> void:
+	confirm_row.visible = not confirm_row.visible
+
+func open() -> void:
+	confirm_row.visible = false
+	visible = true
+
+func close() -> void:
+	visible = false
+
+func is_open() -> bool:
+	return visible

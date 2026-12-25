@@ -1,0 +1,140 @@
+class_name UIRoot
+extends CanvasLayer
+## Tüm arayüzü kurar ve olaylara bağlar. Paneller, joystick ve bildirimler burada.
+
+signal placement_confirm_pressed
+signal placement_rotate_pressed
+signal placement_cancel_pressed
+signal save_requested
+signal reset_requested
+
+var hud: GameHUD
+var joystick: VirtualJoystick
+var shop: ShopPanel
+var salon: SalonPanel
+var businesses: BusinessPanel
+var quest_panel: QuestPanel
+var settings: SettingsPanel
+var placement_bar: PlacementBar
+var toast_box: VBoxContainer
+
+var equipment_manager: EquipmentManager = null
+var customer_manager: CustomerManager = null
+var sun: DirectionalLight3D = null
+
+var _root: Control
+
+func _ready() -> void:
+	_build()
+	_connect_events()
+
+func _build() -> void:
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+
+	hud = GameHUD.new()
+	hud.customer_manager = customer_manager
+	_root.add_child(hud)
+
+	joystick = VirtualJoystick.new()
+	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick.offset_left = 26.0
+	joystick.offset_top = -306.0
+	joystick.offset_right = 306.0
+	joystick.offset_bottom = -26.0
+	_root.add_child(joystick)
+
+	toast_box = VBoxContainer.new()
+	toast_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	toast_box.offset_left = -320.0
+	toast_box.offset_right = 320.0
+	toast_box.offset_top = 124.0
+	toast_box.offset_bottom = 124.0
+	toast_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	toast_box.add_theme_constant_override("separation", 6)
+	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(toast_box)
+
+	shop = ShopPanel.new()
+	shop.manager = equipment_manager
+	_root.add_child(shop)
+
+	salon = SalonPanel.new()
+	salon.equipment_manager = equipment_manager
+	_root.add_child(salon)
+
+	businesses = BusinessPanel.new()
+	_root.add_child(businesses)
+
+	quest_panel = QuestPanel.new()
+	_root.add_child(quest_panel)
+
+	settings = SettingsPanel.new()
+	_root.add_child(settings)
+
+	placement_bar = PlacementBar.new()
+	_root.add_child(placement_bar)
+
+func _connect_events() -> void:
+	Events.toast.connect(show_toast)
+	Events.shop_requested.connect(func() -> void: shop.open())
+	Events.salon_requested.connect(func() -> void: salon.open())
+	Events.businesses_requested.connect(func() -> void: businesses.open())
+	Events.quests_requested.connect(func() -> void: quest_panel.open())
+	Events.settings_requested.connect(func() -> void: settings.open())
+	Events.placement_started.connect(func(type: String) -> void:
+		close_all_panels()
+		placement_bar.show_for(type)
+	)
+	Events.placement_ended.connect(func(_ok: bool) -> void: placement_bar.hide_bar())
+	Events.game_loaded.connect(func() -> void:
+		if shop.is_open():
+			shop.open()
+	)
+
+	placement_bar.confirm_pressed.connect(func() -> void: placement_confirm_pressed.emit())
+	placement_bar.rotate_pressed.connect(func() -> void: placement_rotate_pressed.emit())
+	placement_bar.cancel_pressed.connect(func() -> void: placement_cancel_pressed.emit())
+
+	settings.save_pressed.connect(func() -> void: save_requested.emit())
+	settings.reset_pressed.connect(func() -> void: reset_requested.emit())
+	settings.shadows_toggled.connect(func(enabled: bool) -> void:
+		if sun != null:
+			sun.shadow_enabled = enabled
+	)
+	settings.fps_toggled.connect(func(enabled: bool) -> void: hud.set_fps_visible(enabled))
+
+func show_toast(message: String) -> void:
+	if toast_box == null or message.is_empty():
+		return
+	var panel := UITheme.make_panel(UITheme.BG_SOFT, 12)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var label := UITheme.make_label(message, 18, UITheme.TEXT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(label)
+	toast_box.add_child(panel)
+	var tween := create_tween()
+	tween.tween_interval(2.4)
+	tween.tween_property(panel, "modulate:a", 0.0, 0.5)
+	tween.tween_callback(panel.queue_free)
+
+func is_blocking() -> bool:
+	return shop.is_open() or salon.is_open() or businesses.is_open() or quest_panel.is_open() or settings.is_open()
+
+func any_panel_open() -> bool:
+	return is_blocking()
+
+func close_all_panels() -> void:
+	shop.close()
+	salon.close()
+	businesses.close()
+	quest_panel.close()
+	settings.close()
+
+func set_placement_valid(valid: bool) -> void:
+	placement_bar.set_valid(valid)
+
+func toast_count() -> int:
+	return toast_box.get_child_count() if toast_box != null else 0
