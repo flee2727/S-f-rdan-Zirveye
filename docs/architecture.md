@@ -32,6 +32,7 @@ main.gd
 | `Sfx` | Prosedürel ses efektleri (tıklama, satın alma, seviye, kapı, adım, hata), 8 oynatıcı | `sfx` |
 | `Backup` | Sürümlü yerel yedekler + HTTP uç noktasına yükleme/indirme | — (kendi dosyaları) |
 | `Benchmark` | Saha performans ölçümü (p50/p95/ortalama FPS) | `user://benchmark.json` |
+| `Ambient` | Sürekli ortam sesi (sokak uğultusu + rüzgâr), saate göre düzey | `ambient` |
 
 Sahne düğümleri (autoload değil): `EquipmentManager`, `CustomerManager`, `VehicleManager`, `PlacementController`, `WorldBuilder`, `PlayerController`, `CameraRig`, `UIRoot`.
 

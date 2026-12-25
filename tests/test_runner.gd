@@ -46,6 +46,7 @@ func _ready() -> void:
 	_test_mesh_merger()
 	await _test_backup_system()
 	await _test_benchmark_system()
+	await _test_ambient_audio()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -1279,3 +1280,24 @@ func _test_benchmark_system() -> void:
 	_check(FileAccess.file_exists(Benchmark.RESULTS_PATH), "sonuç dosyası yazıldı", Benchmark.RESULTS_PATH)
 	_check(not Benchmark.running, "performans testi bitti")
 	print("BENCHMARK | ", JSON.stringify(result))
+
+
+func _test_ambient_audio() -> void:
+	_check(Ambient.is_playing(), "ortam ses katmanları çalıyor")
+	var players := Ambient.get_children()
+	_check(players.size() == 2, "iki ortam oynatıcısı var", str(players.size()))
+	var stream: AudioStreamWAV = (players[0] as AudioStreamPlayer).stream
+	_check(stream != null and stream.data.size() > 1000, "ortam sesi verisi üretildi", str(stream.data.size() if stream else 0))
+	_check(stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "ortam sesi döngüde")
+	_check(stream.mix_rate == 11025, "örnekleme hızı 11025", str(stream.mix_rate))
+	Ambient.set_enabled(false)
+	_check(Ambient.day_volume_db() <= -79.0, "kapatınca ses kısıldı", str(Ambient.day_volume_db()))
+	Ambient.set_enabled(true)
+	var before := Ambient.day_volume_db()
+	await get_tree().process_frame
+	_check(Ambient.day_volume_db() >= before, "açınca ses yükseliyor", "%.1f -> %.1f" % [before, Ambient.day_volume_db()])
+	var saved := SaveManager.build_payload()
+	_check(saved.has("ambient"), "kayıtta ortam sesi anahtarı var")
+	Ambient.set_enabled(false)
+	SaveManager.apply_payload(saved)
+	_check(Ambient.enabled, "kayıttan açık durumu geri yüklendi")

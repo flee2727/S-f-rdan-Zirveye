@@ -32,6 +32,8 @@ PERF | quality=Orta | renderer=gl_compatibility
 | Ortalama kare süresi | ~92 ms (≈10,9 FPS) | **Yazılım tabanlı** OpenGL (llvmpipe, xvfb); gerçek GPU değildir |
 | Ses efekti üretimi | 6 ses, toplam ~90 ms (açılışta bir kez) | 22.050 Hz mono 16 bit, kodla sentez |
 | Oyun içi ölçüm | `Benchmark` (6 sn, p50/p95) | `user://benchmark.json` |
+| APK boyutu | debug 48,3 MB / release 45,7 MB | release şablonu daha küçük |
+| Ortam sesi üretimi | 2 katman × 4 sn, 11.025 Hz | açılışta bir kez, ~90 ms |
 
 ## Yorum
 

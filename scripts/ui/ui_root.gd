@@ -126,6 +126,7 @@ func _connect_events() -> void:
 	)
 	settings.fps_toggled.connect(func(enabled: bool) -> void: hud.set_fps_visible(enabled))
 	settings.sfx_toggled.connect(func(enabled: bool) -> void: Sfx.set_enabled(enabled))
+	settings.ambient_toggled.connect(func(enabled: bool) -> void: Ambient.set_enabled(enabled))
 	settings.backup_pressed.connect(_on_backup_pressed)
 	settings.cloud_backup_pressed.connect(_on_cloud_backup_pressed)
 	settings.benchmark_pressed.connect(_on_benchmark_pressed)

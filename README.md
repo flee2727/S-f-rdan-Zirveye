@@ -7,9 +7,18 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo Aşama 1–6'yı çalışır durumda içerir: oynanabilir salon prototipi, bakım/personel/işletme açma, araç alım satımı ve sürüş, şehir bölgeleri + inşaat + emlak + NPC trafiği, ayrıca görsel kalite yükseltmesi (ACES tonlama, sis, glow, prosedürel dokular, gün içi ışık) ile bağlılık sistemleri (seviye/XP, günlük hedef, müşteri serisi). Yol haritası: `docs/ROADMAP.md`.
+Bu depo Aşama 1–6'yı ve Aşama 7'nin ilk dilimini çalışır durumda içerir: oynanabilir salon prototipi, bakım/personel/işletme açma, araç alım satımı ve sürüş, şehir bölgeleri + inşaat + emlak + NPC trafiği, ayrıca görsel kalite yükseltmesi (ACES tonlama, sis, glow, prosedürel dokular, gün içi ışık) ile bağlılık sistemleri (seviye/XP, günlük hedef, müşteri serisi). Yol haritası: `docs/ROADMAP.md`.
 
-## Aşama 6'da eklenenler (bu sürüm)
+## Aşama 7'de eklenenler (bu sürüm)
+
+| Sistem | Ne yapar |
+| --- | --- |
+| Ortam sesi | `Ambient` autoload: sokak uğultusu + rüzgâr katmanı kodla üretilir, gündüz/gece ses düzeyi saate göre değişir, Ayarlar → Ortam sesi, kayıtta saklanır |
+| Derleme betiği | `tools/build_android.sh`: debug ve (isteğe bağlı) release APK üretir, imza ve hizalama doğrulamasını kendisi yapar |
+| Release APK | 45,7 MB, demo anahtarla imzalı, `arm64-v8a` + `armeabi-v7a`; anahtar depoda tutulmaz |
+| Ayarlar düzeni | Panel kaydırılabilir, tüm düğmeler görünür |
+
+## Aşama 6'da eklenenler
 
 | Sistem | Ne yapar |
 | --- | --- |
@@ -96,7 +105,14 @@ $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose dist/sifirdan-zirvey
 $ANDROID_HOME/build-tools/34.0.0/aapt dump badging dist/sifirdan-zirveye.apk | head -5
 ```
 
-Bu ortamda üretilen APK: `dist/sifirdan-zirveye.apk` (48.322.219 bayt, SHA-256 `66f8b421901cc8f53d7bdc204dda868d037864fb3bcde26bffd9d9a6c3286c87`, debug imzalı, `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34). Paket adı `com.sifirdanzirveye.game`, sürüm 0.1.0. `apksigner verify` ve `zipalign -c` kontrolleri geçer.
+Bu ortamda üretilen APK'lar:
+
+| Dosya | Tür | Boyut | İmza |
+| --- | --- | --- | --- |
+| `dist/sifirdan-zirveye.apk` | debug | 48.322.386 bayt | `CN=Android Debug` |
+| `dist/sifirdan-zirveye-release.apk` | release | 45.692.801 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
+
+Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.sifirdanzirveye.game`, sürüm 0.1.0; `apksigner verify` ve `zipalign -c` kontrolleri geçer. Tek komutla yeniden üretim: `./tools/build_android.sh` (release için `--release` ve keystore ortam değişkenleri).
 
 Sürüm (release) derlemesi için `export_presets.cfg` içindeki `keystore/release*` alanlarını kendi anahtarınızla doldurun; **anahtar parolasını depoya koymayın**.
 
@@ -149,7 +165,7 @@ scripts/
   ui/              ui_theme, hud, virtual_joystick, shop_panel, salon_panel, business_panel,
                    vehicle_panel, construction_panel, real_estate_panel, quest_panel,
                    settings_panel, placement_bar, ui_root
-tools/             screenshot_runner (görsel doğrulama), perf_probe (performans), backup_probe (yedekleme), platform_check (Android/iOS hazırlık)
+tools/             screenshot_runner (görsel doğrulama), perf_probe (performans), backup_probe (yedekleme), platform_check (Android/iOS hazırlık), build_android.sh (APK derleme + doğrulama)
 tests/             test_runner (otomatik test paketi)
 ```
 
@@ -161,7 +177,7 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Sonuç: **617 kontrol, 0 hata** (Aşama 1–6). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **627 kontrol, 0 hata** (Aşama 1–7). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -218,7 +234,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn   # 617 kontrol
+godot --headless --path . res://tests/test_runner.tscn   # 627 kontrol
 godot --path .                                            # oyunu aç
 ```
 

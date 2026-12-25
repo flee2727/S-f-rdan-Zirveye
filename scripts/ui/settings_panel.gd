@@ -8,6 +8,7 @@ signal shadows_toggled(enabled: bool)
 signal quality_pressed
 signal music_toggled(enabled: bool)
 signal sfx_toggled(enabled: bool)
+signal ambient_toggled(enabled: bool)
 signal backup_pressed
 signal cloud_backup_pressed
 signal benchmark_pressed
@@ -46,7 +47,7 @@ func _build() -> void:
 	scroll.custom_minimum_size = Vector2(760.0, 662.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	UITheme.margin(panel, 14).add_child(scroll)
-	var box := UITheme.vbox(8)
+	var box := UITheme.vbox(6)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
 
@@ -85,6 +86,13 @@ func _build() -> void:
 	sfx.add_theme_font_size_override("font_size", 19)
 	sfx.toggled.connect(func(v: bool) -> void: sfx_toggled.emit(v))
 	box.add_child(sfx)
+
+	var ambient := CheckButton.new()
+	ambient.text = Loc.t("settings_ambient")
+	ambient.button_pressed = Ambient.enabled
+	ambient.add_theme_font_size_override("font_size", 19)
+	ambient.toggled.connect(func(v: bool) -> void: ambient_toggled.emit(v))
+	box.add_child(ambient)
 
 	var bench_button := UITheme.make_button(Loc.t("settings_benchmark"), 17, false, 240.0)
 	bench_button.pressed.connect(func() -> void: benchmark_pressed.emit())

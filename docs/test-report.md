@@ -1,6 +1,6 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1–5 + Aşama 6: iskelet karakterler, ses efektleri, mesh birleştirme, yedekleme, performans ölçümü, iOS doğrulaması)
+Son güncelleme: 2026-12-25 (Aşama 1–6 + Aşama 7 ilk dilim: ortam sesi, release APK, derleme betiği)
 
 ## Ortam
 
@@ -20,7 +20,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=617 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=627 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -70,6 +70,7 @@ Kapsam:
 | Mesh birleştirme | İki malzeme grubunun birleşmesi, mesh sayısının azalması, `no_merge` etiketli mesh'in korunması, script'li düğümün (müşteri) mesh'lerinin korunması, birleşik geometrinin AABB yayılımı, dünya/şehir birleştirme istatistikleri |
 | Yedekleme | Yerel yedek yazma ve listeleme, dosya boyutu, yerel yedekten geri yükleme, son 5 yedeğe budama, uç nokta yokken yüklemenin reddi, uç nokta ayarlanınca bulutun açılması, ulaşılamayan uç noktada hata |
 | Performans ölçümü | Ölçüm başlatma/bitirme, kare örneği sayısı, ortalama FPS, p50/p95 kare süresi sıralaması, platform bilgisi, `user://benchmark.json` yazımı |
+| Ortam sesi | İki katmanın çalması, ses verisi üretimi, ileri döngü, 11.025 Hz, kapatınca kısılma, açınca yükselme, kayıtta `ambient` anahtarı ve geri yükleme |
 
 ### Headless uyarısı (bilinen, zararsız)
 
@@ -96,18 +97,35 @@ Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik
 
 ## APK doğrulaması
 
-Üretim: `godot --headless --path . --export-debug "Android" dist/sifirdan-zirveye.apk`
+Derleme betiği (tek komut, doğrulama dahil):
 
-| Kontrol | Sonuç |
-| --- | --- |
-| Dosya | `dist/sifirdan-zirveye.apk`, 48.322.219 bayt, SHA-256 `66f8b421901cc8f53d7bdc204dda868d037864fb3bcde26bffd9d9a6c3286c87` (2026-12-25 19:16, Aşama 6 koduyla derlendi) |
-| İmza | `apksigner verify` → v1 (JAR), v2 ve v3 şemaları geçerli; imzalayan: `CN=Android Debug` |
-| Hizalama | `zipalign -c -v 4` → başarılı |
-| Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 |
-| SDK | minSdk 21, targetSdk 34, compileSdk 34 |
-| Yerel kod | `arm64-v8a`, `armeabi-v7a` |
-| Etiket | `Sıfırdan Zirveye` |
-| İçerik | APK içinde 57 `.gdc`; kaynak ağacındaki 57 `.gd` dosyasıyla **birebir** eşleşiyor (`diff` temiz, yalnızca `assets/` öneki farkı). `backup_system`, `benchmark`, `sfx`, `humanoid_rig`, `mesh_merger` dahil; `project.binary` ve sahne remap dosyaları mevcut |
+```bash
+# yalnızca debug
+GODOT_BIN=godot ./tools/build_android.sh
+# debug + release (imza bilgileri ortam değişkeninden)
+KEYSTORE_PATH=~/sifirdan.keystore KEYSTORE_ALIAS=sifirdan KEYSTORE_PASSWORD=*** \
+  GODOT_BIN=godot ./tools/build_android.sh --release
+```
+
+| Kontrol | Debug APK | Release APK |
+| --- | --- | --- |
+| Dosya | `dist/sifirdan-zirveye.apk` | `dist/sifirdan-zirveye-release.apk` |
+| Boyut | 48.322.386 bayt | 45.692.801 bayt |
+| SHA-256 | `d2eb0f7b8646a8d7cd69971d73aa98a1ea54b6a63445f8bbcdcfc6c52d060608` | `37d493f1ab0bdd3146cf57b9a2105dc02390e70750ae31d2d5efa7a51abd59a9` |
+| İmza | `CN=Android Debug` (v1+v2+v3) | `CN=Sifirdan Zirveye Demo` (v1+v2+v3), demo anahtarı |
+| Hizalama | `zipalign -c -v 4` başarılı | `zipalign -c -v 4` başarılı |
+| Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 | aynı |
+| SDK | minSdk 21, targetSdk 34, compileSdk 34 | aynı |
+| Yerel kod | `arm64-v8a`, `armeabi-v7a` | aynı |
+| Etiket | `Sıfırdan Zirveye` | aynı |
+| İçerik | 58 `.gdc` = kaynaktaki 58 `.gd` (birebir) | 58 `.gdc` |
+
+Notlar:
+
+- SHA-256 değerleri her derlemede değişir (APK içine zaman damgası/imza bloğu girer); aynı komutla yeniden üretildiğinde içerik aynıdır.
+- Release anahtarı depoda **tutulmaz**; `demo123456` parolalı demo keystore depo dışında (`/workspace/keys/sifirdan-demo.keystore`) üretilip yalnızca derleme sırasında kullanıldı. Play Store'a yükleme için kendi anahtarınızı üretin:
+  `keytool -genkeypair -keystore ~/sifirdan.keystore -alias sifirdan -keyalg RSA -keysize 2048 -validity 10000`
+- Debug APK `48,3 MB`, release `45,7 MB`; fark büyük ölçüde debug şablonunun hata ayıklama katmanından gelir.
 
 Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parameter "m" is null` uyarıları üretir (`servers/rendering/dummy/storage/mesh_storage.h`). Bu, gerçek renderer ile yapılan `xvfb` çalıştırmalarında görülmez (0 hata) ve proje kaynaklı değildir.
 
@@ -194,5 +212,6 @@ Gerçek cihaz ölçümü için: APK'yı telefona kurun, Ayarlar → FPS Göster 
 - Araç vitesi otomatik; manuel vites, süspansiyon ve görsel hasar modeli yok.
 - Kayıt şeması sürüm 2; sürüm 1 kayıtları eksik alanlarda varsayılanla okunur (otomatik geçiş testi yok).
 - Gerçek Android cihazda çalıştırma ve FPS ölçümü yapılmadı (KVM/cihaz yok); bunun yerine oyun içi ölçüm aracı ve masaüstü ölçümü sağlandı.
+- Ortam sesi ve ses efektleri cihazda kulakla doğrulanmadı; yalnızca üretim/veri ve düğme davranışı test edildi.
 - iOS: Xcode projesi üretilebiliyor, `.ipa` üretilemiyor (macOS + Xcode + imzalama gerekir).
 - Karakterler kemik hiyerarşisiyle canlandırılıyor ancak vertex skinning yok: parçalar kemiklere ayrı ayrı bağlı (placeholder görünüm).

@@ -87,7 +87,14 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] Salon zemini dokulu karo + süpürgelik, iç aydınlatma güçlendirildi
 - [x] iOS dışa aktarma ön ayarı (`preset.1`), `tools/platform_check` ile 21 kontrol, Xcode projesi üretimi Linux'ta doğrulandı; `.ipa` macOS gerektirdiği için üretilemedi → `docs/ios.md`
 - [x] Testler: 617 kontrol, 0 hata; yedekleme gerçek yerel HTTP sunucusuna karşı doğrulandı (`BACKUP_OK`)
-- [ ] Sonraki: gerçek cihazda FPS/dokunmatik doğrulama, macOS üzerinde `.ipa` üretimi, karakterlere vertex skinning + hazır animasyonlar, ortam ses katmanı (rüzgâr/kalabalık)
+### Aşama 7 — Yayın hazırlığı ve cila (ilk dilim tamamlandı)
+
+- [x] `Ambient` autoload: sokak uğultusu + rüzgâr, saate göre ses düzeyi, Ayarlar → Ortam sesi, kayıtta saklanır
+- [x] `tools/build_android.sh`: debug/release APK derleme + imza/hizalama doğrulaması tek komutta
+- [x] Release APK (45,7 MB, demo anahtar; anahtar depo dışında) ve debug APK (48,3 MB) birlikte üretildi
+- [x] Ayarlar paneli kaydırılabilir yapıldı, tüm düğmeler erişilebilir
+- [x] Testler: 627 kontrol, 0 hata
+- [ ] Sonraki: gerçek cihazda FPS/dokunmatik doğrulama, macOS üzerinde `.ipa` üretimi, karakterlere vertex skinning + hazır animasyonlar, gündüz/gece kalabalık ses karışımı, mağaza içi satın alma (Play Billing)
 
 ## Teknik borç ve riskler
 
