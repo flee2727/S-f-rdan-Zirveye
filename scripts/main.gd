@@ -1,6 +1,8 @@
 extends Node3D
 ## Oyun giriş noktası: dünyayı, oyuncuyu, sistemleri ve arayüzü kurar; kaydı bağlar.
 
+const STAFF_NPC := preload("res://scripts/gameplay/staff_npc.gd")
+
 var world: WorldBuilder
 var player: PlayerController
 var camera_rig: CameraRig
@@ -16,6 +18,7 @@ var placement: PlacementController
 var ui: UIRoot
 
 var _entered_gym := false
+var _staff_npcs: Dictionary = {}
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -128,17 +131,42 @@ func _start_session() -> void:
 		Staff.reset()
 		Construction.reset()
 		RealEstate.reset()
-	if construction_visuals != null:
-		construction_visuals.refresh()
-		equipment_manager.setup_starter_equipment()
+		Gym.reset()
+		Members.reset()
+		Market.reset()
+		Sim.reset()
 		player.global_position = WorldLayout.PLAYER_SPAWN
 		player.rotation.y = PI
 		camera_rig.yaw = 0.0
 		camera_rig.global_position = player.global_position + Vector3(0.0, 1.5, 0.0)
-		Events.toast.emit(Loc.t("toast_new_game"))
-	else:
-		Events.toast.emit(Loc.t("toast_loaded"))
+	Sim.start_passive()
+	Staff.changed.connect(_sync_staff_npcs)
+	_sync_staff_npcs()
+	if construction_visuals != null:
+		construction_visuals.refresh()
+	if Gym.installed.is_empty():
+		equipment_manager.setup_starter_equipment()
+	Events.toast.emit(Loc.t("toast_loaded" if loaded else "toast_new_game"))
 	SaveManager.autosave_enabled = true
+
+## İşe alınan her personel için salonda gerçek bir NPC tutar.
+func _sync_staff_npcs() -> void:
+	for id in _staff_npcs.keys():
+		if not Staff.is_hired(String(id)):
+			var old: Node = _staff_npcs[id]
+			_staff_npcs.erase(id)
+			if is_instance_valid(old):
+				old.queue_free()
+	for id in Staff.hired:
+		var key := String(id)
+		if _staff_npcs.has(key):
+			continue
+		var npc := STAFF_NPC.new()
+		npc.name = "Staff_%s" % key
+		add_child(npc)
+		npc.position = Vector3(randf_range(-3.2, 3.2), 0.0, randf_range(-3.4, -1.0))
+		npc.setup(key)
+		_staff_npcs[key] = npc
 
 # ---------------------------------------------------------------- kayıt
 
@@ -154,7 +182,8 @@ func _snapshot_world() -> Dictionary:
 	}
 
 func _restore_world(data: Dictionary) -> void:
-	equipment_manager.restore(data.get("equipment", []))
+	if Gym.installed.is_empty() and data.has("equipment"):
+		equipment_manager.restore(data.get("equipment", []))
 	vehicle_manager.restore(data.get("vehicles", []))
 	var player_data: Dictionary = data.get("player", {})
 	if player_data.has("pos"):
@@ -191,9 +220,12 @@ func _update_action_button(delta: float) -> void:
 		return
 	var desk := _nearby_desk()
 	if not desk.is_empty():
-		ui.show_action(Loc.tf("action_desk", {
-			"name": String(WorldLayout.building_data(desk).get("name", desk)),
-		}))
+		if desk == "resepsiyon":
+			ui.show_action("Resepsiyon · Yönetim (E)")
+		else:
+			ui.show_action(Loc.tf("action_desk", {
+				"name": String(WorldLayout.building_data(desk).get("name", desk)),
+			}))
 		return
 	if vehicle_manager.nearest_vehicle(player.global_position, 3.4) != null:
 		ui.show_action(Loc.t("action_enter_vehicle"))
@@ -204,9 +236,14 @@ func _update_action_button(delta: float) -> void:
 func _nearby_desk() -> String:
 	if player.driving:
 		return ""
+	if player.global_position.distance_to(WorldLayout.RECEPTION_POS) < 2.6:
+		return "resepsiyon"
 	return WorldLayout.nearest_desk(player.global_position, 2.4)
 
 func _open_building_panel(id: String) -> void:
+	if id == "resepsiyon":
+		ui.open_management("uyeler")
+		return
 	match id:
 		"insaat":
 			Events.construction_requested.emit()
@@ -266,6 +303,10 @@ func _reset_game() -> void:
 	Staff.reset()
 	Construction.reset()
 	RealEstate.reset()
+	Gym.reset()
+	Members.reset()
+	Market.reset()
+	Sim.reset()
 	if construction_visuals != null:
 		construction_visuals.refresh()
 	_entered_gym = false

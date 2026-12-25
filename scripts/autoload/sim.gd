@@ -6,6 +6,7 @@ signal day_settled(summary: Dictionary)
 signal speed_changed(value: float)
 
 var active := false
+var drive_clock := true
 var speed := 1.0
 var paused := false
 var ledger: Array = []
@@ -16,14 +17,25 @@ func _ready() -> void:
 	Events.day_changed.connect(_on_day_changed)
 	_day_money = GameState.money
 
+## Yönetim modu: Sim zamanı kendisi ilerletir (hız düğmeleri).
 func start() -> void:
 	active = true
 	paused = false
+	drive_clock = true
 	_day_money = GameState.money
 	Clock.running = false
 
+## Dünya modu: saat normal akar (Clock), Sim yalnızca gün sonunda hesaplaşır.
+func start_passive() -> void:
+	active = true
+	paused = false
+	drive_clock = false
+	_day_money = GameState.money
+	Clock.running = true
+
 func stop() -> void:
 	active = false
+	drive_clock = true
 	Clock.running = true
 
 func set_speed(value: float) -> void:
@@ -36,7 +48,7 @@ func toggle_pause() -> void:
 	speed_changed.emit(0.0 if paused else speed)
 
 func _process(delta: float) -> void:
-	if not active or paused or speed <= 0.0:
+	if not active or not drive_clock or paused or speed <= 0.0:
 		return
 	var factor := Balance.DAY_LENGTH / Balance.SIM_DAY_SECONDS
 	Clock.advance(delta * speed * factor)

@@ -3,19 +3,32 @@
 Godot 4.3 (GDScript) 3D iş/yaşam simülasyonu. Tüm arayüz Türkçe. Hedef: Android (`gl_compatibility`),
 ileride iOS. Çevrimdışı, otomatik kayıt.
 
-**Varsayılan sahne `scenes/management.tscn` (Aşama 8 yönetim modu).** Ekranda insan karakteri yok:
-sol panelde kodla üretilen 3D salon diyoraması (`scripts/gameplay/gym_diorama.gd`), sağda 7 sekmeli
-panel (`scripts/ui/management/`). `scenes/main.tscn` (Aşama 1–7 üçüncü şahıs yürüyüş modu) yalnızca
-geliştirici referansıdır, oyun içinden açılmaz.
+**Varsayılan sahne `scenes/main.tscn` (Aşama 9 birleşik şehir modu).** Oyuncu üçüncü şahıs kamerayla
+şehirde yürür, salona girer, müşteriler gelir ve ekipmanlarda çalışır. Yönetim ekranları ayrı sahne
+değil, aynı oyunun üzerine açılan kaplamadır: `ui.open_management(tab)` / `ui.close_management()`,
+`Yönetim` düğmesi veya `Tab`; kaplama açıkken `ui.is_blocking()` true ve HUD + joystick gizlenir.
+`scenes/management.tscn` (Aşama 8 bağımsız yönetim sahnesi + 3D diyorama) test araçları için korunur.
+
+Ekipman verisinin tek doğruluk kaynağı `Gym.installed` (`type`, `pos`, `rot`, `condition`).
+3B `EquipmentManager` (`scripts/gameplay/equipment_manager.gd`) `Gym.changed` sinyalini dinler ve
+düğümleri yeniden kurar; `Equipment.gym_index` ile ilgili kayda bağlanır. Ayrı bir ekipman listesi
+tutmayın — iki liste arasında kopyalama yapılan her yer hata kaynağıdır (Aşama 9'da tam bu yüzden
+ekipmanlar dünyada görünmüyordu).
 
 ## Komutlar
 
 ```bash
-# Testler (657 kontrol; yönetim modu dahil)
+# Testler (687 kontrol; birleşik şehir + yönetim dahil)
 godot --headless --path . res://tests/test_runner.tscn
+
+# Birleşik sahne sonda testi (58 kontrol)
+godot --headless --path . res://tools/city_probe.tscn
 
 # Yönetim modu uçtan uca sonda (49 kontrol)
 godot --headless --path . res://tools/management_probe.tscn
+
+# Oyun içi ekran görüntüsü (xvfb gerekir; --view: street | gym | gym_inside | gym_busy | management)
+xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/kare.png --view=gym_busy --frames=1500
 
 # 60 günlük denge sonda testi (7 kontrol)
 godot --headless --path . res://tools/balance_probe.tscn

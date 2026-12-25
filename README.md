@@ -7,9 +7,28 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo Aşama 1–8'i çalışır durumda içerir. **Varsayılan oyun modu Aşama 8 yönetim modudur**: `scenes/management.tscn` açılır, sol tarafta gerçek 3D salon diyoraması, sağda sekmeli yönetim panelleri bulunur; ekranda insan karakteri yoktur. Aşama 1–7'nin üçüncü şahıs yürüyüş modu (`scenes/main.tscn`) geliştirici referansı olarak korunur ve oyun içinden açılmaz. Yol haritası: `docs/ROADMAP.md`.
+Bu depo Aşama 1–9'u çalışır durumda içerir. **Varsayılan oyun modu Aşama 9 birleşik şehir modudur**: `scenes/main.tscn` açılır, oyuncu üçüncü şahıs kamerayla şehirde yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır. Yönetim ekranları artık ayrı bir sahne değil, aynı oyunun üzerine açılan kaplamalardır (`Yönetim` düğmesi, klavyede `Tab`); kaplama açılırken HUD ve joystick gizlenir. Aşama 8'in bağımsız yönetim sahnesi (`scenes/management.tscn`) ve diyoraması korunur, `tools/` altındaki testlerde kullanılır. Yol haritası: `docs/ROADMAP.md`.
 
-## Aşama 8 — Yönetim modu (varsayılan)
+## Aşama 9 — Birleşik şehir + yönetim (varsayılan)
+
+| Sistem | Ne yapar |
+| --- | --- |
+| Tek sahne | `scenes/main.tscn` açılış sahnesi; şehir, salon içi, personel NPC'leri, müşteriler ve arayüz aynı dünyada |
+| Yönetim kaplaması | `Yönetim` düğmesi / `Tab` tuşu 7 sekmeli paneli (Üyeler, Ekipman, Piyasa, Personel, İşletme, Finans, Görev) sahnenin üzerine açar; `Kapat` veya `Esc` ile döner, kaplama açıkken oyuncu girdisi kilitlenir |
+| Tek veri kaynağı | Ekipman artık yalnız `Gym.installed` içinde tutulur (`type`, `pos`, `rot`, `condition`); 3B `EquipmentManager` bu listeyi izler, her değişiklikte düğümleri yeniden kurar |
+| Satın alma → yerleştirme | Piyasadan alınan ekipman depoya girer, "Kur" ile ya da dünyada serbestçe konumlandırılarak yerleştirilir; `Gym.install(type, pos, rot)` konum verilmezse çakışmasız yer bulur |
+| Bakım görünürlüğü | Bakım durumu %60'ın altına düşen ekipmanın üstünde dünyada `Bakım %NN` / `ARIZALI` etiketi belirir |
+| Personel NPC'leri | İşe alınan antrenör/temizlik görevlisi salonda gerçek NPC olarak durur, işten çıkarılınca sahneden kalkar |
+| Otomatik kayıt | Aynı kayıt dosyası hem şehir hem yönetim durumunu taşır; boş/bozuk kayıtta başlangıç ekipmanı yeniden verilir |
+
+| Ekran | Dosya |
+| --- | --- |
+| Şehirde yürüyüş (üçüncü şahıs) | `docs/screenshots/game_street.png` |
+| Salon içi ve ekipmanlar | `docs/screenshots/game_gym.png` |
+| Müşteriler, personel ve HUD | `docs/screenshots/game_customers.png` |
+| Yönetim kaplaması (piyasa) | `docs/screenshots/game_management.png` |
+
+## Aşama 8 — Yönetim modu (artık kaplama olarak)
 
 | Sistem | Ne yapar |
 | --- | --- |
@@ -44,6 +63,7 @@ Ekran görüntüleri:
 | Release APK | 45,7 MB, demo anahtarla imzalı, `arm64-v8a` + `armeabi-v7a`; anahtar depoda tutulmaz |
 | Ayarlar düzeni | Panel kaydırılabilir, tüm düğmeler görünür |
 | Oynanış duman testi | `tools/playthrough_probe.tscn`: gerçek sahne, 2 oyun günü hızlandırılmış oynanış, 12 kontrol (müşteri, gelir, görev, kayıt/geri yükleme) |
+| Şehir testi | `tools/city_probe.tscn`: birleşik sahnede 58 kontrol (ekipman satın alma/yerleştirme, satış, personel NPC, müşteri akışı, kaplama, kayıt) |
 
 ## Aşama 6'da eklenenler
 
@@ -226,7 +246,7 @@ scripts/
 tools/             mg_shot (yönetim ekran görüntüsü + perf), management_probe (yönetim uçtan uca),
                    balance_probe (60 günlük denge), screenshot_runner, perf_probe, backup_probe,
                    platform_check, playthrough_probe, build_android.sh
-tests/             test_runner (657 kontrol)
+tests/             test_runner (687 kontrol)
 ```
 
 Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.md`. Ölçülen performans değerleri: `docs/performance.md`.
@@ -234,11 +254,11 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 ## Testler
 
 ```bash
-godot --headless --path . res://tests/test_runner.tscn        # 657 kontrol
+godot --headless --path . res://tests/test_runner.tscn        # 687 kontrol
 godot --headless --path . res://tools/management_probe.tscn    # 49 kontrol (yönetim modu uçtan uca)
 ```
 
-Sonuç: **746 kontrol, 0 hata** (Aşama 1–8; `test_runner` 657, `management_probe` 49, `balance_probe` 7, `platform_check` 21, `playthrough_probe` 12). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **834 kontrol, 0 hata** (Aşama 1–9; `test_runner` 687, `city_probe` 58, `management_probe` 49, `balance_probe` 7, `platform_check` 21, `playthrough_probe` 12). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -301,7 +321,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn      # 657 kontrol
+godot --headless --path . res://tests/test_runner.tscn      # 687 kontrol
 godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol, 2 oyun günü
 godot --path .                                            # oyunu aç
 ```

@@ -1,6 +1,57 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1–8: yönetim modu, 746 kontrol)
+Son güncelleme: 2026-12-25 (Aşama 1–9: birleşik şehir + yönetim kaplaması, 834 kontrol)
+
+## Aşama 9 — Birleşik şehir + yönetim testleri
+
+Açılış sahnesi `scenes/main.tscn` olduktan sonra tüm paketler birlikte koşuldu:
+
+```bash
+godot --headless --path . res://tests/test_runner.tscn       # 687 kontrol
+godot --headless --path . res://tools/city_probe.tscn         # 58 kontrol (birleşik sahne)
+godot --headless --path . res://tools/management_probe.tscn   # 49 kontrol
+godot --headless --path . res://tools/balance_probe.tscn      # 7 kontrol (60 günlük denge)
+godot --headless --path . res://tools/platform_check.tscn     # 21 kontrol
+godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol
+```
+
+Son sonuçlar: `687/0` → `ALL_TESTS_PASSED`, `58/0` → `CITY_OK`, `49/0` → `MANAGEMENT_OK`,
+`7/0` → `BALANCE_OK`, `21/0` → `PLATFORM_OK`, `12/0` → `PLAYTHROUGH_OK`
+(toplam **834 kontrol, 0 hata**).
+
+`test_runner` içine eklenen `_test_phase9_unified()` (30 kontrol) şunları doğrular: başlangıç seti
+ile 3B görünümün eşitliği, ekipman konumu/dikdörtgeni, çakışma sorgusu, stoktan kurulum, otomatik
+konum, durum yazımı, dünyadaki bakım etiketi (görünür/gizli), satış geliri, kayıt turu, slot sınırı,
+günlük aşınma, personel NPC senkronu, kaplamanın açılıp kapanması ve girdi kilidi.
+
+`city_probe` gerçek `main.tscn` sahnesini kurar ve şu akışları uçtan uca doğrular (58 kontrol):
+
+| # | Alan | Ne doğrular |
+| --- | --- | --- |
+| 1 | Açılış | Oyuncu, kamera, joystick, HUD, müşteri yöneticisi ve ekipman yöneticisi hazır |
+| 2 | Ekipman verisi | `Gym.installed` ile 3B düğüm sayısı eşit, konumlar kayıttan gelir |
+| 3 | Satın alma | Piyasadan alım → depo → `install` → düğüm eklenir, para düşer |
+| 4 | Serbest yerleştirme | `Gym.set_transform` + kayıt turu konumu korur |
+| 5 | Satış | Düğüm kalkar, gelir eklenir, `Gym.installed` küçülür |
+| 6 | Onarım | Durum %100'e döner, para düşer |
+| 7 | Personel | İşe alınan personel sahnede NPC olur, çıkarılınca silinir |
+| 8 | Müşteri akışı | Müşteri doğar, ekipmana yürür, çalışır, ödeme yapar, ayrılır; gelir artar |
+| 9 | Kaplama | `open_management` 7 sekmeyi kurar, `is_blocking` true, kapatınca false |
+| 10 | Kayıt | Kaydet → değiştir → yükle: ekipman, para, gün, personel, müşteri sayacı geri döner |
+
+Görsel doğrulama (`xvfb` + Mesa llvmpipe, 1280×720): `tools/screenshot_runner.tscn` ile dört kare
+üretildi — `game_street.png` (üçüncü şahıs sokak), `game_gym.png` (salon içi ve ekipmanlar),
+`game_customers.png` (müşteriler çalışırken, personel NPC'leri, HUD), `game_management.png`
+(yönetim kaplaması). Karelerde 23 müşterinin uçtan uca hizmet aldığı (`served=23`) ve kasanın arttığı
+gözlendi.
+
+Görsel doğrulamada bulunan ve düzeltilen iki hata:
+
+1. **Ekipmanlar dünyada görünmüyordu.** Nedeni: bir test çalıştırması boş `gym.installed` ile kayıt
+   yazmıştı ve yükleme sonrası başlangıç seti verilmiyordu. `_start_session()` artık yükleme sonrası
+   `Gym.installed` boşsa başlangıç ekipmanını geri veriyor.
+2. **Kaplama açılırken HUD arkada görünüyordu.** `open_management()` HUD ve joystick'i gizliyor,
+   `close_management()` geri getiriyor.
 
 ## Aşama 8 — Yönetim modu testleri
 

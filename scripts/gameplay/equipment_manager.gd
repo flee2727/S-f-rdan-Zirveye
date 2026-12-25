@@ -1,18 +1,63 @@
 class_name EquipmentManager
 extends Node3D
-## Ekipman envanteri: satın alma, yerleştirme, kayıt/geri yükleme.
+## Ekipman görünümü (Aşama 9): gerçek veri `Gym` autoload'unda tutulur; bu düğüm
+## o veriyi 3B sahneye yansıtır. Kurulum/satış/onarım Gym üzerinden yapılır.
 
 var equipment_list: Array[Equipment] = []
+var pending_price := 0
+var _syncing := false
 
+func _ready() -> void:
+	Gym.changed.connect(_on_gym_changed)
+	sync_from_gym()
+
+func _on_gym_changed() -> void:
+	sync_from_gym()
+
+## Gym verisini sahneye eşle. Kullanımdaki düğümler korunur, yalnızca farklar yeniden kurulur.
+func sync_from_gym() -> void:
+	if _syncing:
+		return
+	_syncing = true
+	var old := equipment_list.duplicate()
+	var kept: Array[Equipment] = []
+	for i in range(Gym.installed.size()):
+		var type := String(Gym.installed[i]["type"])
+		var node: Equipment = null
+		for candidate in old:
+			if is_instance_valid(candidate) and candidate.type == type and candidate.gym_index == i \
+					and candidate.users.is_empty():
+				node = candidate
+				old.erase(candidate)
+				break
+		if node == null:
+			node = Equipment.new()
+			node.name = "Equipment_%s_%d" % [type, i]
+			node.setup(type)
+			add_child(node)
+		node.gym_index = i
+		node.position = Gym.item_position(i)
+		node.rotation_degrees.y = Gym.item_rotation(i)
+		kept.append(node)
+	for leftover in old:
+		if not is_instance_valid(leftover):
+			continue
+		if leftover.users.is_empty():
+			leftover.queue_free()
+		else:
+			leftover.orphaned = true
+	equipment_list = kept
+	_syncing = false
+
+## Mağaza: piyasadan al ve yerleştirme modunu başlat.
 func purchase(type: String) -> bool:
 	if not Balance.is_valid_equipment(type):
 		return false
 	if not GameState.pending_equipment.is_empty():
 		Events.toast.emit(Loc.t("placement_hint"))
 		return false
-	var price := Balance.equipment_price(type)
-	if not GameState.spend(price):
-		Events.toast.emit(Loc.t("toast_no_money"))
+	pending_price = Market.price_of(type)
+	if not Market.buy(type):
 		return false
 	GameState.register_equipment_bought()
 	GameState.pending_equipment = type
@@ -24,30 +69,33 @@ func purchase(type: String) -> bool:
 func refund_pending() -> void:
 	if GameState.pending_equipment.is_empty():
 		return
-	var price := Balance.equipment_price(GameState.pending_equipment)
-	GameState.earn(price, false)
+	var type := GameState.pending_equipment
+	Market.stock.erase(type)
+	Market.changed.emit()
+	GameState.earn(pending_price, false)
+	pending_price = 0
 	GameState.pending_equipment = ""
 
+## Yerleştirme onayı: veri Gym'e yazılır, görünüm sinyalle kendini eşler.
 func place(type: String, pos: Vector3, rot_y_deg: float, silent: bool = false) -> Equipment:
-	var equipment := Equipment.new()
-	equipment.name = "Equipment_%s_%d" % [type, equipment_list.size()]
-	equipment.setup(type)
-	add_child(equipment)
-	equipment.position = pos
-	equipment.rotation_degrees.y = rot_y_deg
-	equipment_list.append(equipment)
+	if not Gym.install(type, pos, rot_y_deg):
+		return null
 	GameState.pending_equipment = ""
 	if not silent:
 		GameState.register_equipment_placed()
-		Events.equipment_placed.emit(type, equipment)
-	return equipment
+	sync_from_gym()
+	for node in equipment_list:
+		if node.type == type and node.global_position.distance_to(pos) < 0.05:
+			return node
+	return equipment_list.back() if not equipment_list.is_empty() else null
 
 func add_existing(equipment: Equipment) -> void:
 	equipment_list.append(equipment)
 
 func remove_equipment(equipment: Equipment) -> void:
+	if equipment.gym_index >= 0:
+		Gym.uninstall(equipment.gym_index)
 	equipment_list.erase(equipment)
-	Events.equipment_sold.emit(equipment.type)
 	equipment.queue_free()
 
 func count() -> int:
@@ -55,60 +103,39 @@ func count() -> int:
 
 func available_equipment() -> Equipment:
 	for e in equipment_list:
-		if e.is_available():
+		if is_instance_valid(e) and e.is_available():
 			return e
 	return null
 
 func active_user_count() -> int:
 	var total := 0
 	for e in equipment_list:
-		total += e.user_count()
+		if is_instance_valid(e):
+			total += e.user_count()
 	return total
 
 func footprint_rects() -> Array:
 	var rects: Array = []
-	for e in equipment_list:
-		rects.append(e.footprint())
+	for i in range(Gym.installed.size()):
+		rects.append(Gym.item_rect(i))
 	return rects
 
 func total_daily_capacity() -> int:
-	var total := 0
-	for e in equipment_list:
-		total += e.capacity()
-	return total
+	return Gym.capacity_total()
 
 func clear() -> void:
 	for e in equipment_list:
-		e.queue_free()
+		if is_instance_valid(e):
+			e.queue_free()
 	equipment_list.clear()
 
-## Yeni oyun: salonda tek bir başlangıç koşu bandı.
+## Yeni oyun: veri tarafında başlangıç seti (görünüm sinyalle kurulur).
 func setup_starter_equipment() -> void:
-	if not equipment_list.is_empty():
-		return
-	place("treadmill", Vector3(2.6, 0.0, -1.6), 180.0, true)
+	Gym.starter_set()
 
 func serialize() -> Array:
-	var out: Array = []
-	for e in equipment_list:
-		out.append(e.to_dict())
-	return out
+	return Gym.installed.duplicate(true)
 
 func restore(data: Array) -> void:
-	clear()
-	for entry in data:
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		var type := String(entry.get("type", ""))
-		if not Balance.is_valid_equipment(type):
-			continue
-		var p: Array = entry.get("pos", [0.0, 0.0, 0.0])
-		var pos := Vector3(float(p[0]), float(p[1]), float(p[2]))
-		var equipment := Equipment.new()
-		equipment.setup(type)
-		add_child(equipment)
-		equipment.position = pos
-		equipment.rotation_degrees.y = float(entry.get("rot", 0.0))
-		equipment.condition = clampf(float(entry.get("condition", Balance.CONDITION_MAX)), 0.0, Balance.CONDITION_MAX)
-		equipment_list.append(equipment)
-	GameState.pending_equipment = ""
+	Gym.from_dict({"installed": data, "slots_extra": Gym.slots_extra})
+	sync_from_gym()

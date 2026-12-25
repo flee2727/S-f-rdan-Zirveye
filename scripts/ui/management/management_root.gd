@@ -24,6 +24,11 @@ const TAB_LABELS := [
 
 var _diorama_script := preload("res://scripts/gameplay/gym_diorama.gd")
 
+## Aşama 9: yürünebilir şehirde panel kaplaması olarak açılır.
+signal closed
+var overlay_mode := false
+var start_tab := "uyeler"
+
 var _panel_host: VBoxContainer
 var _panel: VBoxContainer
 var _current_tab := "uyeler"
@@ -41,19 +46,21 @@ var _menu: Control
 var _clock := 0.0
 
 func _ready() -> void:
-	Sim.start()
-	Quests.set_chain("management")
-	Gym.starter_set()
+	if not overlay_mode:
+		Sim.start()
+		Quests.set_chain("management")
+		Gym.starter_set()
 	if Members.prospects.is_empty():
 		Members.generate_prospects()
 	_build()
 	_connect_signals()
+	_current_tab = start_tab
 	_refresh_all()
 	Events.management_started.emit()
 
 func _build() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.06, 0.09)
+	bg.color = Color(0.04, 0.05, 0.08, 0.94) if overlay_mode else Color(0.05, 0.06, 0.09)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
@@ -73,7 +80,8 @@ func _build() -> void:
 	body.add_theme_constant_override("separation", 10)
 	root.add_child(body)
 
-	body.add_child(_build_diorama())
+	if not overlay_mode:
+		body.add_child(_build_diorama())
 	body.add_child(_build_right_side())
 	root.add_child(_build_bottom_bar())
 
@@ -119,6 +127,11 @@ func _build_top_bar() -> Control:
 	end_day.custom_minimum_size = Vector2(132.0, 46.0)
 	end_day.pressed.connect(_end_day)
 	top.add_child(end_day)
+	if overlay_mode:
+		var close_button := UITheme.make_button("Kapat", 17)
+		close_button.custom_minimum_size = Vector2(110.0, 46.0)
+		close_button.pressed.connect(close)
+		top.add_child(close_button)
 
 	_time_bar = ProgressBar.new()
 	_time_bar.custom_minimum_size = Vector2(0.0, 6.0)
@@ -263,6 +276,10 @@ func _connect_signals() -> void:
 	Sim.day_settled.connect(_on_day_settled)
 	Events.toast.connect(_push_log)
 	Events.money_changed.connect(_on_money_changed)
+
+func close() -> void:
+	closed.emit()
+	queue_free()
 
 func _select_tab(id: String) -> void:
 	_current_tab = id

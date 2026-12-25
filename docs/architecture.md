@@ -141,7 +141,8 @@ Mevcut kod, aşağıdaki modüllerin eklenmesine izin verir; bunlar **henüz uyg
 
 ## Aşama 8 — Yönetim modu mimarisi
 
-Varsayılan sahne `scenes/management.tscn`'dir (`project.godot` → `run/main_scene`). Dünya simülasyonu
+Aşama 8'de varsayılan sahne `scenes/management.tscn` idi; Aşama 9'da açılış sahnesi yeniden
+`scenes/main.tscn` oldu ve yönetim paneli bu sahnenin üzerine kaplama olarak açılıyor. Dünya simülasyonu
 artık sahne düğümlerinde değil, autoload veri modellerinde tutulur; sahne bu veriyi çizer ve komut verir.
 Bu ayrım Aşama 9+ (çalışanlar, araç galerisi, inşaat, emlak, genişleyen şehir) için genişleme noktasıdır.
 
@@ -173,3 +174,50 @@ Diorama: tek `Camera3D` (hafif sway), `DirectionalLight3D` (gölge) + `WorldEnvi
 `gl_compatibility`), ekipmanlar 4 sütunlu ızgarada `_slot_position()` ile yerleştirilir. Bakım düştükçe
 gövde rengi kırmızıya kayar; etiketler ad + bakım yüzdesini gösterir; duvar panosu gün/üye/memnuniyet
 değerlerini canlı yazar. Tüm geometri `BoxMesh`/`CylinderMesh`/`Label3D` — harici varlık yok.
+
+## Aşama 9 — Birleşik şehir mimarisi
+
+Açılış sahnesi `scenes/main.tscn`. Dünya (şehir, salon içi, müşteriler, personel NPC'leri) ve yönetim
+arayüzü aynı sahne ağacında yaşar; yönetim paneli ayrı bir sahne olarak yüklenmez, `_root` altına
+kaplama olarak eklenir.
+
+```
+main.gd (Node3D)
+ ├─ WorldBuilder / city: yol, bina, salon içi, ışıklar, mesh birleştirme
+ ├─ player (CharacterBody3D) + camera_rig (CameraRig) + Joystick/HUD (ui_root)
+ ├─ customer_manager (CustomerManager → Customer düğümleri)
+ ├─ equipment_manager (EquipmentManager → Equipment düğümleri)
+ ├─ staff NPC'leri (_sync_staff_npcs, Staff.changed)
+ └─ ui_root
+      ├─ hud (kasa, gün, görev, seviye, seri, günlük hedef)
+      ├─ eylem düğmesi + Yönetim düğmesi (Tab)
+      └─ management kaplaması (overlay_mode = true, 7 sekme)
+```
+
+Ekipman veri akışı (tek kaynak):
+
+```
+mg_market "Al" → Market.buy(type)  → Market.stock
+mg_gym "Kur"  → Gym.install(type[, pos, rot])
+                     │  (konum yoksa auto_position: rect_free ile çakışmasız nokta)
+                     └─ Gym.changed → EquipmentManager._sync()
+                                          ├─ yeni kayıt → Equipment.setup + Gym.item_position/rotation
+                                          ├─ silinen kayıt → node.queue_free()
+                                          └─ kalan kayıt → gym_index güncelle
+Gym.sell(i) / Gym.repair(i) / Gym.set_condition(i) → aynı sinyal → 3B görünüm güncellenir
+```
+
+- `Equipment.condition` artık `Gym.installed[gym_index]["condition"]` için proxy; ayrı kopya tutulmaz.
+- `EquipmentManager.count()` her zaman `Gym.installed.size()` ile eşit olmalı; `city_probe` bunu doğrular.
+- Bakım etiketi: `Equipment._process` 0,5 sn'de bir `_refresh_status()` çağırır; %60 altında
+  `Bakım %NN`, arızalıda `ARIZALI` yazar. Etiket yalnız düşük durumda görünür (mobilde çizim yükü düşük).
+- Kaplama: `ui.open_management(tab)` HUD + joystick'i gizler, `ui.is_blocking()` true olur ve oyuncu
+  girdisi kilitlenir; `close_management()` veya panelin `closed` sinyali HUD'u geri getirir ve kayıt yazar.
+- Personel NPC: `Staff.changed` → `main._sync_staff_npcs()`; işe alınan her personel için salonda
+  `StaffNPC` düğümü, işten çıkarılınca `queue_free()`.
+- Oynanamaz durum koruması: yükleme sonrası `Gym.installed` boşsa başlangıç seti yeniden kurulur
+  (`_start_session()`), aksi hâlde salon ekipmansız ve gelirsiz kalır.
+
+Genişleme noktaları: yeni işletme → `Business` + `Balance.BUSINESSES` + dünyada tezgâh/etkileşim
+noktası; yeni ekipman → `Balance.EQUIPMENT` + `Equipment._build_visual()`; yeni bölge →
+`WorldLayout` sabitleri + `WorldBuilder` çağrısı.

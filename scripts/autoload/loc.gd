@@ -12,7 +12,7 @@ const STRINGS := {
 	"hud_reputation": "İtibar",
 	"hud_customers": "Müşteri {count}/{max}",
 	"hud_closed": "Salon kapalı",
-	"btn_shop": "Mağaza",
+	"btn_shop": "Yönetim",
 	"btn_quests": "Görevler",
 	"btn_settings": "Ayarlar",
 	"btn_close": "Kapat",

@@ -49,6 +49,7 @@ func _ready() -> void:
 	await _test_ambient_audio()
 	await _test_phase4_save_roundtrip()
 	await _test_management_mode()
+	await _test_phase9_unified()
 	_report()
 
 func _check(condition: bool, name: String, detail: String = "") -> void:
@@ -58,6 +59,94 @@ func _check(condition: bool, name: String, detail: String = "") -> void:
 	else:
 		_failures.append(name if detail.is_empty() else "%s | %s" % [name, detail])
 		print("FAIL | ", name, " | ", detail)
+
+func _test_phase9_unified() -> void:
+	GameState.reset()
+	Gym.reset()
+	Staff.reset()
+	Quests.set_chain("classic")
+	Quests.reset()
+	await get_tree().process_frame
+	_check(Gym.installed.size() == 2, "aşama9: başlangıç seti 2 ekipman", str(Gym.installed.size()))
+	_check(_main.equipment_manager.count() == 2, "aşama9: 3B görünüm veriyle eşit",
+		str(_main.equipment_manager.count()))
+
+	var p0 := Gym.item_position(0)
+	_check(p0 != Vector3.ZERO, "aşama9: ekipman konumu veride", str(p0))
+	_check(Gym.item_rect(0).size.x > 0.0, "aşama9: ekipman dikdörtgeni hesaplandı")
+	_check(not Gym.rect_free(Gym.item_rect(0), -1), "aşama9: dolu alan boş değil")
+	_check(Gym.rect_free(Rect2(-0.6, 0.4, 1.0, 1.0), -1), "aşama9: boş alan boş")
+
+	var count_before := Gym.installed.size()
+	Market.stock.append("treadmill")
+	var ok := Gym.install("treadmill")
+	_check(ok and Gym.installed.size() == count_before + 1, "aşama9: otomatik yerleşimle kurulum")
+	_check(_main.equipment_manager.count() == Gym.installed.size(), "aşama9: görünüm kurulumu izledi")
+	var last := Gym.installed.size() - 1
+	_check(Gym.item_position(last) != Vector3.ZERO, "aşama9: otomatik konum sıfırdan farklı",
+		str(Gym.item_position(last)))
+	_check(Gym.rect_free(Gym.item_rect(last), last), "aşama9: yeni ekipman diğerleriyle çakışmıyor")
+
+	Gym.set_condition(last, 12.0)
+	_check(is_equal_approx(Gym.condition_at(last), 12.0), "aşama9: durum yazıldı")
+	var node: Equipment = _main.equipment_manager.equipment_list[last]
+	node._refresh_status()
+	_check(node._status != null and node._status.visible, "aşama9: düşük durumda uyarı etiketi göründü")
+	_check(node._status.text.contains("%"), "aşama9: uyarı etiketi yüzde içeriyor", node._status.text)
+	Gym.set_condition(last, Balance.CONDITION_MAX)
+	node._refresh_status()
+	_check(not node._status.visible, "aşama9: sağlıklı ekipmanda etiket gizli")
+
+	var money_before_sell := GameState.money
+	var sell_value := Market.sell_value(String(Gym.installed[last]["type"]), Gym.condition_at(last))
+	_check(Gym.sell(last), "aşama9: ekipman satıldı")
+	_check(GameState.money == money_before_sell + sell_value, "aşama9: satış geliri işlendi")
+	_check(_main.equipment_manager.count() == Gym.installed.size(), "aşama9: görünüm satışı izledi")
+
+	var snapshot := Gym.to_dict()
+	var cond := Gym.condition_at(0)
+	Gym.reset()
+	_check(Gym.installed.size() == 2, "aşama9: sıfırlama başlangıç setine döndü")
+	Gym.from_dict(snapshot)
+	_check(Gym.installed.size() == snapshot.get("installed", []).size(), "aşama9: kayıttan geri yükleme")
+	_check(is_equal_approx(Gym.condition_at(0), cond), "aşama9: durum geri yüklendi")
+
+	Gym.reset()
+	var slots := Gym.slots()
+	var filled := 0
+	while Gym.installed.size() < slots and filled < 20:
+		Market.stock.append("bench")
+		if not Gym.install("bench"):
+			break
+		filled += 1
+	_check(Gym.used_slots() == slots, "aşama9: slot sınırına kadar kuruldu", str(Gym.used_slots()))
+	Market.stock.append("bench")
+	_check(not Gym.install("bench"), "aşama9: slot dolunca kurulum reddedildi")
+	Gym.reset()
+
+	var wear_before := Gym.condition_at(0)
+	Gym.daily_wear()
+	_check(Gym.condition_at(0) < wear_before, "aşama9: günlük aşınma uygulandı",
+		"%.1f -> %.1f" % [wear_before, Gym.condition_at(0)])
+
+	GameState.money = 4000
+	_check(Staff.hire("cleaner"), "aşama9: personel işe alındı")
+	await get_tree().process_frame
+	_check(_main._staff_npcs.size() == 1, "aşama9: personel NPC'si sahnede", str(_main._staff_npcs.size()))
+	Staff.reset()
+	await get_tree().process_frame
+	_check(_main._staff_npcs.is_empty(), "aşama9: personel ayrılınca NPC silindi")
+
+	_main.ui.open_management("ekipman")
+	await get_tree().process_frame
+	_check(_main.ui.management != null, "aşama9: yönetim kaplaması açıldı")
+	_check(_main.ui.is_blocking(), "aşama9: kaplama girdiyi kilitledi")
+	_check(_main.ui.management.get("overlay_mode") == true, "aşama9: kaplama modu etkin")
+	_main.ui.close_management()
+	await get_tree().process_frame
+	_check(_main.ui.management == null and not _main.ui.is_blocking(), "aşama9: kaplama kapandı")
+	Gym.reset()
+	Quests.reset()
 
 func _report() -> void:
 	print("SUMMARY | checks=", _checks, " failures=", _failures.size())
@@ -152,7 +241,8 @@ func _test_scene_boot() -> void:
 	_check(_main.player != null, "oyuncu oluştu")
 	_check(_main.camera_rig != null and _main.camera_rig.camera != null, "kamera oluştu")
 	_check(_main.ui != null and _main.ui.joystick != null, "arayüz ve joystick oluştu")
-	_check(_main.equipment_manager.count() == 1, "başlangıç ekipmanı yerleşti", str(_main.equipment_manager.count()))
+	_check(_main.equipment_manager.count() == Gym.installed.size() and Gym.installed.size() >= 2,
+		"başlangıç ekipmanı yerleşti", str(_main.equipment_manager.count()))
 	_check(GameState.money == Balance.START_MONEY, "başlangıç parası doğru", str(GameState.money))
 	_check(Quests.current_index == 0, "ilk görev aktif", str(Quests.current_index))
 	_check(Quests.current().get("id", "") == "ilk_adim", "ilk görev kimliği")
@@ -610,7 +700,8 @@ func _test_building_entry() -> void:
 	_main.ui.close_all_panels()
 	_main.player.global_position = WorldLayout.building_desk("galeri") + Vector3(0.0, 0.05, 1.0)
 	_main._on_action_pressed()
-	_check(_main.ui.businesses.is_open(), "galeri masası işletme panelini açtı")
+	_check(_main.ui.management != null, "galeri masası yönetim panelini açtı")
+	_main.ui.close_management()
 	_main.ui.close_all_panels()
 	_main.player.global_position = WorldLayout.building_desk("insaat") + Vector3(0.0, 0.05, 1.0)
 	_main._on_action_pressed()

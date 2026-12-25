@@ -7,10 +7,25 @@ var type: String = ""
 var data: Dictionary = {}
 var users: Array = []
 var is_ghost: bool = false
-var condition: float = Balance.CONDITION_MAX
+var gym_index := -1
+var orphaned := false
+var _condition := Balance.CONDITION_MAX
+
+## Bakım durumu Gym verisinden okunur/yazılır (tek doğruluk kaynağı).
+var condition: float:
+	get:
+		if gym_index >= 0 and gym_index < Gym.installed.size():
+			return float(Gym.installed[gym_index].get("condition", Balance.CONDITION_MAX))
+		return _condition
+	set(value):
+		_condition = clampf(value, 0.0, Balance.CONDITION_MAX)
+		if gym_index >= 0 and gym_index < Gym.installed.size():
+			Gym.installed[gym_index]["condition"] = _condition
 
 var _mesh_instances: Array[MeshInstance3D] = []
 var _collision: StaticBody3D
+var _status: Label3D
+var _status_timer := 0.0
 
 func _ready() -> void:
 	add_to_group("equipment")
@@ -19,6 +34,31 @@ func setup(p_type: String) -> void:
 	type = p_type
 	data = Balance.equipment_data(type)
 	_build_visual()
+	_status = MeshFactory.label3d(self, "", Vector3(0.0, 2.05, 0.0), 26, Color(1.0, 0.8, 0.35), true)
+	_status.visible = false
+
+func _process(delta: float) -> void:
+	if is_ghost or _status == null:
+		return
+	_status_timer += delta
+	if _status_timer < 0.5:
+		return
+	_status_timer = 0.0
+	_refresh_status()
+
+## Düşük bakım durumu dünyada görünür olsun diye ekipman üstünde uyarı etiketi.
+func _refresh_status() -> void:
+	var pct := condition_percent()
+	if pct >= 60:
+		_status.visible = false
+		return
+	_status.visible = true
+	if is_broken():
+		_status.text = "ARIZALI"
+		_status.modulate = Color(1.0, 0.35, 0.3)
+	else:
+		_status.text = "Bakım %%%d" % pct
+		_status.modulate = Color(1.0, 0.78, 0.3)
 
 func equipment_name() -> String:
 	return String(data.get("name", type))
@@ -102,6 +142,8 @@ func begin_use(customer: Node) -> bool:
 
 func end_use(customer: Node) -> void:
 	users.erase(customer)
+	if orphaned and users.is_empty():
+		queue_free()
 
 ## x/z düzleminde dünya dikdörtgeni (90° katları için doğru).
 func footprint() -> Rect2:

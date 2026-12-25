@@ -97,7 +97,7 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] `tools/playthrough_probe`: gerçek sahnede 2 oyun günü uçtan uca oynanış (12 kontrol, 0 hata)
 - [ ] Sonraki: gerçek cihazda FPS/dokunmatik doğrulama, macOS üzerinde `.ipa` üretimi, karakterlere vertex skinning + hazır animasyonlar, gündüz/gece kalabalık ses karışımı, mağaza içi satın alma (Play Billing)
 
-### Aşama 8 — Yönetim modu (tamamlandı, varsayılan mod)
+### Aşama 8 — Yönetim modu (tamamlandı; Aşama 9'da kaplamaya dönüştü)
 
 - [x] Yeni varsayılan sahne `scenes/management.tscn`: üst çubuk (gün/kasa/üye/itibar/hız/Günü Bitir), sol panelde 3D diyorama, sağda sekmeli paneller
 - [x] `Gym` autoload: kurulu ekipman + slot verisi; 10 ekipman türü, bakım/yıpranma, onarım, satış
@@ -110,8 +110,21 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] 3D salon diyoraması (`gym_diorama.gd`): kauçuk zemin, logo duvarı, canlı bilgi panosu, bakıma göre renk değiştiren ekipmanlar
 - [x] Ekonomi ayarı: üye günlük harcaması aidat/30, kira 40 + slot başına 8 → küçük salon kâr edilebilir
 - [x] Menü: yeni oyun (sıfırla, onaylı), ses, yardım ekranı; yürüyüş modu oyun içinden kaldırıldı
-- [x] Testler: `test_runner` 657 + `management_probe` 49 + `balance_probe` 7 + `platform_check` 21 + `playthrough_probe` 12 = **746 kontrol, 0 hata**
+- [x] Testler: `test_runner` 657 + `management_probe` 49 + `balance_probe` 7 + `platform_check` 21 + `playthrough_probe` 12 = **746 kontrol, 0 hata** (Aşama 9 ile 834 kontrol)
 - [ ] Sonraki: çalışan NPC'ler ve bakım olayları, araç alım-satımı, inşaat/emlak görselleştirmesi, şehir haritası, gerçek cihazda FPS doğrulaması
+
+### Aşama 9 — Birleşik şehir + yönetim (tamamlandı, varsayılan mod)
+
+- [x] Açılış sahnesi `scenes/main.tscn`: şehir, salon içi, müşteriler, personel NPC'leri ve HUD tek dünyada
+- [x] Yönetim kaplaması: `Yönetim` düğmesi / `Tab` ile 7 sekme sahnenin üzerinde açılır, HUD + joystick gizlenir, oyuncu girdisi kilitlenir
+- [x] Ekipman verisi tek kaynağa taşındı: `Gym.installed` (`type`/`pos`/`rot`/`condition`), `EquipmentManager` bu listeyi izler
+- [x] `Gym.install(type, pos, rot)` + `auto_position` + `rect_free`: konum verilmezse çakışmasız yer bulunur, slot dolunca reddedilir
+- [x] Bakım durumu dünyada görünür: %60 altı ekipmanda `Bakım %NN`, arızalıda `ARIZALI` etiketi
+- [x] Personel NPC senkronu: işe alım/çıkarma sahnedeki NPC'yi anında ekler/kaldırır
+- [x] Boş/bozuk kayıtta başlangıç ekipmanının yeniden verilmesi (oynanamaz durum koruması)
+- [x] `tools/city_probe.tscn`: birleşik sahnede 58 kontrol (kurulum, satın alma, yerleştirme, satış, onarım, personel NPC, müşteri akışı, kaplama, kayıt/geri yükleme)
+- [x] Testler: `test_runner` 687 + `city_probe` 58 + `management_probe` 49 + `balance_probe` 7 + `platform_check` 21 + `playthrough_probe` 12 = **834 kontrol, 0 hata**
+- [ ] Sonraki: salon çalışanları için vardiya/bakım olayları, araç alım-satımının şehir içi galeriyle bütünleşmesi, inşaat ve emlak işletmelerinin dünyada görünür şubeye dönüşmesi, genişleyen şehir (bölge yükleme), gerçek cihazda FPS doğrulaması
 
 ## Teknik borç ve riskler
 

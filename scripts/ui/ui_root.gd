@@ -20,6 +20,7 @@ var real_estate: RealEstatePanel
 var quest_panel: QuestPanel
 var settings: SettingsPanel
 var placement_bar: PlacementBar
+var management: Control = null
 var toast_box: VBoxContainer
 
 var equipment_manager: EquipmentManager = null
@@ -95,13 +96,13 @@ func _build() -> void:
 
 func _connect_events() -> void:
 	Events.toast.connect(show_toast)
-	Events.shop_requested.connect(func() -> void: shop.open())
-	Events.salon_requested.connect(func() -> void: salon.open())
-	Events.businesses_requested.connect(func() -> void: businesses.open())
+	Events.shop_requested.connect(func() -> void: open_management("uyeler"))
+	Events.salon_requested.connect(func() -> void: open_management("ekipman"))
+	Events.businesses_requested.connect(func() -> void: open_management("isletmeler"))
 	Events.vehicles_requested.connect(func() -> void: vehicles_panel.open())
 	Events.construction_requested.connect(func() -> void: construction.open())
 	Events.real_estate_requested.connect(func() -> void: real_estate.open())
-	Events.quests_requested.connect(func() -> void: quest_panel.open())
+	Events.quests_requested.connect(func() -> void: open_management("gorevler"))
 	Events.settings_requested.connect(func() -> void: settings.open())
 	Events.placement_started.connect(func(type: String) -> void:
 		close_all_panels()
@@ -156,13 +157,15 @@ func show_toast(message: String) -> void:
 	tween.tween_callback(panel.queue_free)
 
 func is_blocking() -> bool:
-	return shop.is_open() or salon.is_open() or businesses.is_open() or vehicles_panel.is_open() \
-		or construction.is_open() or real_estate.is_open() or quest_panel.is_open() or settings.is_open()
+	return management != null or shop.is_open() or salon.is_open() or businesses.is_open() \
+		or vehicles_panel.is_open() or construction.is_open() or real_estate.is_open() \
+		or quest_panel.is_open() or settings.is_open()
 
 func any_panel_open() -> bool:
 	return is_blocking()
 
 func close_all_panels() -> void:
+	close_management()
 	shop.close()
 	salon.close()
 	businesses.close()
@@ -171,6 +174,37 @@ func close_all_panels() -> void:
 	real_estate.close()
 	quest_panel.close()
 	settings.close()
+
+## Aşama 9: yönetim panelini 3B dünyanın üstünde kaplama olarak açar.
+func open_management(tab: String = "uyeler") -> void:
+	close_all_panels()
+	if hud != null:
+		hud.visible = false
+	if joystick != null:
+		joystick.visible = false
+	var scene: PackedScene = load("res://scenes/management.tscn")
+	management = scene.instantiate()
+	management.set("overlay_mode", true)
+	management.set("start_tab", tab)
+	management.connect("closed", func() -> void:
+		management = null
+		_restore_game_hud()
+		if SaveManager.autosave_enabled:
+			SaveManager.save_game(false))
+	_root.add_child(management)
+
+func close_management() -> void:
+	if management != null:
+		var node := management
+		management = null
+		node.queue_free()
+	_restore_game_hud()
+
+func _restore_game_hud() -> void:
+	if hud != null:
+		hud.visible = true
+	if joystick != null:
+		joystick.visible = true
 
 func _process(_delta: float) -> void:
 	if hud != null:

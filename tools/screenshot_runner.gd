@@ -11,17 +11,26 @@ func _ready() -> void:
 	_main = packed.instantiate()
 	add_child(_main)
 	var view := String(args.get("view", "spawn"))
+	args_tab = String(args.get("tab", "uyeler"))
+	var settle := int(args.get("frames", "25"))
 	for i in range(45):
 		await get_tree().process_frame
 	_apply_view(view)
-	for i in range(25):
+	for i in range(settle):
 		await get_tree().process_frame
+	var states: Array = []
+	if _main != null and _main.customer_manager != null:
+		for c in _main.customer_manager.customers:
+			states.append("%d" % c.state)
+	print("STATE customers=", states, " served=", _main.customer_manager.served_count() if _main != null else -1)
 	await RenderingServer.frame_post_draw
 	var out := String(args.get("out", "/tmp/shot.png"))
 	var image := get_viewport().get_texture().get_image()
 	var err := image.save_png(out)
 	print("SCREENSHOT ", out, " err=", err, " size=", image.get_size(), " view=", view)
 	get_tree().quit()
+
+var args_tab := "uyeler"
 
 func _apply_view(view: String) -> void:
 	match view:
@@ -58,9 +67,8 @@ func _apply_view(view: String) -> void:
 			_main.camera_rig.yaw = 0.0
 			_main.equipment_manager.purchase("bench")
 			print("PLACEMENT active=", _main.placement.active,
-				" valid=", _main.placement.valid,
-				" ghost_pos=", _main.placement.ghost.position if _main.placement.ghost != null else "null",
-				" reason=", _main.placement.last_reason)
+					" valid=", _main.placement.valid,
+					" reason=", _main.placement.last_reason)
 		"placement_clear":
 			_main.player.global_position = Vector3(-1.0, 0.05, 1.0)
 			_main.player.rotation.y = PI
@@ -69,10 +77,31 @@ func _apply_view(view: String) -> void:
 			_main.camera_rig.distance = 6.0
 			_main.equipment_manager.purchase("bench")
 			_main.ui.visible = false
-			print("PLACEMENT active=", _main.placement.active,
-				" valid=", _main.placement.valid,
-				" ghost_pos=", _main.placement.ghost.position if _main.placement.ghost != null else "null",
-				" reason=", _main.placement.last_reason)
+		"gym":
+			_main.player.global_position = Vector3(0.4, 0.05, 2.8)
+			_main.player.rotation.y = PI
+			_main.camera_rig.yaw = 0.0
+			_main.camera_rig.pitch = -0.1
+		"gym_inside":
+			_main.player.global_position = Vector3(0.0, 0.05, -1.2)
+			_main.player.rotation.y = PI
+			_main.camera_rig.yaw = 0.0
+			_main.camera_rig.pitch = -0.22
+			_main.camera_rig.distance = 6.5
+			for node in _main.equipment_manager.equipment_list:
+				print("EQ ", node.type, " @ ", node.global_position)
+		"gym_busy":
+			GameState.earn(5000)
+			Staff.hire("trainer")
+			Staff.hire("cleaner")
+			for i in range(3):
+				_main.customer_manager.try_spawn()
+			_main.player.global_position = Vector3(0.4, 0.05, 2.8)
+			_main.player.rotation.y = PI
+			_main.camera_rig.yaw = 0.0
+			_main.camera_rig.pitch = -0.1
+		"management":
+			_main.ui.open_management(String(args_tab))
 		"street":
 			_main.player.global_position = Vector3(-4.0, 0.05, 10.0)
 			_main.camera_rig.yaw = PI * 0.85

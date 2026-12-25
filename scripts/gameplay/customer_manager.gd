@@ -30,6 +30,8 @@ func tick(delta: float) -> void:
 func try_spawn() -> Customer:
 	if equipment_manager == null:
 		return null
+	if not Clock.is_open():
+		return null
 	if customers.size() >= max_customers():
 		return null
 	if equipment_manager.available_equipment() == null:

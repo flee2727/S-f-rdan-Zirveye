@@ -2,6 +2,8 @@ extends Node
 ## Personel sistemi (Aşama 2). İşe alma, günlük maaş, gelir/yıpranma/itibar etkileri.
 ## Aşama 3+ için genişlemeye açık: her personel türü Balance.STAFF içinde veri olarak tanımlıdır.
 
+signal changed()
+
 var hired: Array = []
 
 func _ready() -> void:
@@ -9,6 +11,7 @@ func _ready() -> void:
 
 func reset() -> void:
 	hired = []
+	changed.emit()
 
 func is_hired(id: String) -> bool:
 	return hired.has(id)
@@ -23,6 +26,7 @@ func hire(id: String) -> bool:
 		return false
 	hired.append(id)
 	Events.staff_hired.emit(id)
+	changed.emit()
 	Events.toast.emit(Loc.tf("toast_staff_hired", {"name": data.get("name", id)}))
 	return true
 
@@ -69,6 +73,7 @@ func _pay_wages() -> void:
 		return
 	var leaving := hired.duplicate()
 	hired.clear()
+	changed.emit()
 	for id in leaving:
 		Events.staff_left.emit(String(id))
 	Events.toast.emit(Loc.t("toast_wages_unpaid"))
@@ -94,3 +99,4 @@ func from_dict(data: Dictionary) -> void:
 		var key := String(id)
 		if Balance.STAFF.has(key):
 			hired.append(key)
+	changed.emit()
