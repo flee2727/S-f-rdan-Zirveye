@@ -316,3 +316,187 @@ static func vehicle_resale_value(id: String) -> int:
 	var data := vehicle_data(id)
 	return int(round(float(data.get("price", 0)) * float(data.get("resale", 0.5))))
 
+## --- Aşama 4: şehir bölgeleri, inşaat, emlak, trafik ve yayalar ---
+
+## Ana cadde x ekseninde uzanır; bölgeler bu aralıklara göre ayrılır.
+const DISTRICTS := {
+	"sanayi": {
+		"name": "Sanayi",
+		"x_min": -100.0,
+		"x_max": -22.0,
+		"desc": "İnşaat firması, garaj ve benzin istasyonu.",
+	},
+	"merkez": {
+		"name": "Merkez",
+		"x_min": -22.0,
+		"x_max": 22.0,
+		"desc": "Spor salonunun bulunduğu ana cadde.",
+	},
+	"carsi": {
+		"name": "Çarşı",
+		"x_min": 22.0,
+		"x_max": 58.0,
+		"desc": "Galeri ve dükkânların bulunduğu ticaret bölgesi.",
+	},
+	"konut": {
+		"name": "Konut",
+		"x_min": 58.0,
+		"x_max": 100.0,
+		"desc": "Emlak ofisi ve apartmanlar.",
+	},
+}
+
+const SPEED_LIMIT_KMH := 40.0
+const SPEEDING_TOLERANCE_KMH := 8.0
+const SPEED_FINE := 250
+const RED_LIGHT_FINE := 400
+const PEDESTRIAN_FINE := 600
+const PEDESTRIAN_REP_PENALTY := 3.0
+const TRAFFIC_GREEN_TIME := 8.0
+const TRAFFIC_YELLOW_TIME := 2.0
+const TRAFFIC_RED_TIME := 6.0
+
+const PEDESTRIAN_COUNT := 8
+const PEDESTRIAN_SPEED := 1.2
+const PEDESTRIAN_HIT_RADIUS := 1.7
+const PEDESTRIAN_HIT_SPEED := 2.5
+
+## İnşaat projeleri: tek seferde bir proje yürür, her gün bir adım ilerler.
+const CONSTRUCTION_PROJECTS := {
+	"salon_genisletme": {
+		"name": "Salon Genişletme",
+		"desc": "Müşteri kapasitesi +2, tüm gelirler +%5.",
+		"cost": 6000,
+		"days": 2,
+		"customer_capacity": 2,
+		"income_mult": 0.05,
+		"reputation": 0.0,
+		"garage": false,
+	},
+	"garaj": {
+		"name": "Garaj ve Atölye",
+		"desc": "6 araçlık kapalı garaj açar; araç tamiri ve yakıt ikmali yapılır.",
+		"cost": 15000,
+		"days": 3,
+		"customer_capacity": 0,
+		"income_mult": 0.0,
+		"reputation": 0.0,
+		"garage": true,
+	},
+	"vitrin_yenileme": {
+		"name": "Vitrin Yenileme",
+		"desc": "İtibar +8, tüm gelirler +%8.",
+		"cost": 12000,
+		"days": 2,
+		"customer_capacity": 0,
+		"income_mult": 0.08,
+		"reputation": 8.0,
+		"garage": false,
+	},
+	"ikinci_kat": {
+		"name": "İkinci Kat Stüdyo",
+		"desc": "Müşteri kapasitesi +3, gelirler +%15, itibar +5.",
+		"cost": 22000,
+		"days": 4,
+		"customer_capacity": 3,
+		"income_mult": 0.15,
+		"reputation": 5.0,
+		"garage": false,
+	},
+}
+
+## Garaj inşa edilince açılan kapalı park noktaları.
+const GARAGE_PARK_OFFSETS := [
+	Vector3(-67.5, 0.0, -2.0),
+	Vector3(-64.3, 0.0, -2.0),
+	Vector3(-61.1, 0.0, -2.0),
+	Vector3(-67.5, 0.0, 2.2),
+	Vector3(-64.3, 0.0, 2.2),
+	Vector3(-61.1, 0.0, 2.2),
+]
+
+## Emlak: mülk tipleri satın alınabilir, günlük kira getirir.
+const PROPERTIES := {
+	"dukkan": {
+		"name": "Çarşı Dükkânı",
+		"desc": "Kiraya verilebilir küçük dükkân.",
+		"price": 8000,
+		"rent": 130,
+		"max": 4,
+	},
+	"daire": {
+		"name": "Konut Dairesi",
+		"desc": "Şehir merkezinde kiralık daire.",
+		"price": 15000,
+		"rent": 240,
+		"max": 4,
+	},
+	"ofis": {
+		"name": "Ofis Katı",
+		"desc": "Kurumsal kiracılar, yüksek kira.",
+		"price": 26000,
+		"rent": 460,
+		"max": 3,
+	},
+	"depo": {
+		"name": "Sanayi Deposu",
+		"desc": "Lojistik deposu; en yüksek kira getirisi.",
+		"price": 42000,
+		"rent": 780,
+		"max": 2,
+	},
+}
+
+const PROPERTY_RESALE := 0.8
+
+## Araç derinliği: yakıt, hasar, vites.
+const FUEL_MAX := 100.0
+const FUEL_PRICE_PER_UNIT := 0.4
+const FUEL_PER_METER := 0.004
+const VEHICLE_DAMAGE_SPEED := 5.0
+const VEHICLE_DAMAGE_PER_HIT := 5.0
+const VEHICLE_REPAIR_COST_PER_POINT := 3.0
+const VEHICLE_REPAIR_MIN_COST := 120
+const GEAR_THRESHOLDS := [0.5, 3.0, 6.0, 9.0, 12.0]
+
+static func district_at(x: float) -> String:
+	for id in DISTRICTS.keys():
+		var data: Dictionary = DISTRICTS[id]
+		if x >= float(data.get("x_min", 0.0)) and x < float(data.get("x_max", 0.0)):
+			return String(id)
+	return "merkez"
+
+static func district_name(id: String) -> String:
+	var data: Dictionary = DISTRICTS.get(id, {})
+	return String(data.get("name", id))
+
+static func construction_data(id: String) -> Dictionary:
+	return CONSTRUCTION_PROJECTS.get(id, {})
+
+static func construction_ids() -> Array:
+	return CONSTRUCTION_PROJECTS.keys()
+
+static func property_data(id: String) -> Dictionary:
+	return PROPERTIES.get(id, {})
+
+static func property_ids() -> Array:
+	return PROPERTIES.keys()
+
+static func property_resale_value(id: String) -> int:
+	var data := property_data(id)
+	return int(round(float(data.get("price", 0)) * PROPERTY_RESALE))
+
+static func fuel_cost(missing: float) -> int:
+	return int(ceil(maxf(0.0, missing) * FUEL_PRICE_PER_UNIT))
+
+static func gear_for_speed(speed: float) -> String:
+	if speed < -0.4:
+		return "R"
+	if absf(speed) < 0.4:
+		return "N"
+	var index := 1
+	for threshold in GEAR_THRESHOLDS:
+		if absf(speed) >= float(threshold):
+			index += 1
+	return str(clampi(index, 1, 5))
+

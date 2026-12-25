@@ -7,6 +7,8 @@ var camera_rig: CameraRig
 var equipment_manager: EquipmentManager
 var customer_manager: CustomerManager
 var vehicle_manager: VehicleManager
+var pedestrian_manager: PedestrianManager
+var traffic_system: TrafficSystem
 var placement: PlacementController
 var ui: UIRoot
 
@@ -56,6 +58,15 @@ func _build_gameplay() -> void:
 	vehicle_manager.name = "VehicleManager"
 	add_child(vehicle_manager)
 
+	pedestrian_manager = PedestrianManager.new()
+	pedestrian_manager.name = "PedestrianManager"
+	add_child(pedestrian_manager)
+
+	traffic_system = TrafficSystem.new()
+	traffic_system.name = "TrafficSystem"
+	add_child(traffic_system)
+	traffic_system.setup(player, world.city.traffic_lights)
+
 	placement = PlacementController.new()
 	placement.name = "PlacementController"
 	placement.player = player
@@ -73,6 +84,7 @@ func _build_ui() -> void:
 	ui.equipment_manager = equipment_manager
 	ui.customer_manager = customer_manager
 	ui.vehicle_manager = vehicle_manager
+	ui.player = player
 	ui.sun = world.sun
 	add_child(ui)
 	ui.joystick.value_changed.connect(func(v: Vector2) -> void: player.input_vector = v)
@@ -94,6 +106,8 @@ func _start_session() -> void:
 		Quests.reset()
 		Clock.reset()
 		Staff.reset()
+		Construction.reset()
+		RealEstate.reset()
 		equipment_manager.setup_starter_equipment()
 		player.global_position = WorldLayout.PLAYER_SPAWN
 		player.rotation.y = PI
@@ -153,10 +167,33 @@ func _update_action_button(delta: float) -> void:
 		camera_rig.yaw = lerp_angle(camera_rig.yaw, player.vehicle.rotation.y,
 			clampf(delta * 2.5, 0.0, 1.0))
 		return
+	var desk := _nearby_desk()
+	if not desk.is_empty():
+		ui.show_action(Loc.tf("action_desk", {
+			"name": String(WorldLayout.building_data(desk).get("name", desk)),
+		}))
+		return
 	if vehicle_manager.nearest_vehicle(player.global_position, 3.4) != null:
 		ui.show_action(Loc.t("action_enter_vehicle"))
 	else:
 		ui.hide_action()
+
+## Oyuncunun etkileşebileceği bina masası (Aşama 4: bina içlerine girme).
+func _nearby_desk() -> String:
+	if player.driving:
+		return ""
+	return WorldLayout.nearest_desk(player.global_position, 2.4)
+
+func _open_building_panel(id: String) -> void:
+	match id:
+		"insaat":
+			Events.construction_requested.emit()
+		"emlak":
+			Events.real_estate_requested.emit()
+		"galeri":
+			Events.businesses_requested.emit()
+		"garaj":
+			Events.vehicles_requested.emit()
 
 func _on_action_pressed() -> void:
 	if player.driving:
@@ -164,6 +201,10 @@ func _on_action_pressed() -> void:
 		if current != null:
 			current.leave()
 			camera_rig.set_target(player, 1.5, 4.6)
+		return
+	var desk := _nearby_desk()
+	if not desk.is_empty():
+		_open_building_panel(desk)
 		return
 	var near := vehicle_manager.nearest_vehicle(player.global_position, 3.4)
 	if near != null and not near.is_occupied():
@@ -201,6 +242,8 @@ func _reset_game() -> void:
 	Quests.reset()
 	Clock.reset()
 	Staff.reset()
+	Construction.reset()
+	RealEstate.reset()
 	_entered_gym = false
 	equipment_manager.setup_starter_equipment()
 	player.global_position = WorldLayout.PLAYER_SPAWN

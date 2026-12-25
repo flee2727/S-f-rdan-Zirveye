@@ -18,9 +18,19 @@ var shop_button: Button
 var salon_button: Button
 var businesses_button: Button
 var vehicles_button: Button
+var construction_button: Button
+var real_estate_button: Button
 var quests_button: Button
 var settings_button: Button
 var action_button: Button
+
+var district_label: Label
+var drive_panel: PanelContainer
+var drive_speed: Label
+var drive_gear: Label
+var drive_fuel: Label
+var drive_damage: Label
+var player: PlayerController = null
 
 var _fps_visible := false
 var _update_accum := 0.0
@@ -68,6 +78,8 @@ func _build() -> void:
 	sub_row.add_child(reputation_label)
 	customers_label = UITheme.make_label("Müşteri 0/3", 17, UITheme.TEXT_DIM)
 	sub_row.add_child(customers_label)
+	district_label = UITheme.make_label("", 17, UITheme.ACCENT_SOFT)
+	stats_box.add_child(district_label)
 	status_label = UITheme.make_label("", 16, UITheme.BAD)
 	stats_box.add_child(status_label)
 
@@ -104,18 +116,28 @@ func _build() -> void:
 	var buttons := UITheme.vbox(10)
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_row.add_child(buttons)
-	shop_button = UITheme.make_button(Loc.t("btn_shop"), 22, true, 200.0)
-	salon_button = UITheme.make_button(Loc.t("btn_salon"), 20, false, 200.0)
-	businesses_button = UITheme.make_button(Loc.t("btn_businesses"), 20, false, 200.0)
-	vehicles_button = UITheme.make_button(Loc.t("btn_vehicles"), 20, false, 200.0)
-	quests_button = UITheme.make_button(Loc.t("btn_quests"), 20, false, 200.0)
-	settings_button = UITheme.make_button(Loc.t("btn_settings"), 20, false, 200.0)
+	shop_button = UITheme.make_button(Loc.t("btn_shop"), 22, true, 420.0)
+	salon_button = UITheme.make_button(Loc.t("btn_salon"), 19, false, 200.0)
+	businesses_button = UITheme.make_button(Loc.t("btn_businesses"), 19, false, 200.0)
+	vehicles_button = UITheme.make_button(Loc.t("btn_vehicles"), 19, false, 200.0)
+	construction_button = UITheme.make_button(Loc.t("btn_construction"), 19, false, 200.0)
+	real_estate_button = UITheme.make_button(Loc.t("btn_real_estate"), 19, false, 200.0)
+	quests_button = UITheme.make_button(Loc.t("btn_quests"), 19, false, 200.0)
+	settings_button = UITheme.make_button(Loc.t("btn_settings"), 19, false, 200.0)
 	buttons.add_child(shop_button)
-	buttons.add_child(salon_button)
-	buttons.add_child(businesses_button)
-	buttons.add_child(vehicles_button)
-	buttons.add_child(quests_button)
-	buttons.add_child(settings_button)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buttons.add_child(grid)
+	grid.add_child(salon_button)
+	grid.add_child(businesses_button)
+	grid.add_child(vehicles_button)
+	grid.add_child(construction_button)
+	grid.add_child(real_estate_button)
+	grid.add_child(quests_button)
+	grid.add_child(settings_button)
 
 	fps_label = UITheme.make_label("", 16, UITheme.OK)
 	fps_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -130,8 +152,12 @@ func _build() -> void:
 	salon_button.pressed.connect(func() -> void: Events.salon_requested.emit())
 	businesses_button.pressed.connect(func() -> void: Events.businesses_requested.emit())
 	vehicles_button.pressed.connect(func() -> void: Events.vehicles_requested.emit())
+	construction_button.pressed.connect(func() -> void: Events.construction_requested.emit())
+	real_estate_button.pressed.connect(func() -> void: Events.real_estate_requested.emit())
 	quests_button.pressed.connect(func() -> void: Events.quests_requested.emit())
 	settings_button.pressed.connect(func() -> void: Events.settings_requested.emit())
+
+	_build_drive_panel()
 
 	action_button = UITheme.make_button(Loc.t("action_enter_vehicle"), 22, true, 240.0)
 	action_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -142,6 +168,37 @@ func _build() -> void:
 	action_button.visible = false
 	action_button.pressed.connect(func() -> void: action_pressed.emit())
 	add_child(action_button)
+
+## Sürüş bilgisi: vites, hız, yakıt ve hasar.
+func _build_drive_panel() -> void:
+	drive_panel = PanelContainer.new()
+	drive_panel.add_theme_stylebox_override("panel", UITheme.panel(UITheme.BG, 14))
+	drive_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	drive_panel.offset_left = -230.0
+	drive_panel.offset_right = 230.0
+	drive_panel.offset_top = 16.0
+	drive_panel.offset_bottom = 104.0
+	drive_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drive_panel.visible = false
+	add_child(drive_panel)
+	var box := UITheme.vbox(2)
+	UITheme.margin(drive_panel, 10).add_child(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	drive_gear = UITheme.make_label("N", 24, UITheme.ACCENT_SOFT)
+	drive_speed = UITheme.make_label("0 km/s", 24, UITheme.TEXT)
+	row.add_child(drive_gear)
+	row.add_child(drive_speed)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 16)
+	row2.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row2)
+	drive_fuel = UITheme.make_label("", 16, UITheme.TEXT_DIM)
+	drive_damage = UITheme.make_label("", 16, UITheme.TEXT_DIM)
+	row2.add_child(drive_fuel)
+	row2.add_child(drive_damage)
 
 func _connect_events() -> void:
 	Events.money_changed.connect(_on_money_changed)
@@ -160,12 +217,47 @@ func _process(delta: float) -> void:
 	time_label.text = "%s • %s" % [Clock.day_label(), Clock.time_string()]
 	status_label.text = "" if Clock.is_open() else Loc.t("hud_closed")
 	if customer_manager != null:
-		customers_label.text = Loc.tf("hud_customers", {
+		var text := Loc.tf("hud_customers", {
 			"count": customer_manager.customers.size(),
 			"max": customer_manager.max_customers(),
 		})
+		var queue := customer_manager.queue_length()
+		if queue > 0:
+			text += "  " + Loc.tf("hud_queue", {"count": queue})
+		customers_label.text = text
+	_update_district()
+	_update_drive()
 	if _fps_visible:
 		fps_label.text = "%d FPS" % int(Engine.get_frames_per_second())
+
+func _update_district() -> void:
+	if district_label == null or player == null:
+		return
+	var pos := player.global_position
+	if player.vehicle != null:
+		pos = player.vehicle.global_position
+	else:
+		var inside := WorldLayout.building_at(pos)
+		if not inside.is_empty():
+			district_label.text = Loc.tf("hud_inside_building", {
+				"name": String(WorldLayout.building_data(inside).get("name", inside)),
+			})
+			return
+	var district := Balance.district_at(pos.x)
+	district_label.text = Loc.tf("hud_district", {"name": Balance.district_name(district)})
+
+func _update_drive() -> void:
+	if drive_panel == null:
+		return
+	var vehicle: Vehicle = player.vehicle if player != null else null
+	if vehicle == null:
+		drive_panel.visible = false
+		return
+	drive_panel.visible = true
+	drive_gear.text = Loc.tf("hud_gear", {"gear": vehicle.gear_string()})
+	drive_speed.text = Loc.tf("hud_speed", {"speed": int(round(vehicle.speed_kmh()))})
+	drive_fuel.text = Loc.tf("hud_fuel", {"value": vehicle.fuel_percent()})
+	drive_damage.text = Loc.tf("hud_damage", {"value": vehicle.condition_percent()})
 
 func _on_money_changed(money: int, _delta: int) -> void:
 	money_label.text = Loc.tf("label_money", {"money": UITheme.money(money)})
@@ -201,6 +293,8 @@ func set_buttons_enabled(enabled: bool) -> void:
 	salon_button.disabled = not enabled
 	businesses_button.disabled = not enabled
 	vehicles_button.disabled = not enabled
+	construction_button.disabled = not enabled
+	real_estate_button.disabled = not enabled
 	quests_button.disabled = not enabled
 	settings_button.disabled = not enabled
 

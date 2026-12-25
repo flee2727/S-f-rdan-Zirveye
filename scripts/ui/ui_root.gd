@@ -15,6 +15,8 @@ var shop: ShopPanel
 var salon: SalonPanel
 var businesses: BusinessPanel
 var vehicles_panel: VehiclePanel
+var construction: ConstructionPanel
+var real_estate: RealEstatePanel
 var quest_panel: QuestPanel
 var settings: SettingsPanel
 var placement_bar: PlacementBar
@@ -23,6 +25,7 @@ var toast_box: VBoxContainer
 var equipment_manager: EquipmentManager = null
 var customer_manager: CustomerManager = null
 var vehicle_manager: VehicleManager = null
+var player: PlayerController = null
 var sun: DirectionalLight3D = null
 
 var _root: Control
@@ -75,6 +78,12 @@ func _build() -> void:
 	vehicles_panel.manager = vehicle_manager
 	_root.add_child(vehicles_panel)
 
+	construction = ConstructionPanel.new()
+	_root.add_child(construction)
+
+	real_estate = RealEstatePanel.new()
+	_root.add_child(real_estate)
+
 	quest_panel = QuestPanel.new()
 	_root.add_child(quest_panel)
 
@@ -90,6 +99,8 @@ func _connect_events() -> void:
 	Events.salon_requested.connect(func() -> void: salon.open())
 	Events.businesses_requested.connect(func() -> void: businesses.open())
 	Events.vehicles_requested.connect(func() -> void: vehicles_panel.open())
+	Events.construction_requested.connect(func() -> void: construction.open())
+	Events.real_estate_requested.connect(func() -> void: real_estate.open())
 	Events.quests_requested.connect(func() -> void: quest_panel.open())
 	Events.settings_requested.connect(func() -> void: settings.open())
 	Events.placement_started.connect(func(type: String) -> void:
@@ -130,7 +141,8 @@ func show_toast(message: String) -> void:
 	tween.tween_callback(panel.queue_free)
 
 func is_blocking() -> bool:
-	return shop.is_open() or salon.is_open() or businesses.is_open() or vehicles_panel.is_open() or quest_panel.is_open() or settings.is_open()
+	return shop.is_open() or salon.is_open() or businesses.is_open() or vehicles_panel.is_open() \
+		or construction.is_open() or real_estate.is_open() or quest_panel.is_open() or settings.is_open()
 
 func any_panel_open() -> bool:
 	return is_blocking()
@@ -140,8 +152,14 @@ func close_all_panels() -> void:
 	salon.close()
 	businesses.close()
 	vehicles_panel.close()
+	construction.close()
+	real_estate.close()
 	quest_panel.close()
 	settings.close()
+
+func _process(_delta: float) -> void:
+	if hud != null:
+		hud.player = player
 
 func show_action(text: String) -> void:
 	hud.show_action(text)

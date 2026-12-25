@@ -110,6 +110,23 @@ func _add_card(id: String) -> void:
 
 	if owned:
 		var vehicle := manager.owned_vehicle_of_type(id) if manager != null else null
+		var actions := UITheme.vbox(8)
+		row.add_child(actions)
+		if vehicle != null:
+			actions.add_child(UITheme.make_label(Loc.tf("hud_fuel", {"value": vehicle.fuel_percent()}), 16, UITheme.TEXT_DIM))
+			actions.add_child(UITheme.make_label(Loc.tf("hud_damage", {"value": vehicle.condition_percent()}), 16, UITheme.TEXT_DIM))
+			var refuel := UITheme.make_button(Loc.tf("vehicle_refuel", {
+				"cost": UITheme.money(vehicle.refuel_cost()),
+			}), 16, false, 210.0)
+			refuel.disabled = vehicle.fuel >= Balance.FUEL_MAX - 0.5 or not GameState.can_afford(vehicle.refuel_cost())
+			refuel.pressed.connect(func() -> void: vehicle.refuel())
+			actions.add_child(refuel)
+			var repair := UITheme.make_button(Loc.tf("vehicle_repair", {
+				"cost": UITheme.money(vehicle.repair_cost()),
+			}), 16, false, 210.0)
+			repair.disabled = vehicle.repair_cost() <= 0 or not GameState.can_afford(vehicle.repair_cost())
+			repair.pressed.connect(func() -> void: vehicle.repair())
+			actions.add_child(repair)
 		var sell := UITheme.make_button(Loc.tf("vehicle_sell", {
 			"value": UITheme.money(Balance.vehicle_resale_value(id)),
 		}), 18, false, 210.0)
@@ -117,11 +134,11 @@ func _add_card(id: String) -> void:
 			if vehicle != null:
 				manager.sell(vehicle)
 		)
-		row.add_child(sell)
+		actions.add_child(sell)
 		return
 	var cost := int(data.get("price", 0))
 	var buy := UITheme.make_button(Loc.tf("vehicle_buy", {"cost": UITheme.money(cost)}), 18, true, 210.0)
-	buy.disabled = not GameState.can_afford(cost) or GameState.garage.size() >= Balance.VEHICLE_PARK_OFFSETS.size()
+	buy.disabled = not GameState.can_afford(cost) or (manager != null and GameState.garage.size() >= manager.capacity())
 	buy.pressed.connect(func() -> void:
 		if manager != null:
 			manager.purchase(id)

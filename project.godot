@@ -23,6 +23,8 @@ Quests="*res://scripts/autoload/quest_manager.gd"
 Clock="*res://scripts/autoload/clock.gd"
 Staff="*res://scripts/autoload/staff_system.gd"
 Business="*res://scripts/autoload/business_system.gd"
+Construction="*res://scripts/autoload/construction_system.gd"
+RealEstate="*res://scripts/autoload/real_estate_system.gd"
 
 [display]
 

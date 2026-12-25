@@ -26,6 +26,16 @@ func _ready() -> void:
 	_test_save_load()
 	_test_autosave()
 	_test_clock()
+	_test_phase4_data()
+	_test_city_world()
+	await _test_building_entry()
+	_test_construction()
+	_test_real_estate()
+	await _test_vehicle_depth()
+	await _test_traffic_rules()
+	await _test_pedestrian_hit()
+	_test_customer_congestion()
+	await _test_phase4_save_roundtrip()
 	_report()
 
 func _check(condition: bool, name: String, detail: String = "") -> void:
@@ -516,3 +526,368 @@ func _test_clock() -> void:
 	_check(not Clock.is_open(), "kapanış saatinde salon kapalı")
 	Clock.reset()
 	_check(Clock.is_open(), "sabah salon açık")
+
+# ---------------------------------------------------------------- Aşama 4 testleri
+
+func _test_phase4_data() -> void:
+	_check(Balance.DISTRICTS.size() == 4, "dört şehir bölgesi tanımlı")
+	_check(Balance.district_at(-50.0) == "sanayi", "batı bölgesi sanayi")
+	_check(Balance.district_at(0.0) == "merkez", "salon çevresi merkez")
+	_check(Balance.district_at(30.0) == "carsi", "doğu bölgesi çarşı")
+	_check(Balance.district_at(70.0) == "konut", "uzak doğu bölgesi konut")
+	for id in Balance.construction_ids():
+		var data: Dictionary = Balance.construction_data(String(id))
+		_check(int(data.get("cost", 0)) > 0, "inşaat maliyeti > 0: " + String(id))
+		_check(int(data.get("days", 0)) > 0, "inşaat süresi > 0: " + String(id))
+		_check(not String(data.get("name", "")).is_empty(), "inşaat adı dolu: " + String(id))
+	for id in Balance.property_ids():
+		var data: Dictionary = Balance.property_data(String(id))
+		_check(int(data.get("price", 0)) > 0, "mülk fiyatı > 0: " + String(id))
+		_check(int(data.get("rent", 0)) > 0, "mülk kirası > 0: " + String(id))
+		_check(int(data.get("max", 0)) > 0, "mülk limiti > 0: " + String(id))
+	_check(Balance.gear_for_speed(0.0) == "N", "dururken vites N")
+	_check(Balance.gear_for_speed(-3.0) == "R", "geri giderken vites R")
+	_check(Balance.gear_for_speed(2.0) != "N", "ilerlerken vites takılı")
+	_check(Balance.fuel_cost(Balance.FUEL_MAX) > 0, "yakıt maliyeti > 0")
+	_check(Balance.property_resale_value("dukkan") < int(Balance.property_data("dukkan").get("price", 0)),
+		"mülk satışı alıştan düşük")
+
+func _test_city_world() -> void:
+	var world: WorldBuilder = _main.world
+	_check(world.city != null, "şehir kurucusu oluştu")
+	_check(world.city.traffic_lights.size() == 2, "iki trafik ışığı var", str(world.city.traffic_lights.size()))
+	_check(world.city.service_zones.size() >= 2, "benzinlik ve garaj servis alanı var", str(world.city.service_zones.size()))
+	_check(WorldLayout.building_ids().size() == 4, "dört girilebilir bina tanımlı")
+	for id in WorldLayout.building_ids():
+		var rect := WorldLayout.building_rect(String(id))
+		var desk := WorldLayout.building_desk(String(id))
+		_check(rect.size.x > 4.0 and rect.size.y > 4.0, "bina boyutu geçerli: " + String(id))
+		_check(rect.has_point(Vector2(desk.x, desk.z)), "bina masası binanın içinde: " + String(id))
+		_check(WorldLayout.building_at(WorldLayout.building_center(String(id))) == String(id),
+			"bina merkezi doğru binaya ait: " + String(id))
+	_check(WorldLayout.building_at(Vector3(0.0, 0.0, 0.0)) == "", "salon bina olarak işaretlenmemiş")
+	_check(_main.pedestrian_manager != null, "yaya yöneticisi oluştu")
+	_check(_main.pedestrian_manager.alive_count() > 0, "yayalar dünyada", str(_main.pedestrian_manager.alive_count()))
+	_check(_main.traffic_system != null, "trafik sistemi oluştu")
+	_check(_main.traffic_system.lights.size() == 2, "trafik sistemi ışıkları bağlı")
+
+func _test_building_entry() -> void:
+	var gallery := "galeri"
+	var outside := WorldLayout.building_door_outside(gallery)
+	_main.player.global_position = outside + Vector3(0.0, 0.05, 1.2)
+	_main.player.rotation.y = PI
+	_main.player.input_vector = Vector2(0.0, -1.0)
+	_main.camera_rig.yaw = 0.0
+	for i in range(150):
+		await get_tree().physics_frame
+	_main.player.input_vector = Vector2.ZERO
+	var inside_id := WorldLayout.building_at(_main.player.global_position)
+	_check(inside_id == gallery, "oyuncu galeri kapısından içeri girdi",
+		"%s @ %s" % [inside_id, _main.player.global_position])
+	await get_tree().create_timer(0.4).timeout
+	_check(_main.ui.hud.district_label.text.contains("Galeri"), "HUD binanın içini gösteriyor",
+		_main.ui.hud.district_label.text)
+	_main.ui.close_all_panels()
+	_main.player.global_position = WorldLayout.building_desk("galeri") + Vector3(0.0, 0.05, 1.0)
+	_main._on_action_pressed()
+	_check(_main.ui.businesses.is_open(), "galeri masası işletme panelini açtı")
+	_main.ui.close_all_panels()
+	_main.player.global_position = WorldLayout.building_desk("insaat") + Vector3(0.0, 0.05, 1.0)
+	_main._on_action_pressed()
+	_check(_main.ui.construction.is_open(), "inşaat masası inşaat panelini açtı")
+	_main.ui.close_all_panels()
+	_main.player.global_position = WorldLayout.building_desk("emlak") + Vector3(0.0, 0.05, 1.0)
+	_main._on_action_pressed()
+	_check(_main.ui.real_estate.is_open(), "emlak masası emlak panelini açtı")
+	_main.ui.close_all_panels()
+	_main.player.global_position = WorldLayout.building_desk("garaj") + Vector3(0.0, 0.05, 1.0)
+	_main._on_action_pressed()
+	_check(_main.ui.vehicles_panel.is_open(), "garaj masası araç panelini açtı")
+	_main.ui.close_all_panels()
+	_main.player.global_position = WorldLayout.PLAYER_SPAWN
+
+func _test_construction() -> void:
+	Construction.reset()
+	var money_before := GameState.money
+	GameState.money = 100000
+	_check(Construction.start("salon_genisletme"), "inşaat projesi başladı")
+	_check(Construction.is_busy(), "proje yürüyor")
+	_check(Construction.days_left == int(Balance.construction_data("salon_genisletme").get("days", 0)), "gün sayacı doğru")
+	_check(not Construction.start("vitrin_yenileme"), "aynı anda ikinci proje başlamaz")
+	var cost := int(Balance.construction_data("salon_genisletme").get("cost", 0))
+	_check(GameState.money == 100000 - cost, "inşaat bedeli düşüldü", str(GameState.money))
+	_check(Construction.income_multiplier() == 0.0, "tamamlanmadan gelir etkisi yok")
+	Events.day_changed.emit(Clock.day + 1)
+	_check(not Construction.is_built("salon_genisletme"), "ilk günde proje bitmedi")
+	Events.day_changed.emit(Clock.day + 2)
+	_check(Construction.is_built("salon_genisletme"), "süre dolunca proje tamamlandı")
+	_check(not Construction.is_busy(), "proje sonrası sistem boş")
+	_check(is_equal_approx(Construction.income_multiplier(), 0.05), "gelir çarpanı uygulandı",
+		str(Construction.income_multiplier()))
+	_check(Construction.customer_capacity_bonus() == 2, "müşteri kapasitesi bonusu uygulandı")
+	var equipment: Equipment = _main.equipment_manager.equipment_list[0]
+	equipment.condition = Balance.CONDITION_MAX
+	var expected_income := int(round(float(equipment.income()) * (1.0 + Staff.income_bonus()) * 1.05))
+	_check(equipment.income_now() == expected_income, "ekipman geliri inşaat çarpanını içeriyor",
+		"%d != %d" % [equipment.income_now(), expected_income])
+	var capacity_before: int = _main.vehicle_manager.capacity()
+	_check(Construction.start("garaj"), "garaj projesi başladı")
+	Events.day_changed.emit(Clock.day + 3)
+	Events.day_changed.emit(Clock.day + 4)
+	Events.day_changed.emit(Clock.day + 5)
+	_check(Construction.garage_built(), "garaj tamamlandı")
+	_check(_main.vehicle_manager.capacity() == capacity_before + Balance.GARAGE_PARK_OFFSETS.size(),
+		"garaj kapalı park yerleri açıldı", str(_main.vehicle_manager.capacity()))
+	_check(_main.vehicle_manager.park_spots().size() == _main.vehicle_manager.capacity(),
+		"park noktaları kapasiteyle uyumlu")
+	Construction.reset()
+	GameState.money = money_before
+
+func _test_real_estate() -> void:
+	RealEstate.reset()
+	var money_before := GameState.money
+	GameState.money = 200000
+	var price := int(Balance.property_data("dukkan").get("price", 0))
+	_check(RealEstate.buy("dukkan"), "mülk satın alındı")
+	_check(RealEstate.count("dukkan") == 1, "mülk sayısı arttı")
+	_check(GameState.money == 200000 - price, "mülk bedeli düşüldü", str(GameState.money))
+	_check(not RealEstate.buy("olmayan_mulk"), "geçersiz mülk reddedildi")
+	_check(RealEstate.daily_rent() == int(Balance.property_data("dukkan").get("rent", 0)), "günlük kira doğru")
+	var rent := RealEstate.daily_rent()
+	var before_rent := GameState.money
+	Events.day_changed.emit(Clock.day + 6)
+	_check(GameState.money - before_rent >= rent, "kira geliri hesaba eklendi",
+		"%d -> %d (kira %d)" % [before_rent, GameState.money, rent])
+	var limit := int(Balance.property_data("dukkan").get("max", 0))
+	for i in range(limit - 1):
+		RealEstate.buy("dukkan")
+	_check(RealEstate.count("dukkan") == limit, "mülk limitine kadar alındı", str(RealEstate.count("dukkan")))
+	_check(not RealEstate.buy("dukkan"), "limit aşılamıyor")
+	var resale := Balance.property_resale_value("dukkan")
+	var before_sell := GameState.money
+	_check(RealEstate.sell("dukkan"), "mülk satıldı")
+	_check(GameState.money == before_sell + resale, "satış geliri eklendi")
+	_check(RealEstate.count("dukkan") == limit - 1, "satış sonrası adet düştü")
+	RealEstate.reset()
+	GameState.money = money_before
+
+func _test_vehicle_depth() -> void:
+	var manager: VehicleManager = _main.vehicle_manager
+	manager.clear()
+	GameState.garage.clear()
+	GameState.money = 60000
+	_check(manager.purchase("hatch"), "test için araç alındı")
+	var car: Vehicle = manager.vehicles[0]
+	_check(is_equal_approx(car.fuel, Balance.FUEL_MAX), "araç dolu yakıtla gelir")
+	_check(is_equal_approx(car.condition, Balance.CONDITION_MAX), "araç hasarsız gelir")
+	_check(car.gear_string() == "N", "dururken vites N")
+	_check(car.has_engine_audio(), "motor ses düğümü oluştu")
+	_check(car.engine_frequency() >= 50.0, "motor frekansı hesaplanıyor", str(car.engine_frequency()))
+
+	car.global_position = Vector3(0.0, 0.0, 14.0)
+	car.rotation.y = -PI * 0.5
+	car.velocity = Vector3.ZERO
+	car.enter(_main.player)
+	_main.player.input_vector = Vector2(0.0, -1.0)
+	for i in range(60):
+		await get_tree().physics_frame
+	_main.player.input_vector = Vector2.ZERO
+	_check(car.fuel < Balance.FUEL_MAX, "sürüş yakıt tüketti", "%.2f" % car.fuel)
+	_check(car.gear_string() != "N", "hareket halinde vites takılı", car.gear_string())
+	_check(car.speed_kmh() > 1.0, "araç hızlandı", "%.1f" % car.speed_kmh())
+	var frequency_fast := car.engine_frequency()
+	car.leave()
+
+	car.fuel = 0.0
+	_check(not car.is_driveable(), "yakıtsız araç sürülemez")
+	var before_refuel := GameState.money
+	_check(car.refuel(), "yakıt dolduruldu")
+	_check(is_equal_approx(car.fuel, Balance.FUEL_MAX), "depo doldu")
+	_check(GameState.money < before_refuel, "yakıt ücreti alındı")
+	_check(car.refuel_cost() == 0, "dolu depo için ücret yok")
+
+	car.condition = Balance.CONDITION_MAX
+	car.apply_damage(60.0)
+	_check(car.condition_percent() == 40, "hasar uygulandı", str(car.condition_percent()))
+	var repair_cost := car.repair_cost()
+	_check(repair_cost > 0, "tamir ücreti hesaplandı", str(repair_cost))
+	var before_repair := GameState.money
+	_check(car.repair(), "araç tamir edildi")
+	_check(is_equal_approx(car.condition, Balance.CONDITION_MAX), "hasar sıfırlandı")
+	_check(GameState.money == before_repair - repair_cost, "tamir ücreti düştü")
+	_check(car.engine_frequency() <= 52.0, "dururken motor rölantide")
+
+	car.global_position = Vector3(0.0, 0.0, 3.0)
+	car.rotation.y = PI
+	car.velocity = Vector3.ZERO
+	car.enter(_main.player)
+	_main.player.input_vector = Vector2(0.0, -1.0)
+	for i in range(90):
+		await get_tree().physics_frame
+	_main.player.input_vector = Vector2.ZERO
+	car.leave()
+	_check(car.condition < Balance.CONDITION_MAX, "çarpışma hasar verdi", str(car.condition_percent()))
+	_check(frequency_fast > 52.0, "hız arttıkça motor frekansı yükseliyor", str(frequency_fast))
+	manager.clear()
+	GameState.garage.clear()
+
+func _test_traffic_rules() -> void:
+	var manager: VehicleManager = _main.vehicle_manager
+	GameState.money = 60000
+	manager.clear()
+	GameState.garage.clear()
+	manager.purchase("hatch")
+	var car: Vehicle = manager.vehicles[0]
+	var system: TrafficSystem = _main.traffic_system
+	system._fine_cooldown = 0.0
+	var light: TrafficLight = system.lights[0]
+	light.set_state(TrafficLight.STATE_RED)
+	_check(light.is_red(), "ışık kırmızıya alındı")
+
+	car.enter(_main.player)
+	car.global_position = Vector3(light.stop_x - 3.0, 0.0, WorldLayout.ROAD_Z)
+	car.rotation.y = -PI * 0.5
+	car.velocity = Vector3.ZERO
+	system.tick(0.1)
+	var money_before := GameState.money
+	car.global_position = Vector3(light.stop_x + 3.0, 0.0, WorldLayout.ROAD_Z)
+	car.velocity = -car.global_transform.basis.z * 8.0
+	system.tick(0.1)
+	_check(GameState.money == money_before - Balance.RED_LIGHT_FINE, "kırmızı ışık cezası kesildi",
+		"%d -> %d" % [money_before, GameState.money])
+
+	system._fine_cooldown = 0.0
+	var money_speed := GameState.money
+	car.velocity = -car.global_transform.basis.z * 20.0
+	for i in range(5):
+		system.tick(0.5)
+	_check(GameState.money == money_speed - Balance.SPEED_FINE, "hız limiti cezası kesildi",
+		"%d -> %d" % [money_speed, GameState.money])
+
+	system._fine_cooldown = 0.0
+	var money_safe := GameState.money
+	car.velocity = -car.global_transform.basis.z * 5.0
+	for i in range(6):
+		system.tick(0.5)
+	_check(GameState.money == money_safe, "hız limitinde ceza yok")
+	car.leave()
+	light.set_state(TrafficLight.STATE_GREEN)
+	_check(not light.is_red(), "ışık yeşile döndü")
+	manager.clear()
+	GameState.garage.clear()
+
+func _test_pedestrian_hit() -> void:
+	var manager: VehicleManager = _main.vehicle_manager
+	GameState.money = 60000
+	manager.clear()
+	GameState.garage.clear()
+	manager.purchase("hatch")
+	var car: Vehicle = manager.vehicles[0]
+	var pedestrian: Pedestrian = _main.pedestrian_manager.spawn_one()
+	pedestrian.global_position = Vector3(40.0, 0.0, WorldLayout.SIDEWALK_Z)
+	pedestrian.hit_cooldown = 0.0
+	car.global_position = Vector3(40.4, 0.0, WorldLayout.SIDEWALK_Z)
+	car.rotation.y = -PI * 0.5
+	var money_before := GameState.money
+	var reputation_before := GameState.reputation
+	for i in range(6):
+		car.velocity = Vector3(9.0, 0.0, 0.0)
+		await get_tree().physics_frame
+	_check(pedestrian.is_hit, "yaya çarpışması algılandı")
+	_check(GameState.money <= money_before - Balance.PEDESTRIAN_FINE or GameState.reputation < reputation_before,
+		"yaya çarpması cezalandırıldı", "%d -> %d" % [money_before, GameState.money])
+	_check(car.condition < Balance.CONDITION_MAX, "yaya çarpması araçta hasar bıraktı")
+	if is_instance_valid(pedestrian):
+		pedestrian.queue_free()
+	_main.pedestrian_manager.pedestrians.erase(pedestrian)
+	manager.clear()
+	GameState.garage.clear()
+
+func _test_customer_congestion() -> void:
+	var manager: CustomerManager = _main.customer_manager
+	manager.spawn_enabled = false
+	manager.clear_all()
+	_check(WorldLayout.reception_queue_slot(0) != WorldLayout.reception_queue_slot(1), "kuyruk yerleri farklı")
+	_check(WorldLayout.reception_queue_slot(0).z > WorldLayout.RECEPTION_POS.z, "kuyruk resepsiyonun önünde")
+
+	var base_capacity := manager.max_customers()
+	_check(base_capacity >= 3, "müşteri kapasitesi en az 3", str(base_capacity))
+
+	var first := Customer.new()
+	first.setup(_main.equipment_manager, manager)
+	first.auto_tick = false
+	manager.add_child(first)
+	first.state = Customer.State.WAITING
+	manager.customers.append(first)
+	_check(manager.queue_length() == 1, "kuyruk uzunluğu sayılıyor")
+	var second := Customer.new()
+	second.setup(_main.equipment_manager, manager)
+	second.auto_tick = false
+	manager.add_child(second)
+	second.state = Customer.State.WAITING
+	manager.customers.append(second)
+	manager.assign_queue_slot(first)
+	_check(manager.queue_length() == 2, "iki bekleyen müşteri sayıldı")
+	_check(manager.assign_queue_slot(second) == 1, "kuyruk sırası atanıyor")
+	_check(manager.assign_queue_slot(first) == 0, "ilk müşteri kuyruk başında")
+
+	first.global_position = Vector3(0.0, 0.0, 0.0)
+	second.global_position = Vector3(0.15, 0.0, 0.0)
+	first._separate(0.2)
+	second._separate(0.2)
+	_check(first.global_position.distance_to(second.global_position) > 0.15, "müşteriler birbirini iter",
+		"%.3f" % first.global_position.distance_to(second.global_position))
+
+	second.patience = 0.01
+	var reputation_before := GameState.reputation
+	var lost_before := manager.lost_count()
+	second.state = Customer.State.WAITING
+	second.tick(0.5)
+	_check(second.lost, "sabırsız müşteri kaybedildi")
+	_check(manager.lost_count() == lost_before + 1, "kayıp müşteri istatistiği arttı")
+	_check(GameState.reputation < reputation_before, "kaybedilen müşteri itibarı düşürdü")
+	_check(second.state == Customer.State.LEAVING, "müşteri ayrılma durumuna geçti")
+
+	first.queue_free()
+	second.queue_free()
+	manager.customers.clear()
+	manager.spawn_enabled = true
+
+func _test_phase4_save_roundtrip() -> void:
+	Construction.reset()
+	RealEstate.reset()
+	GameState.money = 90000
+	Construction.start("vitrin_yenileme")
+	Events.day_changed.emit(Clock.day + 7)
+	Events.day_changed.emit(Clock.day + 8)
+	_check(Construction.is_built("vitrin_yenileme"), "kayıt öncesi proje tamamlandı")
+	RealEstate.buy("daire")
+	var manager: VehicleManager = _main.vehicle_manager
+	manager.clear()
+	GameState.garage.clear()
+	manager.purchase("van")
+	var car: Vehicle = manager.vehicles[0]
+	car.fuel = 37.5
+	car.condition = 64.0
+
+	var path := "user://test_phase4_save.json"
+	_check(SaveManager.save_to(path, SaveManager.build_payload()), "Aşama 4 kaydı yazıldı")
+	Construction.reset()
+	RealEstate.reset()
+	manager.clear()
+	_check(not Construction.is_built("vitrin_yenileme"), "geri yükleme öncesi durum temizlendi")
+	_check(SaveManager.load_from(path), "Aşama 4 kaydı okundu")
+	_check(Construction.is_built("vitrin_yenileme"), "inşaat durumu geri yüklendi")
+	_check(RealEstate.count("daire") == 1, "emlak durumu geri yüklendi")
+	var restored := manager.owned_vehicle_of_type("van")
+	_check(restored != null, "araç geri yüklendi")
+	if restored != null:
+		_check(is_equal_approx(restored.fuel, 37.5), "yakıt seviyesi korundu", str(restored.fuel))
+		_check(is_equal_approx(restored.condition, 64.0), "hasar durumu korundu", str(restored.condition))
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Construction.reset()
+	RealEstate.reset()
+	manager.clear()
+	GameState.garage.clear()
+

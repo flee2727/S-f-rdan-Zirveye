@@ -1,16 +1,33 @@
 class_name VehicleManager
 extends Node3D
-## Araç sahipliği: satın alma, satma, park alanında doğurma ve kayıt/geri yükleme.
+## Araç sahipliği: satın alma, satma, park alanında doğurma, yakıt/tamir ve kayıt.
+## Aşama 4: garaj inşa edilince kapalı park noktaları ve servis imkânı açılır.
 
 var vehicles: Array[Vehicle] = []
 
 func count() -> int:
 	return vehicles.size()
 
+## Sokak park alanı her zaman açık; garaj inşa edilirse 6 kapalı yer eklenir.
+func park_spots() -> Array:
+	var spots: Array = []
+	for spot in Balance.VEHICLE_PARK_OFFSETS:
+		spots.append(spot)
+	if Construction.garage_built():
+		for spot in Balance.GARAGE_PARK_OFFSETS:
+			spots.append(spot)
+	return spots
+
+func capacity() -> int:
+	return park_spots().size()
+
+func garage_spots() -> int:
+	return Balance.GARAGE_PARK_OFFSETS.size() if Construction.garage_built() else 0
+
 func purchase(type: String) -> bool:
 	if not Balance.VEHICLES.has(type):
 		return false
-	if GameState.garage.size() >= Balance.VEHICLE_PARK_OFFSETS.size():
+	if GameState.garage.size() >= capacity():
 		Events.toast.emit(Loc.t("toast_no_parking"))
 		return false
 	var price := int(Balance.vehicle_data(type).get("price", 0))
@@ -58,6 +75,22 @@ func nearest_vehicle(pos: Vector3, max_distance: float) -> Vehicle:
 			best = vehicle
 	return best
 
+## Yakıtı eksik araçları doldurur (panel düğmesi).
+func refuel_all() -> int:
+	var serviced := 0
+	for vehicle in vehicles:
+		if vehicle.fuel < Balance.FUEL_MAX - 0.5 and vehicle.refuel():
+			serviced += 1
+	return serviced
+
+## Hasarı olan araçları onarır (panel düğmesi).
+func repair_all() -> int:
+	var serviced := 0
+	for vehicle in vehicles:
+		if vehicle.condition < Balance.CONDITION_MAX - 0.5 and vehicle.repair():
+			serviced += 1
+	return serviced
+
 func clear() -> void:
 	for vehicle in vehicles:
 		vehicle.queue_free()
@@ -66,12 +99,14 @@ func clear() -> void:
 func restore(data: Array) -> void:
 	clear()
 	GameState.garage.clear()
+	var spots := park_spots()
 	var index := 0
 	for entry in data:
 		var type := String(entry.get("type", ""))
 		if not Balance.VEHICLES.has(type):
 			continue
-		var vehicle := _spawn(type, Balance.VEHICLE_PARK_OFFSETS[index % Balance.VEHICLE_PARK_OFFSETS.size()])
+		var spot: Vector3 = spots[index % spots.size()]
+		var vehicle := _spawn(type, spot)
 		vehicle.from_dict(entry)
 		GameState.garage.append(type)
 		index += 1
@@ -84,16 +119,17 @@ func snapshot() -> Array:
 
 func spawn_owned() -> void:
 	clear()
+	var spots := park_spots()
 	var index := 0
 	for id in GameState.garage:
-		_spawn(String(id), Balance.VEHICLE_PARK_OFFSETS[index % Balance.VEHICLE_PARK_OFFSETS.size()])
+		_spawn(String(id), spots[index % spots.size()])
 		index += 1
 
 func _free_park_spot() -> Vector3:
 	var used := {}
 	for vehicle in vehicles:
 		used[vehicle.global_position.round()] = true
-	for spot in Balance.VEHICLE_PARK_OFFSETS:
+	for spot in park_spots():
 		if not used.has(spot.round()):
 			return spot
 	return Balance.VEHICLE_PARK_OFFSETS[0]

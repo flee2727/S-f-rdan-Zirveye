@@ -40,6 +40,7 @@ func income_now() -> int:
 	if condition < Balance.LOW_CONDITION:
 		mult *= Balance.LOW_CONDITION_INCOME_MULT
 	mult *= 1.0 + Staff.income_bonus()
+	mult *= 1.0 + Construction.income_multiplier()
 	return int(round(float(income()) * mult))
 
 func apply_wear() -> void:

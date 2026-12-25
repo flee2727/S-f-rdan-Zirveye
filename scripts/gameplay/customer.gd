@@ -13,6 +13,8 @@ var route_index := 0
 var speed := Balance.CUSTOMER_SPEED
 var equipment: Equipment = null
 var manager: EquipmentManager = null
+var crowd: CustomerManager = null
+var queue_ticket := -1
 var auto_tick := true
 var patience := Balance.CUSTOMER_PATIENCE
 var work_left := 0.0
@@ -27,11 +29,16 @@ var _leg_r: Node3D
 var _arm_l: Node3D
 var _arm_r: Node3D
 
+var queue_index := 0
+var lost := false
+var retry_timer := 0.0
+
 func _ready() -> void:
 	_build_model()
 
-func setup(p_manager: EquipmentManager) -> void:
+func setup(p_manager: EquipmentManager, p_crowd: CustomerManager = null) -> void:
 	manager = p_manager
+	crowd = p_crowd
 
 func start_route(p_route: Array) -> void:
 	route = p_route
@@ -48,11 +55,18 @@ func tick(delta: float) -> void:
 			if _advance_route(delta):
 				_arrive_lobby()
 		State.WAITING:
+			_move_toward_point(WorldLayout.reception_queue_slot(queue_index), delta)
+			_separate(delta)
 			patience -= delta
-			if not _try_start_workout() and patience <= 0.0:
-				Events.toast.emit(Loc.t("toast_salon_full"))
-				_leave()
+			if patience <= 0.0:
+				_leave_unhappy()
+				return
+			retry_timer -= delta
+			if retry_timer <= 0.0:
+				retry_timer = 0.35
+				_try_start_workout()
 		State.WALK_TO_EQUIPMENT:
+			_separate(delta)
 			if _advance_route(delta):
 				_begin_workout()
 		State.WORKOUT:
@@ -84,15 +98,62 @@ func _advance_route(delta: float) -> bool:
 func _arrive_lobby() -> void:
 	state = State.WAITING
 	patience = Balance.CUSTOMER_PATIENCE
-	if not _try_start_workout():
-		pass
+	queue_index = crowd.assign_queue_slot(self) if crowd != null else 0
+	retry_timer = 0.0
+	_try_start_workout()
+
+## Hedefe doğru yürü (kuyruk yerleşimi için).
+func _move_toward_point(target: Vector3, delta: float) -> void:
+	var to := target - global_position
+	to.y = 0.0
+	var dist := to.length()
+	if dist < 0.12:
+		_reset_pose(delta)
+		return
+	var dir := to / dist
+	var step := minf(speed * delta, dist)
+	global_position += dir * step
+	global_position.y = 0.0
+	_face(dir, delta)
+	_animate_walk(delta)
+
+## Kalabalık ayrışması: diğer müşterilerle üst üste binmeyi engeller.
+func _separate(delta: float) -> void:
+	if crowd == null:
+		return
+	var push := Vector3.ZERO
+	for other in crowd.customers:
+		if other == self or not is_instance_valid(other):
+			continue
+		var offset := global_position - other.global_position
+		offset.y = 0.0
+		var d := offset.length()
+		if d > 0.001 and d < 0.72:
+			push += offset.normalized() * (0.72 - d) * 1.6
+	if push.length() > 0.01:
+		global_position += push * delta
+		global_position.y = 0.0
+
+func _reset_pose(_delta: float) -> void:
+	if _leg_l != null:
+		_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, 0.2)
+		_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, 0.2)
+	if _model != null:
+		_model.position.y = lerpf(_model.position.y, 0.0, 0.2)
+
+func _leave_unhappy() -> void:
+	lost = true
+	GameState.stats["customers_lost"] = int(GameState.stats.get("customers_lost", 0)) + 1
+	GameState.add_reputation(-0.3)
+	Events.toast.emit(Loc.t("toast_customer_impatient"))
+	_leave()
 
 func _try_start_workout() -> bool:
 	if manager == null:
 		return false
 	if equipment != null:
 		return true
-	var candidate := manager.available_equipment()
+	var candidate: Equipment = crowd.available_equipment_nearest(global_position) if crowd != null else manager.available_equipment()
 	if candidate == null:
 		return false
 	if not candidate.begin_use(self):

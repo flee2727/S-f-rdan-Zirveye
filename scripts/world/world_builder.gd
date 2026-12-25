@@ -16,6 +16,7 @@ var gym_area: Area3D
 var sun: DirectionalLight3D
 var environment_node: WorldEnvironment
 var interior_lights: Array[OmniLight3D] = []
+var city: CityBuilder
 
 var _wall_mat: StandardMaterial3D
 var _floor_mat: StandardMaterial3D
@@ -29,6 +30,14 @@ func build() -> void:
 	_build_street()
 	_build_neighbours()
 	_build_gym_zone()
+	_build_city()
+
+## Aşama 4: bölgeler, girilebilir binalar, benzinlik, trafik ışıkları.
+func _build_city() -> void:
+	city = CityBuilder.new()
+	city.name = "City"
+	add_child(city)
+	city.build()
 
 # ---------------------------------------------------------------- çevre / ışık
 
