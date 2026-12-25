@@ -7,12 +7,14 @@ signal placement_rotate_pressed
 signal placement_cancel_pressed
 signal save_requested
 signal reset_requested
+signal action_pressed
 
 var hud: GameHUD
 var joystick: VirtualJoystick
 var shop: ShopPanel
 var salon: SalonPanel
 var businesses: BusinessPanel
+var vehicles_panel: VehiclePanel
 var quest_panel: QuestPanel
 var settings: SettingsPanel
 var placement_bar: PlacementBar
@@ -20,6 +22,7 @@ var toast_box: VBoxContainer
 
 var equipment_manager: EquipmentManager = null
 var customer_manager: CustomerManager = null
+var vehicle_manager: VehicleManager = null
 var sun: DirectionalLight3D = null
 
 var _root: Control
@@ -68,6 +71,10 @@ func _build() -> void:
 	businesses = BusinessPanel.new()
 	_root.add_child(businesses)
 
+	vehicles_panel = VehiclePanel.new()
+	vehicles_panel.manager = vehicle_manager
+	_root.add_child(vehicles_panel)
+
 	quest_panel = QuestPanel.new()
 	_root.add_child(quest_panel)
 
@@ -82,6 +89,7 @@ func _connect_events() -> void:
 	Events.shop_requested.connect(func() -> void: shop.open())
 	Events.salon_requested.connect(func() -> void: salon.open())
 	Events.businesses_requested.connect(func() -> void: businesses.open())
+	Events.vehicles_requested.connect(func() -> void: vehicles_panel.open())
 	Events.quests_requested.connect(func() -> void: quest_panel.open())
 	Events.settings_requested.connect(func() -> void: settings.open())
 	Events.placement_started.connect(func(type: String) -> void:
@@ -97,6 +105,7 @@ func _connect_events() -> void:
 	placement_bar.confirm_pressed.connect(func() -> void: placement_confirm_pressed.emit())
 	placement_bar.rotate_pressed.connect(func() -> void: placement_rotate_pressed.emit())
 	placement_bar.cancel_pressed.connect(func() -> void: placement_cancel_pressed.emit())
+	hud.action_pressed.connect(func() -> void: action_pressed.emit())
 
 	settings.save_pressed.connect(func() -> void: save_requested.emit())
 	settings.reset_pressed.connect(func() -> void: reset_requested.emit())
@@ -121,7 +130,7 @@ func show_toast(message: String) -> void:
 	tween.tween_callback(panel.queue_free)
 
 func is_blocking() -> bool:
-	return shop.is_open() or salon.is_open() or businesses.is_open() or quest_panel.is_open() or settings.is_open()
+	return shop.is_open() or salon.is_open() or businesses.is_open() or vehicles_panel.is_open() or quest_panel.is_open() or settings.is_open()
 
 func any_panel_open() -> bool:
 	return is_blocking()
@@ -130,8 +139,18 @@ func close_all_panels() -> void:
 	shop.close()
 	salon.close()
 	businesses.close()
+	vehicles_panel.close()
 	quest_panel.close()
 	settings.close()
+
+func show_action(text: String) -> void:
+	hud.show_action(text)
+
+func hide_action() -> void:
+	hud.hide_action()
+
+func action_visible() -> bool:
+	return hud.action_button.visible
 
 func set_placement_valid(valid: bool) -> void:
 	placement_bar.set_valid(valid)

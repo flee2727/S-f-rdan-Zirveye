@@ -22,6 +22,7 @@ func _ready() -> void:
 	_test_maintenance()
 	_test_staff()
 	_test_businesses()
+	await _test_vehicles()
 	_test_save_load()
 	_test_autosave()
 	_test_clock()
@@ -372,7 +373,75 @@ func _test_businesses() -> void:
 	_check(Quests.completed.has("sehire_acil"), "şehre açıl görevi tamamlandı")
 	_check(Quests.is_all_done(), "tüm görevler tamamlandı")
 
+func _test_vehicles() -> void:
+	var manager: VehicleManager = _main.vehicle_manager
+	manager.clear()
+	GameState.garage.clear()
+	var hatch := Balance.vehicle_data("hatch")
+	var price := int(hatch.get("price", 0))
+	GameState.money = price - 1
+	_check(not manager.purchase("hatch"), "yetersiz parayla araç alınamaz")
+	_check(manager.count() == 0, "yetersiz parada araç oluşmadı")
+	_check(not manager.purchase("uzay_mekigi"), "geçersiz araç türü reddedildi")
+	GameState.money = price + 2000
+	var money_before := GameState.money
+	_check(manager.purchase("hatch"), "araç satın alındı")
+	_check(GameState.money == money_before - price, "araç bedeli düştü", "%d -> %d" % [money_before, GameState.money])
+	_check(GameState.garage.has("hatch"), "garaj kaydı oluştu")
+	_check(manager.count() == 1, "araç park alanında oluştu")
+	var car: Vehicle = manager.vehicles[0]
+	_check(car.vehicle_name() == String(hatch.get("name", "")), "araç adı doğru")
+	_check(not car.is_occupied(), "araç boş")
+
+	_main.player.global_position = car.global_position + Vector3(0.0, 0.1, 2.6)
+	_main._on_action_pressed()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(_main.player.driving, "oyuncu araca bindi")
+	_check(car.is_occupied(), "araç dolu")
+	_check(_main.player.collision_layer == 0, "oyuncu çarpışması kapatıldı")
+	_check(_main.camera_rig.target == car, "kamera aracı izliyor")
+	_check(_main.ui.action_visible(), "inme düğmesi görünür")
+
+	var start := car.global_position
+	_main.player.input_vector = Vector2(0.0, -1.0)
+	for i in range(90):
+		await get_tree().physics_frame
+	var driven := car.global_position.distance_to(start)
+	_check(driven > 2.0, "araç ilerledi", "%.2f m" % driven)
+	_check(car.speed_kmh() > 1.0, "araç hız kazandı", "%.1f km/s" % car.speed_kmh())
+
+	_main.player.input_vector = Vector2(1.0, -1.0)
+	for i in range(40):
+		await get_tree().physics_frame
+	_check(absf(car.rotation.y - PI) > 0.05, "direksiyon aracı döndürdü", str(car.rotation.y))
+
+	car.global_position = Vector3(4.5, 0.0, 9.0)
+	car.rotation.y = 0.0
+	car.velocity = Vector3.ZERO
+	_main.player.input_vector = Vector2(0.0, -1.0)
+	for i in range(150):
+		await get_tree().physics_frame
+	_main.player.input_vector = Vector2.ZERO
+	_check(car.global_position.z > 5.0, "araç salon cephesine giremedi", str(car.global_position))
+
+	_main._on_action_pressed()
+	_check(not _main.player.driving, "oyuncu araçtan indi")
+	_check(not car.is_occupied(), "araç yeniden boş")
+	_check(_main.player.collision_layer == 1, "oyuncu çarpışması geri açıldı")
+	_check(_main.camera_rig.target == _main.player, "kamera oyuncuya döndü")
+	_check(_main.player.global_position.distance_to(car.global_position) < 4.0, "oyuncu araç yanında indi")
+
+	var refund := Balance.vehicle_resale_value("hatch")
+	var money_pre_sell := GameState.money
+	_check(manager.sell(car), "araç satıldı")
+	_check(GameState.money == money_pre_sell + refund, "satış geliri eklendi", "%d -> %d" % [money_pre_sell, GameState.money])
+	_check(not GameState.garage.has("hatch"), "araç garajdan düştü")
+	_check(manager.count() == 0, "araç sahneden kaldırıldı")
+
 func _test_save_load() -> void:
+	GameState.earn(12000)
+	_main.vehicle_manager.purchase("van")
 	_main.player.global_position = Vector3(1.5, 0.05, 2.0)
 	_main.player.rotation.y = 0.5
 	_main.camera_rig.yaw = 0.4
@@ -389,12 +458,15 @@ func _test_save_load() -> void:
 		saved_types.append(equipment.type)
 	_check(Staff.is_hired("cleaner"), "personel kayıt öncesi aktif")
 	_check(Business.is_unlocked("gallery"), "işletme kayıt öncesi açık")
+	_check(GameState.garage.has("van"), "araç kayıt öncesi garajda")
 	_check(SaveManager.save_game(false), "kayıt yazıldı")
 	_check(SaveManager.has_save(), "kayıt dosyası var")
 
 	GameState.money = 1
 	GameState.reputation = 0.0
 	GameState.unlocked_businesses = ["gym"]
+	GameState.garage.clear()
+	_main.vehicle_manager.clear()
 	Staff.reset()
 	_main.equipment_manager.clear()
 	Quests.current_index = 0
@@ -413,6 +485,10 @@ func _test_save_load() -> void:
 	_check(is_equal_approx(_main.equipment_manager.equipment_list[0].condition, 42.0), "ekipman durumu korundu", str(_main.equipment_manager.equipment_list[0].condition))
 	_check(Staff.is_hired("cleaner"), "personel geri yüklendi")
 	_check(Business.is_unlocked("gallery"), "işletme geri yüklendi")
+	_check(GameState.garage.has("van"), "araç geri yüklendi")
+	_check(_main.vehicle_manager.count() == 1, "araç sahnesi geri yüklendi", str(_main.vehicle_manager.count()))
+	if _main.vehicle_manager.count() == 1:
+		_check(_main.vehicle_manager.vehicles[0].type == "van", "araç türü korundu")
 	_check(Quests.current_index == quest_index, "görev ilerlemesi korundu")
 	_check(Clock.day == day and is_equal_approx(Clock.day_time, day_time), "zaman korundu")
 	_check(_main.player.global_position.distance_to(Vector3(1.5, 0.05, 2.0)) < 0.05, "oyuncu konumu korundu", str(_main.player.global_position))

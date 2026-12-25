@@ -6,6 +6,7 @@ var player: PlayerController
 var camera_rig: CameraRig
 var equipment_manager: EquipmentManager
 var customer_manager: CustomerManager
+var vehicle_manager: VehicleManager
 var placement: PlacementController
 var ui: UIRoot
 
@@ -51,6 +52,10 @@ func _build_gameplay() -> void:
 	customer_manager.equipment_manager = equipment_manager
 	add_child(customer_manager)
 
+	vehicle_manager = VehicleManager.new()
+	vehicle_manager.name = "VehicleManager"
+	add_child(vehicle_manager)
+
 	placement = PlacementController.new()
 	placement.name = "PlacementController"
 	placement.player = player
@@ -67,12 +72,14 @@ func _build_ui() -> void:
 	ui.name = "UI"
 	ui.equipment_manager = equipment_manager
 	ui.customer_manager = customer_manager
+	ui.vehicle_manager = vehicle_manager
 	ui.sun = world.sun
 	add_child(ui)
 	ui.joystick.value_changed.connect(func(v: Vector2) -> void: player.input_vector = v)
 	ui.placement_confirm_pressed.connect(func() -> void: placement.confirm())
 	ui.placement_rotate_pressed.connect(func() -> void: placement.rotate_ghost())
 	ui.placement_cancel_pressed.connect(func() -> void: placement.cancel())
+	ui.action_pressed.connect(_on_action_pressed)
 	ui.save_requested.connect(func() -> void: SaveManager.save_game(true))
 	ui.reset_requested.connect(_reset_game)
 
@@ -102,6 +109,7 @@ func _start_session() -> void:
 func _snapshot_world() -> Dictionary:
 	return {
 		"equipment": equipment_manager.serialize(),
+		"vehicles": vehicle_manager.snapshot(),
 		"player": {
 			"pos": [player.global_position.x, player.global_position.y, player.global_position.z],
 			"rot": player.rotation.y,
@@ -111,6 +119,7 @@ func _snapshot_world() -> Dictionary:
 
 func _restore_world(data: Dictionary) -> void:
 	equipment_manager.restore(data.get("equipment", []))
+	vehicle_manager.restore(data.get("vehicles", []))
 	var player_data: Dictionary = data.get("player", {})
 	if player_data.has("pos"):
 		var arr: Array = player_data["pos"]
@@ -118,11 +127,13 @@ func _restore_world(data: Dictionary) -> void:
 			player.global_position = Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
 	player.rotation.y = float(player_data.get("rot", 0.0))
 	camera_rig.yaw = float(player_data.get("camera_yaw", 0.0))
+	if vehicle_manager.nearest_vehicle(player.global_position, 1.6) != null:
+		player.global_position += Vector3(2.4, 0.1, 0.0)
 	camera_rig.global_position = player.global_position + Vector3(0.0, 1.5, 0.0)
 
 # ---------------------------------------------------------------- akış
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	player.camera_yaw = camera_rig.yaw
 	var blocking := ui.is_blocking()
 	player.can_move = not blocking
@@ -131,6 +142,33 @@ func _process(_delta: float) -> void:
 		player.input_vector = Vector2.ZERO
 	if placement.active:
 		ui.set_placement_valid(placement.valid)
+	_update_action_button(delta)
+
+func _update_action_button(delta: float) -> void:
+	if ui.is_blocking() or placement.active:
+		ui.hide_action()
+		return
+	if player.driving and player.vehicle != null:
+		ui.show_action(Loc.t("action_exit_vehicle"))
+		camera_rig.yaw = lerp_angle(camera_rig.yaw, player.vehicle.rotation.y,
+			clampf(delta * 2.5, 0.0, 1.0))
+		return
+	if vehicle_manager.nearest_vehicle(player.global_position, 3.4) != null:
+		ui.show_action(Loc.t("action_enter_vehicle"))
+	else:
+		ui.hide_action()
+
+func _on_action_pressed() -> void:
+	if player.driving:
+		var current := player.vehicle
+		if current != null:
+			current.leave()
+			camera_rig.set_target(player, 1.5, 4.6)
+		return
+	var near := vehicle_manager.nearest_vehicle(player.global_position, 3.4)
+	if near != null and not near.is_occupied():
+		near.enter(player)
+		camera_rig.set_target(near, 1.4, 8.0)
 
 func _on_gym_entered(body: Node3D) -> void:
 	if body != player or _entered_gym:
@@ -146,13 +184,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			placement.cancel()
 		elif ui.any_panel_open():
 			ui.close_all_panels()
+	elif event.is_action_pressed("interact") and not ui.is_blocking() and not placement.active:
+		_on_action_pressed()
 
 func _reset_game() -> void:
 	if placement.active:
 		placement.cancel()
+	if player.driving:
+		player.vehicle.leave()
+		camera_rig.set_target(player, 1.5, 4.6)
 	SaveManager.delete_save()
 	customer_manager.clear_all()
 	equipment_manager.clear()
+	vehicle_manager.clear()
 	GameState.reset()
 	Quests.reset()
 	Clock.reset()

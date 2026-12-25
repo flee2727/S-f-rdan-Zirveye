@@ -10,6 +10,7 @@ main.gd
  ├─ player + camera_rig → hareket, çarpışma, dokunmatik kamera
  ├─ equipment_manager  → ekipman listesi, satın alma, yerleştirme, kayıt
  ├─ customer_manager   → müşteri üretimi, ekipman ataması
+ ├─ vehicle_manager    → araç satın alma/satma, park alanı, kayıt
  ├─ placement_controller → hayalet model, ızgara, doğrulama
  └─ ui_root            → HUD, joystick, paneller, bildirimler
 ```
@@ -27,6 +28,8 @@ main.gd
 | `Business` | İşletme açma koşulları, günlük pasif gelir | `game.unlocked_businesses` |
 | `SaveManager` | JSON kayıt, yedek dosya, otomatik kayıt, dünya anlık görüntüsü | kök |
 
+Sahne düğümleri (autoload değil): `EquipmentManager`, `CustomerManager`, `VehicleManager`, `PlacementController`, `WorldBuilder`, `PlayerController`, `CameraRig`, `UIRoot`.
+
 `SaveManager`, dünya durumunu sahne tarafından sağlanan `world_snapshot` / `world_restore` çağrılabilirleriyle alır; autoload'lar sahneyi tanımaz.
 
 ## Veri odaklı denge
@@ -36,6 +39,8 @@ main.gd
 - `EQUIPMENT`: ad, açıklama, fiyat, gelir, kullanım süresi, boyut, kapasite, itibar, renkler.
 - `STAFF`: işe alma bedeli, günlük maaş, gelir bonusu, yıpranma çarpanı, itibar bonusu, günlük otomatik onarım.
 - `BUSINESSES`: açma bedeli, günlük gelir, gereken itibar.
+- `VEHICLES`: fiyat, satış oranı, azami hız, hızlanma, geri vites hızı, dönüş hızı, gövde ölçüsü, renk.
+- `VEHICLE_PARK_OFFSETS`: salon önündeki park noktaları (en fazla 3 araç).
 - `QUESTS`: olay adı, hedef, ödül, başlık/açıklama anahtarları.
 - Sabitler: yıpranma, onarım maliyeti, düşük durum eşiği, gün uzunluğu, hızlar.
 
@@ -62,25 +67,40 @@ Yeni içerik eklemek için çoğu durumda yalnızca bu dosya ve `Loc` metinleri 
 {
   "version": 1,
   "saved_at": 1735000000,
-  "game": { "money": 2500, "reputation": 5.0, "pending_equipment": "", "stats": {...}, "unlocked_businesses": ["gym"] },
+  "game": { "money": 2500, "reputation": 5.0, "pending_equipment": "", "stats": {...},
+            "unlocked_businesses": ["gym"], "garage": ["hatch"] },
   "quests": { "index": 0, "completed": [], "progress": {} },
   "clock": { "day": 1, "day_time": 0.1 },
   "staff": { "hired": [] },
-  "world": { "player": {"pos": [..], "rot": 3.14, "yaw": 0.0}, "equipment": [{"type": "treadmill", "pos": [..], "rot": 180.0, "condition": 100.0}] }
+  "world": {
+    "player": {"pos": [..], "rot": 3.14, "camera_yaw": 0.0},
+    "equipment": [{"type": "treadmill", "pos": [..], "rot": 180.0, "condition": 100.0}],
+    "vehicles": [{"type": "hatch", "pos": [..], "rot": 3.14}]
+  }
 }
 ```
+
+Araç içindeyken kayıt alınırsa oyuncu konumu araçla aynıdır; geri yüklemede oyuncu aracın 2.4 m yanına taşınır (`_restore_world`).
 
 Kayıt konumu: `user://sifirdan_zirveye_save.json` (yedek: `..._backup.json`). Yazma atomiktir: önce yedek, sonra geçici dosya, sonra yer değiştirme. Bozuk kayıtta yedek denenir, o da bozuksa yeni oyun başlar.
 
 Şema değişirse `SaveManager.SAVE_VERSION` artırılmalı ve `_migrate()` içinde dönüşüm yazılmalıdır.
 
-## Aşama 3+ için hazır arayüzler
+## Araç sistemi (Aşama 3, uygulandı)
+
+- `Vehicle` (`CharacterBody3D`): arcade fizik; gaz/fren `driver.input_vector.y`, direksiyon `x`. Hız `velocity.dot(forward)` ile takip edilir, dönüş hızla orantılıdır.
+- `VehicleManager`: satın alma (para + park yeri kontrolü), satış (iade = fiyat × satış oranı), `snapshot/restore`.
+- `PlayerController.enter_vehicle/exit_vehicle`: oyuncu çarpışması kapanır, model gizlenir, kamera hedefi araca geçer (`CameraRig.set_target`).
+- `VehiclePanel`: galeri, fiyat, satış değeri, satın alma/satma.
+- HUD'da bağlamsal **Bin/İn** düğmesi; `E` tuşu aynı işi yapar.
+
+## Sonraki aşamalar için hazır arayüzler
 
 Mevcut kod, aşağıdaki modüllerin eklenmesine izin verir; bunlar **henüz uygulanmadı**:
 
-- **Araçlar**: `Balance.VEHICLES` + `VehicleSystem` autoload; `Player` içinde `mode` (yaya/sürüş) ve `DrivingController`. Kamera rig'i hedef düğümü değiştirilerek araç takip eder.
 - **İnşaat**: `ConstructionSystem`; `WorldLayout` bölge dikdörtgenleri ve `PlacementValidator` yeniden kullanılır.
 - **Emlak**: `Business` ile aynı desen (açma bedeli, günlük kira, itibar kapısı).
+- **Yakıt/hasar/trafik**: `Vehicle` içine yakıt tüketimi, `VehicleManager` içine tamir; yol tabelaları ve trafik ışığı `Area3D` ile.
 - **Şehir bölgeleri**: `WorldLayout` içine bölge sabitleri + `DistrictManager`; kapılar `Area3D` ile `Events.district_entered` sinyali yayar.
 
 ## Performans yaklaşımı

@@ -1,6 +1,6 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1 + Aşama 2 çekirdeği)
+Son güncelleme: 2026-12-25 (Aşama 1 + Aşama 2 + Aşama 3 araç/sürüş)
 
 ## Ortam
 
@@ -20,7 +20,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=228 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=272 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -41,6 +41,8 @@ Kapsam:
 | İşletmeler | İtibar kapısı, açma bedeli, çift açma reddi, günlük pasif gelir |
 | Görev zinciri | 7 görevin sırayla tamamlanması (`is_all_done`) |
 | Kayıt/geri yükleme | Para, itibar, ekipman türleri ve konumları, ekipman durumu, personel, işletmeler, görev ilerlemesi, gün/saat, oyuncu konumu ve yönü |
+| Araçlar | Yetersiz parada ret, geçersiz tür reddi, satın alma ve bedel, garaj kaydı, sahneye doğurma |
+| Sürüş | Araca binme (çarpışma kapanır, kamera araca geçer), gazla ilerleme, hız kazanma, direksiyonla dönme, salon cephesinden geçememe, inme (çarpışma ve kamera geri döner), satış ve gelir |
 | Otomatik kayıt | Dosya oluşturma, geçerli JSON, sürüm alanı, dünya verisi |
 | Zaman | Gün ilerlemesi, gün başı sıfırlama, kapanış saatinde kapalı, sabah açık |
 
@@ -59,6 +61,8 @@ Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik
 | `shop` | Mağaza paneli, fiyatlar, satın alma düğmeleri |
 | `salon` | Bakım listesi, durum yüzdesi, onarım düğmesi, personel kartları |
 | `businesses` | İşletme kartları, kilit/açık durumu, itibar ve maliyet koşulları |
+| `vehicles` | Araç galerisi kartları, fiyat, satış değeri, maks. hız, satın alma düğmeleri |
+| `driving` | Araç içi üçüncü şahıs sürüş kamerası, araç modeli, "İn (E)" düğmesi, satın alma bildirimi |
 | `quests` | Görev paneli |
 
 ## APK doğrulaması
@@ -67,14 +71,16 @@ Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik
 
 | Kontrol | Sonuç |
 | --- | --- |
-| Dosya | `dist/sifirdan-zirveye.apk`, 48.148.987 bayt |
+| Dosya | `dist/sifirdan-zirveye.apk`, 48.191.156 bayt |
 | İmza | `apksigner verify` → v1 (JAR), v2 ve v3 şemaları geçerli; imzalayan: `CN=Android Debug` |
 | Hizalama | `zipalign -c -v 4` → başarılı |
 | Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 |
 | SDK | minSdk 21, targetSdk 34, compileSdk 34 |
 | Yerel kod | `arm64-v8a`, `armeabi-v7a` |
 | Etiket | `Sıfırdan Zirveye` |
-| İçerik | APK içindeki `assets/game.pck` çıkarılıp Linux Godot 4.3 ile `--main-pack` olarak çalıştırıldı: 0 betik hatası |
+| İçerik | APK içinde 34 `.gdc` (kaynak 34 `.gd` ile birebir), `project.binary`, sahne remap dosyaları; ayrıca aynı preset ile üretilen `.pck` Linux Godot 4.3'te `--main-pack` ile çalıştırıldı: 0 betik hatası |
+
+Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parameter "m" is null` uyarıları üretir (`servers/rendering/dummy/storage/mesh_storage.h`). Bu, gerçek renderer ile yapılan `xvfb` çalıştırmalarında görülmez (0 hata) ve proje kaynaklı değildir.
 
 **Yapılamayan:** APK'nın gerçek Android cihaz veya emülatörde çalıştırılması. Ortamda `/dev/kvm` yok; KVM'siz emülatör pratik değil. Bu nedenle dokunmatik girdi, ekran oranı ve mobil GPU davranışı cihazda doğrulanmadı. Bunun yerine aynı kod yolu `InputEventScreenTouch/Drag` olaylarıyla masaüstünde test edildi.
 

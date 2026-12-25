@@ -258,3 +258,61 @@ static func business_data(id: String) -> Dictionary:
 
 static func business_ids() -> Array:
 	return BUSINESSES.keys()
+
+## --- Aşama 3: araçlar ve sürüş ---
+
+const VEHICLE_PARK_OFFSETS := [
+	Vector3(-7.0, 0.0, 11.6),
+	Vector3(-7.0, 0.0, 14.4),
+	Vector3(-7.0, 0.0, 17.2),
+]
+
+const VEHICLES := {
+	"hatch": {
+		"name": "Şehir Hatchback",
+		"desc": "Ucuz ve çevik başlangıç aracı. Şehir içi için ideal.",
+		"price": 4500,
+		"resale": 0.6,
+		"max_speed": 13.0,
+		"accel": 7.5,
+		"reverse_speed": 4.5,
+		"turn_rate": 1.9,
+		"color": Color(0.82, 0.29, 0.24),
+		"size": Vector3(1.8, 1.25, 4.0),
+	},
+	"van": {
+		"name": "Teslimat Vanı",
+		"desc": "Yavaş ama sağlam. İleride inşaat ve emlak taşımacılığı için.",
+		"price": 9000,
+		"resale": 0.65,
+		"max_speed": 10.5,
+		"accel": 5.0,
+		"reverse_speed": 3.5,
+		"turn_rate": 1.3,
+		"color": Color(0.28, 0.42, 0.58),
+		"size": Vector3(2.05, 2.0, 4.8),
+	},
+	"sport": {
+		"name": "Spor Coupe",
+		"desc": "Yüksek hız ve yüksek fiyat. Başarının görünür işareti.",
+		"price": 22000,
+		"resale": 0.7,
+		"max_speed": 19.0,
+		"accel": 11.5,
+		"reverse_speed": 5.0,
+		"turn_rate": 2.1,
+		"color": Color(0.95, 0.72, 0.2),
+		"size": Vector3(1.9, 1.1, 4.2),
+	},
+}
+
+static func vehicle_data(id: String) -> Dictionary:
+	return VEHICLES.get(id, {})
+
+static func vehicle_ids() -> Array:
+	return VEHICLES.keys()
+
+static func vehicle_resale_value(id: String) -> int:
+	var data := vehicle_data(id)
+	return int(round(float(data.get("price", 0)) * float(data.get("resale", 0.5))))
+

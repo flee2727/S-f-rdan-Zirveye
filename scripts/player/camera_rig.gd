@@ -56,6 +56,12 @@ func set_input_enabled(enabled: bool) -> void:
 		_drag_index = -1
 		_mouse_dragging = false
 
+func set_target(node: Node3D, height: float = 1.5, dist: float = 4.6) -> void:
+	target = node
+	target_height = height
+	max_distance = maxf(7.0, dist)
+	distance = clampf(dist, min_distance, max_distance)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _input_enabled:
 		return

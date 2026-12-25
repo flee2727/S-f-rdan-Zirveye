@@ -1,6 +1,6 @@
 # Yol haritası
 
-Bu belge, uygulanmış olan Aşama 1–2 ile planlanan Aşama 3–5 arasındaki sınırı açıkça gösterir. **Planlanan maddeler henüz kodlanmadı ve test edilmedi.**
+Bu belge, uygulanmış olan Aşama 1–3 ile planlanan Aşama 4–5 arasındaki sınırı açıkça gösterir. **Planlanan maddeler henüz kodlanmadı ve test edilmedi.**
 
 ## Tamamlanan
 
@@ -22,22 +22,27 @@ Bu belge, uygulanmış olan Aşama 1–2 ile planlanan Aşama 3–5 arasındaki 
 - [x] Günlük pasif gelir ve maaş giderleri
 - [x] Görev zinciri 7 göreve çıkarıldı
 
-## Planlanan
+### Aşama 3 — Araç alım satımı ve sürüş (ilk dilim tamamlandı)
+Tamamlananlar:
 
-### Aşama 3 — Araç alım satımı ve sürüş
-Amaç: oyuncunun şehirde araçla dolaşması, araç alıp satması.
+- [x] `Balance.VEHICLES`: 3 araç (fiyat, satış oranı, azami hız, hızlanma, geri vites, dönüş hızı, gövde ölçüsü, renk)
+- [x] `VehicleManager`: satın alma, satış, park alanı (3 nokta), `snapshot/restore`
+- [x] `Vehicle` (`CharacterBody3D`, arcade fizik) + prosedürel model (gövde, kabin, cam, far, tekerlekler)
+- [x] Oyuncu durumu: `driving`, araca binme/inme, çarpışma kapatma/açma, model gizleme
+- [x] Kamera hedefi araca geçer, sürüşte aracın arkasına yumuşak hizalanır
+- [x] HUD bağlamsal **Bin/İn** düğmesi + `E` kısayolu; `VehiclePanel` galeri
+- [x] Joystick ile gaz/fren/direksiyon
+- [x] Testler: yetersiz para, geçersiz tür, satın alma/satış, binme/inme, ilerleme, hız, dönüş, cepheden geçememe, kayıt/geri yükleme
 
-1. `Balance.VEHICLES`: ad, fiyat, hız, hızlanma, yakıt tüketimi, koltuk, ikinci el değer kaybı.
-2. `VehicleSystem` autoload: sahip olunan araçlar, satın alma/satma, kayıt anahtarı `vehicles`.
-3. `Vehicle` sahnesi: `VehicleBody3D` (veya mobil için basitleştirilmiş `CharacterBody3D` + tekerlek görselleri), far/ses yer tutucuları.
-4. `Player` durum makinesi: `ON_FOOT` / `DRIVING`. Etkileşim (`E` veya dokunma) ile araca binme.
-5. Kamera: `camera_rig.target` alanı araca geçer; mesafe/açı araç boyutuna göre ayarlanır.
-6. Mobil kontroller: gaz/fren düğmeleri, direksiyon için yatay joystick; kamera aynı sağ yarı dokunma.
-7. Testler: binme/inme, hızlanma, çarpışma, yakıt, satış fiyatı, kayıt/geri yükleme.
+Eksik kalanlar (yapılmadı):
 
-Kabul ölçütü: oyuncu salon önünden bir araca binip sokakta sürebilir, aracı satıp parasını alabilir; tüm bunlar kayıt sonrası korunur.
+- [ ] Yakıt, hasar/tamir, vites, motor sesi
+- [ ] Trafik kuralları, yaya çarpışma tepkisi, polis/ceza
+- [ ] Araç garajı/atölye binası ve araç kaplaması seçimi
 
-### Aşama 4 — İnşaat, emlak ve şehir
+Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta sürebilir, aracı satıp parasını alabilir; tüm bunlar kayıt sonrası korunur.
+
+### Aşama 4 — İnşaat, emlak ve şehir (planlanıyor)
 1. `WorldLayout` bölge sabitleri: sanayi, çarşı, konut, galeri sokağı; her bölge için giriş kapısı (`Area3D` + `Events.district_entered`).
 2. `DistrictManager`: bölge yükleme/boşaltma (mobil bellek için yalnızca aktif bölge sahnesi).
 3. `ConstructionSystem`: arsa satın alma, inşaat süresi, malzeme maliyeti, tamamlanınca işletme geliri.
@@ -45,7 +50,7 @@ Kabul ölçütü: oyuncu salon önünden bir araca binip sokakta sürebilir, ara
 5. `Business` genişletmesi: işletme seviyeleri, çalışan atama, günlük rapor.
 6. Testler: arsa alma, inşaat süresi, kira toplama, bölge geçişleri, kayıt uyumu.
 
-### Aşama 5 — Cila
+### Aşama 5 — Cila (planlanıyor)
 - İskelet animasyonlu karakterler, ses ve müzik, grafik ayarları (gölge/kalite), bulut dışı yedekleme, iOS dışa aktarma doğrulaması.
 
 ## Teknik borç ve riskler
@@ -56,5 +61,7 @@ Kabul ölçütü: oyuncu salon önünden bir araca binip sokakta sürebilir, ara
 | iOS dışa aktarma | Doğrulanmadı | macOS/Xcode gerekir |
 | Kayıt geçişi | Yok | Şema değişirse `SAVE_VERSION` + `_migrate()` gerekir |
 | Ses | Yok | `AudioStreamPlayer` düğümleri eklenmeli |
+| Araç derinliği | Kısmi | Yakıt/hasar/trafik yok; arcade fizik |
+| Şehir ölçeği | Tek blok | Bölge yükleme (DistrictManager) gerekli |
 | Denge | Kaba | Sayılar `Balance` içinde; oynanış testiyle ayarlanmalı |
 | Yerelleştirme | Yalnızca Türkçe | `Loc` sözlüğü çok dilli yapıya genişletilebilir |

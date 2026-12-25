@@ -6,6 +6,8 @@ extends CharacterBody3D
 var camera_yaw := 0.0
 var input_vector := Vector2.ZERO
 var can_move := true
+var driving := false
+var vehicle: Vehicle = null
 
 var _model: Node3D
 var _leg_l: Node3D
@@ -31,6 +33,10 @@ func _setup_collision() -> void:
 	floor_snap_length = 0.4
 
 func _physics_process(delta: float) -> void:
+	if driving:
+		if vehicle != null:
+			global_position = vehicle.global_position
+		return
 	var input := input_vector
 	if input.length() < 0.08:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -57,6 +63,29 @@ func _physics_process(delta: float) -> void:
 
 func is_moving() -> bool:
 	return Vector2(velocity.x, velocity.z).length() > 0.2
+
+func enter_vehicle(v: Vehicle) -> void:
+	vehicle = v
+	driving = true
+	can_move = false
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	if _model != null:
+		_model.visible = false
+	global_position = v.global_position
+
+func exit_vehicle(v: Vehicle) -> void:
+	driving = false
+	vehicle = null
+	can_move = true
+	collision_layer = 1
+	collision_mask = 1
+	if _model != null:
+		_model.visible = true
+	var side := v.global_transform.basis.x.normalized()
+	global_position = v.global_position + side * 2.2 + Vector3(0.0, 0.1, 0.0)
+	velocity = Vector3.ZERO
 
 func _animate_walk(delta: float, speed: float) -> void:
 	_walk_phase += delta * speed * 2.6

@@ -6,6 +6,7 @@ var reputation: float = Balance.START_REPUTATION
 var pending_equipment: String = ""
 var stats: Dictionary = {}
 var unlocked_businesses: Array = ["gym"]
+var garage: Array = []
 
 func _ready() -> void:
 	reset_stats()
@@ -15,6 +16,7 @@ func reset() -> void:
 	reputation = Balance.START_REPUTATION
 	pending_equipment = ""
 	unlocked_businesses = ["gym"]
+	garage = []
 	reset_stats()
 	Events.money_changed.emit(money, 0)
 	Events.reputation_changed.emit(reputation)
@@ -71,6 +73,7 @@ func to_dict() -> Dictionary:
 		"pending_equipment": pending_equipment,
 		"stats": stats.duplicate(true),
 		"unlocked_businesses": unlocked_businesses.duplicate(),
+		"garage": garage.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> void:
@@ -87,5 +90,10 @@ func from_dict(data: Dictionary) -> void:
 		unlocked_businesses.append(String(b))
 	if unlocked_businesses.is_empty():
 		unlocked_businesses = ["gym"]
+	garage = []
+	for v in data.get("garage", []):
+		var key := String(v)
+		if Balance.VEHICLES.has(key):
+			garage.append(key)
 	Events.money_changed.emit(money, 0)
 	Events.reputation_changed.emit(reputation)

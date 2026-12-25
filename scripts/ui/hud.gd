@@ -17,11 +17,15 @@ var fps_label: Label
 var shop_button: Button
 var salon_button: Button
 var businesses_button: Button
+var vehicles_button: Button
 var quests_button: Button
 var settings_button: Button
+var action_button: Button
 
 var _fps_visible := false
 var _update_accum := 0.0
+
+signal action_pressed
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -103,11 +107,13 @@ func _build() -> void:
 	shop_button = UITheme.make_button(Loc.t("btn_shop"), 22, true, 200.0)
 	salon_button = UITheme.make_button(Loc.t("btn_salon"), 20, false, 200.0)
 	businesses_button = UITheme.make_button(Loc.t("btn_businesses"), 20, false, 200.0)
+	vehicles_button = UITheme.make_button(Loc.t("btn_vehicles"), 20, false, 200.0)
 	quests_button = UITheme.make_button(Loc.t("btn_quests"), 20, false, 200.0)
 	settings_button = UITheme.make_button(Loc.t("btn_settings"), 20, false, 200.0)
 	buttons.add_child(shop_button)
 	buttons.add_child(salon_button)
 	buttons.add_child(businesses_button)
+	buttons.add_child(vehicles_button)
 	buttons.add_child(quests_button)
 	buttons.add_child(settings_button)
 
@@ -123,8 +129,19 @@ func _build() -> void:
 	shop_button.pressed.connect(func() -> void: Events.shop_requested.emit())
 	salon_button.pressed.connect(func() -> void: Events.salon_requested.emit())
 	businesses_button.pressed.connect(func() -> void: Events.businesses_requested.emit())
+	vehicles_button.pressed.connect(func() -> void: Events.vehicles_requested.emit())
 	quests_button.pressed.connect(func() -> void: Events.quests_requested.emit())
 	settings_button.pressed.connect(func() -> void: Events.settings_requested.emit())
+
+	action_button = UITheme.make_button(Loc.t("action_enter_vehicle"), 22, true, 240.0)
+	action_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	action_button.offset_left = -120.0
+	action_button.offset_right = 120.0
+	action_button.offset_top = -104.0
+	action_button.offset_bottom = -44.0
+	action_button.visible = false
+	action_button.pressed.connect(func() -> void: action_pressed.emit())
+	add_child(action_button)
 
 func _connect_events() -> void:
 	Events.money_changed.connect(_on_money_changed)
@@ -183,8 +200,16 @@ func set_buttons_enabled(enabled: bool) -> void:
 	shop_button.disabled = not enabled
 	salon_button.disabled = not enabled
 	businesses_button.disabled = not enabled
+	vehicles_button.disabled = not enabled
 	quests_button.disabled = not enabled
 	settings_button.disabled = not enabled
+
+func show_action(text: String) -> void:
+	action_button.text = text
+	action_button.visible = true
+
+func hide_action() -> void:
+	action_button.visible = false
 
 func set_fps_visible(value: bool) -> void:
 	_fps_visible = value

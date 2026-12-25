@@ -36,6 +36,18 @@ func _apply_view(view: String) -> void:
 			Events.salon_requested.emit()
 		"businesses":
 			Events.businesses_requested.emit()
+		"vehicles":
+			GameState.earn(10000)
+			Events.vehicles_requested.emit()
+		"driving":
+			GameState.earn(12000)
+			_main.vehicle_manager.purchase("hatch")
+			var car: Vehicle = _main.vehicle_manager.vehicles[0]
+			car.global_position = Vector3(-2.0, 0.0, 13.2)
+			car.rotation.y = -PI * 0.5
+			car.enter(_main.player)
+			_main.camera_rig.set_target(car, 1.4, 8.0)
+			_main.camera_rig.yaw = -PI * 0.5
 		"quests":
 			Events.quests_requested.emit()
 		"placement":
