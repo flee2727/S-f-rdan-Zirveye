@@ -117,6 +117,20 @@ Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.si
 
 Sürüm (release) derlemesi için `export_presets.cfg` içindeki `keystore/release*` alanlarını kendi anahtarınızla doldurun; **anahtar parolasını depoya koymayın**.
 
+### Telefona kurma
+
+```bash
+# USB hata ayıklama açıkken
+adb install -r dist/sifirdan-zirveye.apk          # debug
+adb install -r dist/sifirdan-zirveye-release.apk  # release (demo anahtar)
+```
+
+APK dosyasını telefona kopyalayıp dosya yöneticisinden de kurabilirsiniz; Android
+"bilinmeyen kaynaklara izin ver" onayı ister. Gereksinim: Android 5.0 (API 21) ve üstü,
+arm64 veya armv7 işlemci.
+
+Yerel ağda paylaşmak için: `cd dist && python3 -m http.server 8080` → `http://<bilgisayar-ip>:8080/sifirdan-zirveye.apk`.
+
 ## Oynanış döngüsü
 
 1. Salonun önünde doğarsın; joystick ile kapıdan içeri girersin (görev: **İlk Adım**).

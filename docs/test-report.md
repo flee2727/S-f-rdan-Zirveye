@@ -147,7 +147,7 @@ KEYSTORE_PATH=~/sifirdan.keystore KEYSTORE_ALIAS=sifirdan KEYSTORE_PASSWORD=*** 
 | --- | --- | --- |
 | Dosya | `dist/sifirdan-zirveye.apk` | `dist/sifirdan-zirveye-release.apk` |
 | Boyut | 48.322.386 bayt | 45.692.801 bayt |
-| SHA-256 | `85645a82981d55fc3d224e547cf6a8d7750a048137e7e0dbb3771413592cf37f` | `afa610fc3572d8240af579ffe4b8e0500971228f4532b9ba2b00b593f7c6cf95` |
+| SHA-256 | her derlemede değişir (imza zaman damgası) — `sha256sum` ile bakın | aynı |
 | İmza | `CN=Android Debug` (v1+v2+v3) | `CN=Sifirdan Zirveye Demo` (v1+v2+v3), demo anahtarı |
 | Hizalama | `zipalign -c -v 4` başarılı | `zipalign -c -v 4` başarılı |
 | Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 | aynı |
