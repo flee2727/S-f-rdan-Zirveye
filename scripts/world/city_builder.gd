@@ -152,6 +152,7 @@ func _build_building(id: String) -> void:
 
 	_build_desk(id, center, half_d)
 	_build_interior_props(id, center, half_w, half_d)
+	InteriorDecorator.decorate(self, id, center, half_w, half_d, accent)
 	_build_forecourt(id, rect, accent)
 	if id == "garaj":
 		_build_garage_service(center)

@@ -361,6 +361,9 @@ const PEDESTRIAN_SPEED := 1.2
 const PEDESTRIAN_HIT_RADIUS := 1.7
 const PEDESTRIAN_HIT_SPEED := 2.5
 
+## Cadde trafiği (NPC araçlar). Mobil için düşük tutulur.
+const TRAFFIC_CAR_COUNT := 5
+
 ## İnşaat projeleri: tek seferde bir proje yürür, her gün bir adım ilerler.
 const CONSTRUCTION_PROJECTS := {
 	"salon_genisletme": {

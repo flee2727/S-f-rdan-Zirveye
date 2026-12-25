@@ -35,6 +35,8 @@ func _ready() -> void:
 	await _test_traffic_rules()
 	await _test_pedestrian_hit()
 	_test_customer_congestion()
+	_test_traffic_flow()
+	_test_city_visuals()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -384,6 +386,9 @@ func _test_businesses() -> void:
 	_check(Quests.is_all_done(), "tüm görevler tamamlandı")
 
 func _test_vehicles() -> void:
+	# Sürüş testi caddeye çıktığı için NPC trafiği geçici olarak durdurulur.
+	if _main.traffic_flow != null:
+		_main.traffic_flow.clear()
 	var manager: VehicleManager = _main.vehicle_manager
 	manager.clear()
 	GameState.garage.clear()
@@ -672,6 +677,8 @@ func _test_real_estate() -> void:
 	GameState.money = money_before
 
 func _test_vehicle_depth() -> void:
+	if _main.traffic_flow != null:
+		_main.traffic_flow.clear()
 	var manager: VehicleManager = _main.vehicle_manager
 	manager.clear()
 	GameState.garage.clear()
@@ -852,6 +859,98 @@ func _test_customer_congestion() -> void:
 	second.queue_free()
 	manager.customers.clear()
 	manager.spawn_enabled = true
+
+func _test_traffic_flow() -> void:
+	var flow: TrafficFlow = _main.traffic_flow
+	flow.spawn_all()
+	_check(flow != null, "trafik akışı oluştu")
+	_check(flow.cars.size() == Balance.TRAFFIC_CAR_COUNT, "NPC araç sayısı doğru", str(flow.cars.size()))
+	var car: TrafficVehicle = flow.cars[0]
+	_check(car.lights.size() == 2, "NPC araç ışıklara bağlı")
+	car.lights = []
+	car.global_position = Vector3(-50.0, 0.0, car.lane_z)
+	car.speed = 9.0
+	var before := car.global_position.x
+	car.set_physics_process(false)
+	car._physics_process(0.25)
+	_check(absf(car.global_position.x - before) > 0.5, "NPC araç şeritte ilerliyor",
+		"%0.2f -> %0.2f" % [before, car.global_position.x])
+
+	var light: TrafficLight = _main.world.city.traffic_lights[0]
+	car.direction = 1.0
+	car.global_position = Vector3(light.stop_x - 3.0, 0.0, car.lane_z)
+	car.lights = [light]
+	light.state = TrafficLight.STATE_RED
+	_check(car._red_light_ahead(4.6), "kırmızı ışık önde algılanıyor")
+	car.speed = 9.0
+	car._physics_process(0.5)
+	_check(car.speed < 9.0, "kırmızı ışıkta NPC araç yavaşlıyor", str(car.speed))
+	light.state = TrafficLight.STATE_GREEN
+	_check(not car._red_light_ahead(4.6), "yeşil ışıkta bekleme yok")
+
+	var other: TrafficVehicle = flow.cars[1]
+	other.lights = []
+	other.lane_z = car.lane_z
+	other.direction = car.direction
+	other.global_position = Vector3(-200.0 + 5.0, 0.0, car.lane_z)
+	car.global_position = Vector3(-200.0, 0.0, car.lane_z)
+	var gap: float = flow.blocker_distance(car)
+	_check(gap > 3.0 and gap < 7.0, "öndeki araç mesafesi ölçülüyor", str(gap))
+
+	car.global_position = Vector3(80.0, 0.0, car.lane_z)
+	flow.recycle_if_off_map(car)
+	_check(car.global_position.x <= TrafficFlow.MAP_LIMIT, "harita dışına çıkan araç geri döndü",
+		str(car.global_position.x))
+
+func _test_city_visuals() -> void:
+	var visuals: ConstructionVisuals = _main.construction_visuals
+	_check(visuals != null, "inşaat görselleri oluştu")
+	Construction.reset()
+	visuals.refresh()
+	_check(not visuals._garage_walls.visible, "garaj kapalıyken kapılar gizli")
+	_check(visuals._garage_lot.visible, "garaj kapalıyken boş arsa görünür")
+	_check(not visuals._gym_extension.visible, "salon genişletmesi başlangıçta gizli")
+	_check(visuals._storefront_old.visible, "eski vitrin başlangıçta görünür")
+
+	GameState.money = 100000
+	Construction.start("garaj")
+	Events.day_changed.emit(Clock.day + 1)
+	Events.day_changed.emit(Clock.day + 2)
+	Events.day_changed.emit(Clock.day + 3)
+	_check(Construction.garage_built(), "garaj projesi tamamlandı")
+	visuals.refresh()
+	_check(visuals._garage_walls.visible, "garaj kapıları görünür oldu")
+	_check(not visuals._garage_lot.visible, "boş arsa gizlendi")
+	_check(visuals._garage_lights[0].light_energy > 0.5, "garaj ışıkları yandı")
+
+	GameState.money = 100000
+	Construction.start("salon_genisletme")
+	Events.day_changed.emit(Clock.day + 5)
+	Events.day_changed.emit(Clock.day + 6)
+	visuals.refresh()
+	_check(visuals._gym_extension.visible, "salon genişletmesi görünür oldu")
+	_check(visuals._gym_banner.visible, "salon afişi görünür oldu")
+
+	GameState.money = 100000
+	Construction.start("vitrin_yenileme")
+	Events.day_changed.emit(Clock.day + 9)
+	Events.day_changed.emit(Clock.day + 10)
+	visuals.refresh()
+	_check(visuals._storefront.visible, "yeni vitrin görünür oldu")
+	_check(not visuals._storefront_old.visible, "eski vitrin gizlendi")
+
+	var probe := Node3D.new()
+	add_child(probe)
+	InteriorDecorator.decorate(probe, "galeri", Vector3.ZERO, 5.0, 4.0, Color(0.9, 0.5, 0.4))
+	var mesh_count := 0
+	for child in probe.get_children():
+		if child is MeshInstance3D:
+			mesh_count += 1
+	_check(mesh_count >= 20, "bina içi dekorasyonu zengin", str(mesh_count))
+	probe.queue_free()
+	Construction.reset()
+	visuals.refresh()
+	_check(not visuals._garage_walls.visible, "sıfırlamada görseller geri döndü")
 
 func _test_phase4_save_roundtrip() -> void:
 	Construction.reset()

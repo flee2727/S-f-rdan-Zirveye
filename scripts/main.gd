@@ -9,6 +9,8 @@ var customer_manager: CustomerManager
 var vehicle_manager: VehicleManager
 var pedestrian_manager: PedestrianManager
 var traffic_system: TrafficSystem
+var traffic_flow: TrafficFlow
+var construction_visuals: ConstructionVisuals
 var placement: PlacementController
 var ui: UIRoot
 
@@ -31,6 +33,11 @@ func _build_world() -> void:
 	add_child(world)
 	world.build()
 	world.gym_area.body_entered.connect(_on_gym_entered)
+
+	construction_visuals = ConstructionVisuals.new()
+	construction_visuals.name = "ConstructionVisuals"
+	add_child(construction_visuals)
+	construction_visuals.setup(world.city, world)
 
 func _build_player() -> void:
 	player = PlayerController.new()
@@ -66,6 +73,11 @@ func _build_gameplay() -> void:
 	traffic_system.name = "TrafficSystem"
 	add_child(traffic_system)
 	traffic_system.setup(player, world.city.traffic_lights)
+
+	traffic_flow = TrafficFlow.new()
+	traffic_flow.name = "TrafficFlow"
+	add_child(traffic_flow)
+	traffic_flow.setup(world.city.traffic_lights, player)
 
 	placement = PlacementController.new()
 	placement.name = "PlacementController"
@@ -108,6 +120,8 @@ func _start_session() -> void:
 		Staff.reset()
 		Construction.reset()
 		RealEstate.reset()
+	if construction_visuals != null:
+		construction_visuals.refresh()
 		equipment_manager.setup_starter_equipment()
 		player.global_position = WorldLayout.PLAYER_SPAWN
 		player.rotation.y = PI
@@ -244,6 +258,8 @@ func _reset_game() -> void:
 	Staff.reset()
 	Construction.reset()
 	RealEstate.reset()
+	if construction_visuals != null:
+		construction_visuals.refresh()
 	_entered_gym = false
 	equipment_manager.setup_starter_equipment()
 	player.global_position = WorldLayout.PLAYER_SPAWN
