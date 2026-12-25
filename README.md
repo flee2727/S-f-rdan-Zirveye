@@ -158,10 +158,11 @@ Bu ortamda üretilen APK'lar:
 
 | Dosya | Tür | Boyut | İmza |
 | --- | --- | --- | --- |
-| `dist/sifirdan-zirveye.apk` | debug | 48.402.898 bayt | `CN=Android Debug` |
-| `dist/sifirdan-zirveye-release.apk` | release | 45.773.313 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
+| `dist/sifirdan-zirveye.apk` | debug | 48.415.357 bayt | `CN=Android Debug` |
+| `dist/sifirdan-zirveye-release.apk` | release | 45.785.772 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
 
-Release APK sha256: `50153324e43ab01a5d63da0528ef7b2f7df7c1e18de48d287a17b41d8f772a44`.
+Release APK sha256: `2061f4f175c1b0beac5819afb7f0361f3564b793f2e65fd06578b2115527f8a8`.
+Debug APK sha256: `94c3eda7584218a00fefeb2d0fcf29cc172b9ec056ad1470548a54fda5e32e51`.
 
 Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.sifirdanzirveye.game`, sürüm 0.1.0; `apksigner verify` ve `zipalign -c` kontrolleri geçer. Tek komutla yeniden üretim: `./tools/build_android.sh` (release için `--release` ve keystore ortam değişkenleri).
 
@@ -185,6 +186,17 @@ Bu oturumda yayınlanan indirme bağlantısı (sunucu kapanınca erişilemez; ka
 
 - `https://work-2-qdakpitlapvgdrnt.prod-runtime.all-hands.dev/sifirdan-zirveye-release.apk`
 - `https://work-2-qdakpitlapvgdrnt.prod-runtime.all-hands.dev/sifirdan-zirveye.apk` (debug)
+
+## Oynanış döngüsü (birleşik şehir modu, varsayılan)
+
+1. **Gün 1, 08:00**: kasa ₺2.500, salonda bench ve dambıl rafı kurulu. Ekranın sol altındaki joystick ile yürü, parmağını boş alanda sürükleyerek kamerayı döndür.
+2. Salonun kapısından içeri gir: müşteriler sokaktan gelir, boş ekipmana yürür, üstlerindeki çubuk dolunca ödeme yapar ve ayrılır. Kasa ve itibar artar.
+3. İlk görev **İlk Müşteri**'dir (bir müşterinin antrenmanı bitirmesi, ödül ₺300); görev paneli sağ üstte.
+4. **Yönetim** düğmesi (veya `Tab`) 7 sekmeli paneli açar: Üyeler, Ekipman, Piyasa, Personel, İşletme, Finans, Görev. `Kapat` ile oyuna dön.
+5. **Piyasa** → *Al*: ekipman depoya girer. **Ekipman** → *Kur*: ekipman salonda çakışmasız bir yere yerleşir ve dünyada görünür. İstersen `Ekipman → Yerleştir` ile serbest konumlandırma moduna geç.
+6. Bakımı %60'ın altına düşen ekipmanın üstünde `Bakım %NN`, arızalıda `ARIZALI` yazar; **Ekipman** sekmesinden onar ya da temizlik görevlisi işe al.
+7. **Personel** → antrenör/temizlikçi işe al: salonda gerçek NPC olarak görünür, gelir/memnuniyet bonusu verir, günlük maaş ister.
+8. Oyun her 30 saniyede ve her gün kapanışında `user://savegame.json` dosyasına otomatik kaydeder; uygulamayı kapatıp açtığında kaldığın yerden devam eder (çevrimdışı, ağ yok).
 
 ## Oynanış döngüsü (yönetim modu)
 

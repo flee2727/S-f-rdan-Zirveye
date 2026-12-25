@@ -32,7 +32,30 @@ PERF | quality=Orta | renderer=gl_compatibility
 | Ortalama kare süresi | ~92 ms (≈10,9 FPS) | **Yazılım tabanlı** OpenGL (llvmpipe, xvfb); gerçek GPU değildir |
 | Ses efekti üretimi | 6 ses, toplam ~90 ms (açılışta bir kez) | 22.050 Hz mono 16 bit, kodla sentez |
 | Oyun içi ölçüm | `Benchmark` (6 sn, p50/p95) | `user://benchmark.json` |
-| APK boyutu | debug 48,3 MB / release 45,7 MB | release şablonu daha küçük |
+| APK boyutu | debug 48,4 MB / release 45,8 MB | release şablonu daha küçük |
+
+## Aşama 9 ölçümü (birleşik sahne)
+
+`godot --headless --path . res://tools/perf_probe.tscn` (dummy oluşturucu, GPU ölçümü değildir):
+
+```
+MERGE_CITY | kaynak=496 grup=72 kalan=143
+MERGE | kaynak=236 grup=35 kalan=223
+PERF | nodes=1039 meshes=453 lights=26 | avg_frame_ms=6.96 | fps=143.6
+PERF | active_lights=7
+PERF | quality=Orta | renderer=gl_compatibility
+```
+
+| Ölçüt | Aşama 6 | Aşama 9 | Not |
+| --- | --- | --- | --- |
+| Sahne düğümü | 1159–1188 | 1039 | Personel NPC'leri ve bakım etiketleri eklendi, yönetim sahnesi artık ayrı yüklenmiyor |
+| `MeshInstance3D` | 516–533 | 453 | Ekipman modelleri tek listeden kuruluyor, kopya mesh üretilmiyor |
+| Toplam ışık / açık | 26 / 7 | 26 / 7 | Değişmedi |
+| Bakım etiketi maliyeti | — | ekipman başına 1 `Label3D` | Yalnız %60 altı durumda görünür, `_process` 0,5 sn'de bir çalışır |
+
+Mobil için öneri: kaplama açıkken 3D dünya arka planda çizilmeye devam eder; düşük segment cihazlarda
+`Ayarlar → Grafik kalitesi = Düşük` seçilmelidir. Gerçek cihaz FPS ölçümü bu ortamda yapılamadı
+(`/dev/kvm` yok, emülatör ve fiziksel cihaz yok).
 | Ortam sesi üretimi | 2 katman × 4 sn, 11.025 Hz | açılışta bir kez, ~90 ms |
 
 ## Yorum
