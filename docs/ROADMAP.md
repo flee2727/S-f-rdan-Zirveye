@@ -97,6 +97,22 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] `tools/playthrough_probe`: gerçek sahnede 2 oyun günü uçtan uca oynanış (12 kontrol, 0 hata)
 - [ ] Sonraki: gerçek cihazda FPS/dokunmatik doğrulama, macOS üzerinde `.ipa` üretimi, karakterlere vertex skinning + hazır animasyonlar, gündüz/gece kalabalık ses karışımı, mağaza içi satın alma (Play Billing)
 
+### Aşama 8 — Yönetim modu (tamamlandı, varsayılan mod)
+
+- [x] Yeni varsayılan sahne `scenes/management.tscn`: üst çubuk (gün/kasa/üye/itibar/hız/Günü Bitir), sol panelde 3D diyorama, sağda sekmeli paneller
+- [x] `Gym` autoload: kurulu ekipman + slot verisi; 10 ekipman türü, bakım/yıpranma, onarım, satış
+- [x] `Members` autoload: aday üretimi, kayıt (aidat peşin), kapasite, memnuniyet, yenileme/ayrılma
+- [x] `Market` autoload: günlük ±%8 dalgalanan fiyat endeksi (%65–%155), depo, alım-satım kârı
+- [x] `Sim` autoload: hız (1×/2×/4×), `Günü Bitir`, gün defteri (gelir/gider/net), 5 günde bir otomatik kayıt
+- [x] 7 panel: Üyeler, Ekipman, Piyasa, Personel, İşletme, Finans, Görev
+- [x] 6 adımlı yönetim görev zinciri (`mg_ilk_uye`, `mg_ilk_gun`, `mg_ekipman`, `mg_personel`, `mg_on_uye`, `mg_sehir`)
+- [x] `Quests` çoklu zincir desteği (`chain_id`) + sıra beklemeden olay sayımı (`_advance`)
+- [x] 3D salon diyoraması (`gym_diorama.gd`): kauçuk zemin, logo duvarı, canlı bilgi panosu, bakıma göre renk değiştiren ekipmanlar
+- [x] Ekonomi ayarı: üye günlük harcaması aidat/30, kira 40 + slot başına 8 → küçük salon kâr edilebilir
+- [x] Menü: yeni oyun (sıfırla, onaylı), ses, yardım ekranı; yürüyüş modu oyun içinden kaldırıldı
+- [x] Testler: `test_runner` 657 + `management_probe` 49 + `balance_probe` 7 + `platform_check` 21 + `playthrough_probe` 12 = **746 kontrol, 0 hata**
+- [ ] Sonraki: çalışan NPC'ler ve bakım olayları, araç alım-satımı, inşaat/emlak görselleştirmesi, şehir haritası, gerçek cihazda FPS doğrulaması
+
 ## Teknik borç ve riskler
 
 | Konu | Durum | Not |

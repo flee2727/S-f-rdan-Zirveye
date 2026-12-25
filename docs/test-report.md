@@ -1,6 +1,79 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1–6 + Aşama 7 ilk dilim: ortam sesi, release APK, derleme betiği)
+Son güncelleme: 2026-12-25 (Aşama 1–8: yönetim modu, 746 kontrol)
+
+## Aşama 8 — Yönetim modu testleri
+
+Paketler birlikte koşulur:
+
+```bash
+godot --headless --path . res://tests/test_runner.tscn        # 657 kontrol
+godot --headless --path . res://tools/management_probe.tscn    # 49 kontrol
+godot --headless --path . res://tools/balance_probe.tscn       # 7 kontrol (60 günlük denge)
+godot --headless --path . res://tools/platform_check.tscn      # 21 kontrol
+godot --headless --path . res://tools/playthrough_probe.tscn   # 12 kontrol (eski mod)
+```
+
+Son sonuçlar: `657/0` → `ALL_TESTS_PASSED`, `49/0` → `MANAGEMENT_OK`, `7/0` → `BALANCE_OK`,
+`21/0` → `PLATFORM_OK`, `12/0` → `PLAYTHROUGH_OK` (toplam **746 kontrol, 0 hata**).
+
+`management_probe` gerçek `scenes/management.tscn` sahnesini kurar ve şu akışı uçtan uca doğrular:
+
+| # | Kontrol | Ne doğrular |
+| --- | --- | --- |
+| 1 | Başlangıç durumu | 2 kurulu ekipman, 6 slot, 2.500 ₺ kasa, 0 üye, 3 aday, zincir `management`, ilk görev `mg_ilk_uye`, `Sim` aktif |
+| 2 | Üye kaydı | Aidat kasaya girer (+görev ödülü 300), üye sayısı 1, görev tamamlanır, sıradaki görev `mg_ilk_gun`, günlük gelir > 0 |
+| 3 | Gün kapanışı | Gün +1, deftere kayıt, özet gün numarası doğru, "Üye geliri" kalemi > 0, kasa değişir, `mg_ilk_gun` tamamlanır |
+| 4 | Piyasa | Alım stok oluşturur, kasa tam fiyat kadar azalır, endeks 5 güncellemede değişir ve %65–%155 sınırında kalır |
+| 5 | Ekipman | `Gym.install` kurulu sayıyı artırır, `mg_ekipman` tamamlanır, sıradaki görev `mg_personel` |
+| 6 | Personel | İşe alma başarılı, günlük maaş yükü > 0, `mg_personel` tamamlanır |
+| 7 | Slot sınırı | Slotlar dolunca kurulum reddedilir, `add_slot(1)` yeni yer açar, kapasite hesabı tutarlı |
+| 8 | 7 panel | Her sekme seçildiğinde panel oluşur ve içerik üretir (4/3/13/5/10/4/3 çocuk düğüm) |
+| 9 | Kayıt/geri yükleme | Kasa, üye sayısı, kurulu ekipman, gün, görev indeksi ve zincir kimliği aynen döner; arayüz yenilenir |
+
+`test_runner` içindeki `_test_management_mode()` aynı akışın 30 kontrolünü ana pakete dahil eder
+(başlangıç durumu, sahne/panel kurulumu, üye–gün–piyasa–ekipman–personel akışı, 7 sekme, kayıt turu).
+
+Görsel doğrulama (yazılım OpenGL, `xvfb`): `tools/mg_shot.tscn` 1280×720 kare üretir;
+`--demo` ile 4 üye + koşu bandı + antrenör ve 4 oyun günü simüle edilip ekran görüntüsü alınır
+(`docs/screenshots/management*.png`). Bu sırada diyorama, canlı pano (GÜN/ÜYE/MEMNUNİYET) ve
+etiketlerin bakım yüzdesi gözle doğrulandı.
+
+Bilinen gürültü: `--headless` çalıştırmalarında dummy render katmanı `Parameter "m" is null` ve
+`mesh_get_surface_count` uyarıları basar; proje kaynaklı değildir, test sonucunu etkilemez.
+
+## Denge sonda testi
+
+```bash
+godot --headless --path . res://tools/balance_probe.tscn   # 7 kontrol
+```
+
+60 oyun günü, basit bir oyuncu politikasıyla (her adayı kaydet, en ucuz ekipmanı al/kur, %45 altına
+düşen ekipmanı onar, slot dolunca alan aç) simüle edilir.
+
+```
+BALANCE | cash=183750 members=29 installed=10 slots=10 min_cash=2500 ledger_days=60 ledger_net=181250 satisfaction=66.2
+SUMMARY | checks=7 failures=0
+RESULT | BALANCE_OK
+```
+
+Yorum: oyun iflas etmiyor, kasa hiç eksiye düşmüyor, üye ve ekipman sayısı büyüyor. Ancak ekonomi
+prototip için cömerttir (60 günde 2.500 → 183.750 ₺); ana neden yıllık aidatın peşin alınması
+(₺8.213) ve üye günlük harcamasının aylık ücretle eşit olması. Zorlaştırma kaldıraçları:
+`MEMBER_DAILY_SPEND_RATIO`, `DAILY_RENT`, `RENT_PER_SLOT`, plan çarpanları, `MG_QUESTS` ödülleri.
+
+## Performans (yönetim modu)
+
+`tools/mg_shot` kare süresi de ölçer (`--frames=200`):
+
+```
+PERF | frames=40 | p50_ms=49.03 | max_ms=62.47 | objects=1957 | draw_calls=232
+```
+
+Bu değer **yazılım tabanlı OpenGL (llvmpipe, 1280×720)** ölçümüdür; telefon GPU'sunu temsil etmez.
+Anlamlı olan sayılar: 232 çizim çağrısı ve 1.957 nesne — mobil için makul sınırlarda. Gerçek cihaz
+ölçümü yapılamadı (KVM/cihaz yok).
+
 
 ## Ortam
 
@@ -20,7 +93,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=627 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=657 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 

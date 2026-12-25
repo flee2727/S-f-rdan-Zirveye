@@ -503,3 +503,113 @@ static func gear_for_speed(speed: float) -> String:
 			index += 1
 	return str(clampi(index, 1, 5))
 
+
+## --- Aşama 8: yönetim modu (panel tabanlı işletme simülasyonu) ---
+
+const MEMBERSHIP_PLANS := {
+	"aylik": {"name": "Aylık", "days": 30, "multiplier": 1.0},
+	"uc_aylik": {"name": "3 Aylık", "days": 90, "multiplier": 0.9},
+	"yillik": {"name": "Yıllık", "days": 365, "multiplier": 0.75},
+}
+
+const BASE_MONTHLY_FEE := 900
+const FEE_MIN := 400
+const FEE_MAX := 2600
+## Üyelerin günlük ek harcaması (PT, kafe, dolap): aylık ücretin bu oranı / 30.
+const MEMBER_DAILY_SPEND_RATIO := 1.0
+const MEMBERS_BASE_CAPACITY := 10
+const GYM_BASE_SLOTS := 6
+const DAILY_RENT := 40
+const RENT_PER_SLOT := 8
+const MARKET_VOLATILITY := 0.08
+const MARKET_MIN := 0.65
+const MARKET_MAX := 1.55
+const MARKET_SELL_RATIO := 0.62
+const MARKET_HISTORY := 14
+const MARKETING_COST := 700
+const MARKETING_MAX := 5
+const SIM_DAY_SECONDS := 40.0
+const MEMBER_SATISFACTION_START := 62.0
+const MEMBER_CHURN_THRESHOLD := 45.0
+
+const MEMBER_FIRST_NAMES := [
+	"Ahmet", "Mehmet", "Ayşe", "Fatma", "Mustafa", "Zeynep", "Elif", "Emre",
+	"Burak", "Deniz", "Selin", "Cem", "Hakan", "Merve", "Onur", "Seda",
+	"Kerem", "Ece", "Yusuf", "Gizem", "Barış", "Derya", "Okan", "Pınar",
+	"Serkan", "İrem", "Tolga", "Buse", "Murat", "Nazlı",
+]
+
+const MEMBER_LAST_NAMES := [
+	"Yılmaz", "Kaya", "Demir", "Şahin", "Çelik", "Yıldız", "Yıldırım", "Öztürk",
+	"Aydın", "Özdemir", "Arslan", "Doğan", "Kılıç", "Aslan", "Çetin", "Kara",
+	"Koç", "Kurt", "Özkan", "Şimşek", "Polat", "Erdoğan", "Güneş", "Aksoy",
+]
+
+static func plan_data(id: String) -> Dictionary:
+	return MEMBERSHIP_PLANS.get(id, {})
+
+static func plan_ids() -> Array:
+	return MEMBERSHIP_PLANS.keys()
+
+static func plan_fee(plan_id: String, monthly_fee: int) -> int:
+	var data: Dictionary = MEMBERSHIP_PLANS.get(plan_id, {})
+	var days := int(data.get("days", 30))
+	var mult := float(data.get("multiplier", 1.0))
+	return int(round(float(monthly_fee) * float(days) / 30.0 * mult))
+
+## Aşama 8: yönetim modu görev zinciri (panelden yönetilen salon).
+const MG_QUESTS := [
+	{
+		"id": "mg_ilk_uye",
+		"title": "İlk Üye",
+		"desc": "Potansiyel üyelerden birini kaydet ve aidatı kasaya al.",
+		"event": "member_signed",
+		"target": 1,
+		"reward": 300,
+	},
+	{
+		"id": "mg_ilk_gun",
+		"title": "İlk Kazanç",
+		"desc": "Bir günü tamamla; üye harcamaları günlük gelir üretsin.",
+		"event": "management_day",
+		"target": 1,
+		"reward": 400,
+	},
+	{
+		"id": "mg_ekipman",
+		"title": "Donanımı Büyüt",
+		"desc": "Piyasadan bir ekipman al ve salona kur.",
+		"event": "equipment_placed",
+		"target": 1,
+		"reward": 600,
+	},
+	{
+		"id": "mg_personel",
+		"title": "Ekip Kur",
+		"desc": "Bir antrenör veya temizlik görevlisi işe al.",
+		"event": "staff_hired",
+		"target": 1,
+		"reward": 800,
+	},
+	{
+		"id": "mg_on_uye",
+		"title": "On Üye",
+		"desc": "Toplam 10 üye kaydı yap; düzenli gelir büyüsün.",
+		"event": "member_signed",
+		"target": 10,
+		"reward": 1500,
+	},
+	{
+		"id": "mg_sehir",
+		"title": "Şehre Açıl",
+		"desc": "İkinci bir işletme aç ve pasif gelir zincirini başlat.",
+		"event": "business_unlocked",
+		"target": 1,
+		"reward": 2500,
+	},
+]
+
+static func quest_chain(chain_id: String) -> Array:
+	if chain_id == "management":
+		return MG_QUESTS
+	return QUESTS

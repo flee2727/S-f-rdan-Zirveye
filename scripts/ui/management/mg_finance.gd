@@ -1,0 +1,81 @@
+extends "res://scripts/ui/management/mg_panel_base.gd"
+## Finans paneli: günlük mali defter, gelir/gider kalemleri ve 14 günlük grafik.
+
+const CHART_DAYS := 14
+
+func refresh() -> void:
+	clear()
+	var totals := _totals(CHART_DAYS)
+	var summary := card("Finans Özeti", "Son %d günün toplamı." % CHART_DAYS)
+	kv(summary, "Kasa", UITheme.money(GameState.money), UITheme.OK)
+	kv(summary, "Toplam gelir", signed_money(int(totals["income"])), UITheme.OK)
+	kv(summary, "Toplam gider", "-" + UITheme.money(int(totals["expense"])),
+		UITheme.BAD if int(totals["expense"]) > 0 else UITheme.TEXT_DIM)
+	kv(summary, "Net", signed_money(int(totals["net"])), UITheme.OK if int(totals["net"]) >= 0 else UITheme.BAD)
+
+	var chart := card("Günlük Net", "Yeşil kâr, kırmızı zarar.")
+	chart.add_child(_build_chart())
+
+	var last := Sim.last_summary()
+	if not last.is_empty():
+		var detail := card("Son Gün (%d)" % int(last.get("day", 0)))
+		for line in last.get("lines", []):
+			var amount := int(line.get("amount", 0))
+			kv(detail, String(line.get("label", "")), signed_money(amount),
+				UITheme.OK if amount >= 0 else UITheme.BAD)
+		kv(detail, "Net", signed_money(int(last.get("net", 0))),
+			UITheme.OK if int(last.get("net", 0)) >= 0 else UITheme.BAD)
+		kv(detail, "Üye", "%d · Ayrılan %d · Yenilenen %d" % [
+			int(last.get("members", 0)), int(last.get("churned", 0)), int(last.get("renewals", 0)),
+		])
+
+	var history := card("Geçmiş")
+	if Sim.ledger.is_empty():
+		history.add_child(UITheme.make_label("Henüz gün tamamlanmadı.", 15, UITheme.TEXT_DIM))
+	var start := maxi(0, Sim.ledger.size() - 10)
+	for i in range(start, Sim.ledger.size()):
+		var entry: Dictionary = Sim.ledger[i]
+		var net := int(entry.get("net", 0))
+		kv(history, "Gün %d" % int(entry.get("day", 0)), signed_money(net),
+			UITheme.OK if net >= 0 else UITheme.BAD)
+
+func _totals(days: int) -> Dictionary:
+	var income := 0
+	var expense := 0
+	var net := 0
+	var start := maxi(0, Sim.ledger.size() - days)
+	for i in range(start, Sim.ledger.size()):
+		var entry: Dictionary = Sim.ledger[i]
+		net += int(entry.get("net", 0))
+		for line in entry.get("lines", []):
+			var amount := int(line.get("amount", 0))
+			if amount >= 0:
+				income += amount
+			else:
+				expense += -amount
+	return {"income": income, "expense": expense, "net": net}
+
+func _build_chart() -> Control:
+	var holder := HBoxContainer.new()
+	holder.add_theme_constant_override("separation", 6)
+	holder.custom_minimum_size = Vector2(0.0, 120.0)
+	var entries: Array = []
+	var start := maxi(0, Sim.ledger.size() - CHART_DAYS)
+	for i in range(start, Sim.ledger.size()):
+		entries.append(int(Sim.ledger[i].get("net", 0)))
+	var peak := 1
+	for value in entries:
+		peak = maxi(peak, absi(value))
+	for value in entries:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.alignment = BoxContainer.ALIGNMENT_END
+		var height := clampf(absf(float(value)) / float(peak) * 92.0, 4.0, 92.0)
+		var bar_rect := ColorRect.new()
+		bar_rect.color = UITheme.OK if value >= 0 else UITheme.BAD
+		bar_rect.custom_minimum_size = Vector2(0.0, height)
+		column.add_child(bar_rect)
+		holder.add_child(column)
+	if entries.is_empty():
+		holder.add_child(UITheme.make_label("Veri yok", 15, UITheme.TEXT_DIM))
+	return holder

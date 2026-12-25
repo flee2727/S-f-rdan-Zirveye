@@ -1,0 +1,133 @@
+extends Node
+## Simülasyon (Aşama 8): yönetim modunun zaman motoru. Günü hızlandırır, gün sonunda
+## aidat/gider/piyasa/bakım hesaplarını yürütür ve günlük mali defteri tutar.
+
+signal day_settled(summary: Dictionary)
+signal speed_changed(value: float)
+
+var active := false
+var speed := 1.0
+var paused := false
+var ledger: Array = []
+var _day_money := 0
+var _last_summary: Dictionary = {}
+
+func _ready() -> void:
+	Events.day_changed.connect(_on_day_changed)
+	_day_money = GameState.money
+
+func start() -> void:
+	active = true
+	paused = false
+	_day_money = GameState.money
+	Clock.running = false
+
+func stop() -> void:
+	active = false
+	Clock.running = true
+
+func set_speed(value: float) -> void:
+	speed = clampf(value, 0.0, 8.0)
+	paused = speed <= 0.0
+	speed_changed.emit(speed)
+
+func toggle_pause() -> void:
+	paused = not paused
+	speed_changed.emit(0.0 if paused else speed)
+
+func _process(delta: float) -> void:
+	if not active or paused or speed <= 0.0:
+		return
+	var factor := Balance.DAY_LENGTH / Balance.SIM_DAY_SECONDS
+	Clock.advance(delta * speed * factor)
+
+func day_progress() -> float:
+	return clampf(Clock.day_time, 0.0, 1.0)
+
+func time_label() -> String:
+	return Clock.time_string()
+
+func last_summary() -> Dictionary:
+	return _last_summary
+
+func end_day() -> void:
+	if not active:
+		return
+	var remaining := (1.0 - Clock.day_time) * Balance.DAY_LENGTH
+	Clock.advance(maxf(remaining, 0.01))
+
+func _on_day_changed(day: int) -> void:
+	if not active:
+		return
+	var lines: Array = []
+	Market.update_prices()
+	Gym.daily_wear()
+
+	var before_members := GameState.money
+	var member_result: Dictionary = Members.settle(day)
+	var member_delta: int = GameState.money - before_members
+	if member_delta != 0:
+		lines.append({"label": "Üye geliri", "amount": member_delta})
+
+	var rent: int = Members.daily_rent()
+	if rent > 0 and GameState.spend(rent):
+		lines.append({"label": "Kira", "amount": -rent})
+
+	var prospects: int = Members.generate_prospects()
+
+	var net: int = GameState.money - _day_money
+	var known := 0
+	for line in lines:
+		known += int(line["amount"])
+	var other: int = net - known
+	if other != 0:
+		lines.append({"label": "Maaş / işletme / yatırım", "amount": other})
+
+	var entry := {
+		"day": day,
+		"net": net,
+		"lines": lines,
+		"members": Members.active_count(),
+		"prospects": prospects,
+		"renewals": int(member_result.get("renewals", 0)),
+		"churned": int(member_result.get("churned", 0)),
+		"satisfaction": float(member_result.get("satisfaction", 0.0)),
+	}
+	ledger.append(entry)
+	while ledger.size() > 60:
+		ledger.pop_front()
+	_last_summary = entry
+	_day_money = GameState.money
+	day_settled.emit(entry)
+	Events.management_day.emit(day, entry)
+	if day % 5 == 0:
+		SaveManager.save_game(false)
+
+func total_net(days: int = 30) -> int:
+	var total := 0
+	var start := maxi(0, ledger.size() - days)
+	for i in range(start, ledger.size()):
+		total += int(ledger[i].get("net", 0))
+	return total
+
+func last_net() -> int:
+	if ledger.is_empty():
+		return 0
+	return int(ledger[ledger.size() - 1].get("net", 0))
+
+func reset() -> void:
+	ledger = []
+	speed = 1.0
+	paused = false
+	_last_summary = {}
+	_day_money = GameState.money
+
+func to_dict() -> Dictionary:
+	return {"ledger": ledger.duplicate(true), "speed": speed}
+
+func from_dict(data: Dictionary) -> void:
+	ledger = []
+	for entry in data.get("ledger", []):
+		if typeof(entry) == TYPE_DICTIONARY:
+			ledger.append(entry)
+	speed = float(data.get("speed", 1.0))

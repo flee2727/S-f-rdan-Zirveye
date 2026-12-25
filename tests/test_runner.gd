@@ -48,6 +48,7 @@ func _ready() -> void:
 	await _test_benchmark_system()
 	await _test_ambient_audio()
 	await _test_phase4_save_roundtrip()
+	await _test_management_mode()
 	_report()
 
 func _check(condition: bool, name: String, detail: String = "") -> void:
@@ -1301,3 +1302,73 @@ func _test_ambient_audio() -> void:
 	Ambient.set_enabled(false)
 	SaveManager.apply_payload(saved)
 	_check(Ambient.enabled, "kayıttan açık durumu geri yüklendi")
+
+
+func _test_management_mode() -> void:
+	GameState.reset()
+	Gym.reset()
+	Members.reset()
+	Market.reset()
+	Sim.reset()
+	Quests.set_chain("management")
+	Quests.reset()
+	_check(Gym.installed.size() == 2, "yönetim: başlangıçta 2 ekipman kurulu")
+	_check(Gym.slots() == Balance.GYM_BASE_SLOTS, "yönetim: slot sayısı", str(Gym.slots()))
+	_check(Quests.chain_id == "management", "yönetim: görev zinciri")
+	_check(String(Quests.current().get("id", "")) == "mg_ilk_uye", "yönetim: ilk görev mg_ilk_uye")
+
+	var scene := load("res://scenes/management.tscn") as PackedScene
+	_check(scene != null, "yönetim: sahne yüklendi")
+	var root: Node = scene.instantiate()
+	add_child(root)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(root._panel != null, "yönetim: panel oluştu")
+	_check(root.TAB_LABELS.size() == 7, "yönetim: 7 sekme", str(root.TAB_LABELS.size()))
+
+	var fee := Balance.plan_fee(String(Members.prospects[0].get("plan", "aylik")), Members.monthly_fee)
+	var before := GameState.money
+	var signed_ok := Members.sign_up(0)
+	_check(signed_ok and Members.active_count() == 1, "yönetim: üye kaydı")
+	_check(GameState.money == before + fee + 300, "yönetim: aidat + görev ödülü kasaya",
+		"%d" % (GameState.money - before))
+	_check(Quests.completed.has("mg_ilk_uye"), "yönetim: ilk görev tamamlandı")
+
+	var day_before := Clock.day
+	Sim.end_day()
+	await get_tree().process_frame
+	_check(Clock.day == day_before + 1, "yönetim: gün ilerledi", str(Clock.day))
+	_check(Sim.ledger.size() >= 1, "yönetim: gün defteri kaydı")
+	_check(int(Sim.last_summary().get("net", 0)) != 0, "yönetim: gün net hesaplandı")
+
+	var price := Market.price_of("bench")
+	var money_before := GameState.money
+	_check(Market.buy("bench") and Market.stock_count("bench") == 1, "yönetim: piyasadan alım")
+	_check(GameState.money == money_before - price, "yönetim: piyasa ödemesi")
+	_check(Gym.install("bench"), "yönetim: ekipman kuruldu")
+	_check(Quests.completed.has("mg_ekipman"), "yönetim: ekipman görevi tamamlandı")
+	_check(Staff.hire("trainer") and Staff.daily_wages() > 0, "yönetim: personel alımı")
+
+	for spec in root.TAB_LABELS:
+		root._select_tab(String(spec["id"]))
+		await get_tree().process_frame
+		_check(root._panel != null and root._panel.get_child_count() > 0, "yönetim: sekme %s" % String(spec["id"]))
+
+	var path := "user://mg_test_save.json"
+	SaveManager.save_to(path, SaveManager.build_payload())
+	var money_saved := GameState.money
+	var members_saved := Members.active_count()
+	var day_saved := Clock.day
+	GameState.earn(4000)
+	Gym.add_slot(2)
+	_check(SaveManager.load_from(path), "yönetim: kayıt yüklendi", SaveManager.last_error)
+	_check(GameState.money == money_saved, "yönetim: kasa geri yüklendi")
+	_check(Members.active_count() == members_saved, "yönetim: üyeler geri yüklendi")
+	_check(Clock.day == day_saved, "yönetim: gün geri yüklendi")
+	_check(Quests.chain_id == "management", "yönetim: zincir geri yüklendi")
+
+	root.queue_free()
+	await get_tree().process_frame
+	Quests.set_chain("classic")
+	Quests.reset()
+

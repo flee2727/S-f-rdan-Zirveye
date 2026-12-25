@@ -138,3 +138,38 @@ Mevcut kod, aşağıdaki modüllerin eklenmesine izin verir; bunlar **henüz uyg
   düğümler, iskelet parçaları ve `no_merge` etiketli düğümler korunur.
 - `LightCuller` 26 m'den uzak omni/spot ışıkları kapatır (26 → 7 açık ışık).
 - `Benchmark` ile cihazda kare süresi dağılımı ölçülebilir; HUD FPS göstergesi çizim çağrısını da yazar.
+
+## Aşama 8 — Yönetim modu mimarisi
+
+Varsayılan sahne `scenes/management.tscn`'dir (`project.godot` → `run/main_scene`). Dünya simülasyonu
+artık sahne düğümlerinde değil, autoload veri modellerinde tutulur; sahne bu veriyi çizer ve komut verir.
+Bu ayrım Aşama 9+ (çalışanlar, araç galerisi, inşaat, emlak, genişleyen şehir) için genişleme noktasıdır.
+
+```
+management_root.gd (Control)
+ ├─ üst çubuk: gün / kasa / üye / itibar / hız düğmeleri / Günü Bitir
+ ├─ sol: SubViewport → gym_diorama.gd (Camera3D + kodla üretilen salon)
+ └─ sağ: TabBar + 7 panel (mg_panel_base.gd türevi)
+        mg_members · mg_gym · mg_market · mg_staff · mg_business · mg_finance · mg_quests
+```
+
+| Autoload | Veri | Kayıt anahtarı | Not |
+| --- | --- | --- | --- |
+| `Gym` | `installed[]`, `slots_extra` | `gym` | Ekipman listesi; diyorama bu listeyi çizer |
+| `Members` | `list[]`, `prospects[]`, `monthly_fee`, `marketing` | `members` | Aidat, memnuniyet, yenileme/ayrılma |
+| `Market` | `index{}`, `history{}`, `stock[]` | `market` | Fiyat endeksi, depo |
+| `Sim` | `ledger[]`, `speed` | `sim` | Gün döngüsü, defter, otomatik kayıt |
+
+Veri akışı: panel → autoload metodu → `changed` sinyali → `management_root._refresh_all()` → panel
+`refresh()`. Gün kapanışı: `Sim.end_day()` → `Clock` günü ilerletir → `Sim._on_day_changed()` →
+`Members.settle` + kira + aday üretimi + `Market.update_prices()` + `Gym.daily_wear()` → defter kaydı →
+`Events.management_day` → görev zinciri → 5 günde bir `SaveManager.save_game(false)`.
+
+Görev zinciri: `Quests.chain_id` ("classic" | "management"), `Balance.MG_QUESTS` 6 adım. `_handle()`
+olayı zincirdeki **tüm** tamamlanmamış görevlerde sayar; `_advance()` `current_index`'i sıradaki
+tamamlanmamış göreve taşır. Böylece oyuncu görev sırasını beklemeden ilerleyebilir.
+
+Diorama: tek `Camera3D` (hafif sway), `DirectionalLight3D` (gölge) + `WorldEnvironment` (glow yok,
+`gl_compatibility`), ekipmanlar 4 sütunlu ızgarada `_slot_position()` ile yerleştirilir. Bakım düştükçe
+gövde rengi kırmızıya kayar; etiketler ad + bakım yüzdesini gösterir; duvar panosu gün/üye/memnuniyet
+değerlerini canlı yazar. Tüm geometri `BoxMesh`/`CylinderMesh`/`Label3D` — harici varlık yok.

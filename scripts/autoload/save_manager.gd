@@ -42,6 +42,10 @@ func build_payload() -> Dictionary:
 		"music": Music.to_dict(),
 		"sfx": {"enabled": Sfx.enabled},
 		"ambient": {"enabled": Ambient.enabled},
+		"gym": Gym.to_dict(),
+		"members": Members.to_dict(),
+		"market": Market.to_dict(),
+		"sim": Sim.to_dict(),
 		"world": world,
 	}
 
@@ -126,6 +130,10 @@ func apply_payload(payload: Dictionary) -> bool:
 	Music.from_dict(payload.get("music", {}))
 	Sfx.set_enabled(bool(payload.get("sfx", {}).get("enabled", true)))
 	Ambient.set_enabled(bool(payload.get("ambient", {}).get("enabled", true)))
+	Gym.from_dict(payload.get("gym", {}))
+	Members.from_dict(payload.get("members", {}))
+	Market.from_dict(payload.get("market", {}))
+	Sim.from_dict(payload.get("sim", {}))
 	if world_restore.is_valid():
 		world_restore.call(payload.get("world", {}))
 	Events.game_loaded.emit()

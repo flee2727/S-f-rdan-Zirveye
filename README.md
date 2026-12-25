@@ -7,7 +7,33 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo Aşama 1–6'yı ve Aşama 7'nin ilk dilimini çalışır durumda içerir: oynanabilir salon prototipi, bakım/personel/işletme açma, araç alım satımı ve sürüş, şehir bölgeleri + inşaat + emlak + NPC trafiği, ayrıca görsel kalite yükseltmesi (ACES tonlama, sis, glow, prosedürel dokular, gün içi ışık) ile bağlılık sistemleri (seviye/XP, günlük hedef, müşteri serisi). Yol haritası: `docs/ROADMAP.md`.
+Bu depo Aşama 1–8'i çalışır durumda içerir. **Varsayılan oyun modu Aşama 8 yönetim modudur**: `scenes/management.tscn` açılır, sol tarafta gerçek 3D salon diyoraması, sağda sekmeli yönetim panelleri bulunur; ekranda insan karakteri yoktur. Aşama 1–7'nin üçüncü şahıs yürüyüş modu (`scenes/main.tscn`) geliştirici referansı olarak korunur ve oyun içinden açılmaz. Yol haritası: `docs/ROADMAP.md`.
+
+## Aşama 8 — Yönetim modu (varsayılan)
+
+| Sistem | Ne yapar |
+| --- | --- |
+| Yönetim sahnesi | `scenes/management.tscn` + `scripts/ui/management/`: üst çubuk (gün, kasa, üye, itibar, hız, **Günü Bitir**), sol panelde 3D diyorama, sağda 7 sekme |
+| 3D diyorama | `gym_diorama.gd` salonu ve ekipmanları kodla üretir (harici varlık yok): kauçuk zemin + turuncu şeritler, logo duvarı, canlı bilgi panosu (gün / üye / memnuniyet), bakıma göre renk değiştiren ekipmanlar ve etiketleri |
+| Üyeler | Adaylar günlük gelir; kayıt aidatı peşin alınır, kapasite ve memnuniyet sınırı vardır, memnuniyet düşerse üye ayrılır |
+| Ekipman | 10 ekipman türü, 6 slot; piyasadan alınır, depodan salona kurulur, onarılır veya satılır |
+| Piyasa | Fiyat endeksi her gün ±%8 dalgalanır (%65–%155), düşükken alıp yüksekken satma imkânı |
+| Personel | 4 personel türü, günlük maaş; gelir, memnuniyet ve itibar etkisi |
+| İşletme | Salon genişletme (slot + kapasite), galeri, inşaat ve emlak yatırımları, günlük pasif gelir |
+| Finans | 14 günlük gelir/gider/net özeti, günlük net grafiği, son günün kalem dökümü |
+| Görev zinciri | 6 adımlı yönetim zinciri (`mg_ilk_uye` → `mg_sehir`), her adım ödüllü; olaylar sıra beklemeden sayılır |
+| Otomatik kayıt | Her gün sonunda ve her 5 günde bir `user://savegame.json` (+ `.bak`), açılışta otomatik geri yükleme |
+
+Ekran görüntüleri:
+
+| Ekran | Dosya |
+| --- | --- |
+| Yönetim modu (üyeler + 3D salon) | `docs/screenshots/management.png` |
+| Ekipman piyasası | `docs/screenshots/management_market.png` |
+| İşletme ve yatırımlar | `docs/screenshots/management_business.png` |
+| Personel | `docs/screenshots/management_staff.png` |
+| Görev zinciri | `docs/screenshots/management_quests.png` |
+
 
 ## Aşama 7'de eklenenler (bu sürüm)
 
@@ -75,12 +101,14 @@ Doğrulanan ortam: Debian 13 (headless), Godot 4.3.stable, Android SDK 34 + buil
 
 ```bash
 # Godot 4.3 ikili dosyası gerekir (https://godotengine.org/download/linux/)
-godot --path . 
-# veya doğrudan sahne:
+godot --path .                          # yönetim modu (varsayılan)
+# veya eski üçüncü şahıs modu (geliştirici referansı):
 godot --path . res://scenes/main.tscn
 ```
 
-Klavye: `W A S D` / oklar hareket, `Shift` koş, fare sol tuşu + sürükle kamera, `E` araca bin/in, `Esc` panel kapatma.
+Yönetim modu tamamen fare/dokunmatik ile oynanır: sekmeler, `+`/`-` düğmeleri, **Günü Bitir**; klavye kısayolu yoktur.
+
+Üçüncü şahıs modunda (yalnızca geliştirici): `W A S D` / oklar hareket, `Shift` koş, fare sol tuşu + sürükle kamera, `E` araca bin/in, `Esc` panel kapatma.
 
 Sürüş: araçtayken joystick ileri/geri gaz-fren, sağa/sola direksiyon; kamera aracın arkasına yumuşakça hizalanır. `E` veya ekrandaki **İn** düğmesiyle inilir.
 
@@ -110,8 +138,10 @@ Bu ortamda üretilen APK'lar:
 
 | Dosya | Tür | Boyut | İmza |
 | --- | --- | --- | --- |
-| `dist/sifirdan-zirveye.apk` | debug | 48.322.386 bayt | `CN=Android Debug` |
-| `dist/sifirdan-zirveye-release.apk` | release | 45.692.801 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
+| `dist/sifirdan-zirveye.apk` | debug | 48.402.898 bayt | `CN=Android Debug` |
+| `dist/sifirdan-zirveye-release.apk` | release | 45.773.313 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
+
+Release APK sha256: `50153324e43ab01a5d63da0528ef7b2f7df7c1e18de48d287a17b41d8f772a44`.
 
 Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.sifirdanzirveye.game`, sürüm 0.1.0; `apksigner verify` ve `zipalign -c` kontrolleri geçer. Tek komutla yeniden üretim: `./tools/build_android.sh` (release için `--release` ve keystore ortam değişkenleri).
 
@@ -131,20 +161,35 @@ arm64 veya armv7 işlemci.
 
 Yerel ağda paylaşmak için: `cd dist && python3 -m http.server 8080` → `http://<bilgisayar-ip>:8080/sifirdan-zirveye.apk`.
 
-## Oynanış döngüsü
+Bu oturumda yayınlanan indirme bağlantısı (sunucu kapanınca erişilemez; kalıcı kaynak GitHub'dır):
 
-1. Salonun önünde doğarsın; joystick ile kapıdan içeri girersin (görev: **İlk Adım**).
-2. Müşteriler sokaktan gelir, boş ekipmanı kullanır, süre bitince ödeme yapar (**İlk Müşteri**).
-3. **Mağaza**'dan ekipman alırsın; ekranın ortasındaki hayalet modeli joystick ile gezdirip **Onayla** ile yerleştirirsin. Duvar, kapı koridoru, resepsiyon ve dolu alanlar kırmızı gösterilir (**Büyüme**).
-4. **Salon** panelinde ekipman durumunu görür, ücretle onarırsın; antrenör ve temizlik görevlisi işe alırsın (**Bakım Zamanı**, **İlk Personel**).
-5. **İşletmeler** panelinde itibar ve para koşullarını sağlayınca galeri, inşaat firması ve emlak ofisi açarsın; her gün pasif gelir işler (**Şehre Açıl**).
-6. **Araçlar** panelinden ya da şehirdeki **atölye/garaj** binasındaki masadan araç alırsın; salonun önündeki park alanında belirir. Yaklaşıp **Bin** ile sürersin, **İn** ile inersin. Sürerken vites, hız, yakıt ve hasar göstergesi görünür; kırmızı ışıkta geçmek ve hız limitini aşmak ceza keser, yayaya çarpmak ceza ve hasar verir. Yakıt biterse araç durur; benzinlikte veya panelden doldurursun.
-7. Şehir dört bölgeye ayrılmıştır (sanayi, merkez, çarşı, konut). Yol boyunca yürür ya da sürersin; **proje ofisi**, **atölye**, **galeri** ve **emlak ofisi** binalarına kapılarından girip masalarındaki **Masa: …** düğmesiyle ilgili paneli açarsın.
-8. **İnşaat** panelinde salon genişletme (gelir +%5, kapasite +2), garaj (6 kapalı park yeri + tamir/yakıt servisi) ve vitrin yenileme (itibar) projelerini başlatırsın; projeler gün geçtikçe ilerler.
-9. **Emlak** panelinde dükkân, daire, ofis ve depo alıp satarsın; her gün kira geliri işler.
-10. Oyun her 20 saniyede ve uygulama arka plana alındığında otomatik kaydeder; açılışta kayıt varsa devam eder.
+- `https://work-2-qdakpitlapvgdrnt.prod-runtime.all-hands.dev/sifirdan-zirveye-release.apk`
+- `https://work-2-qdakpitlapvgdrnt.prod-runtime.all-hands.dev/sifirdan-zirveye.apk` (debug)
 
-## Ekonomi ve sistemler (Aşama 1–4)
+## Oynanış döngüsü (yönetim modu)
+
+1. **Gün 1**: kasa ₺2.500, 2 ekipman kurulu (bench, dambıl rafı), 3 aday üye bekliyor. İlk görev: **İlk Üye** (bir adayı kaydet).
+2. **Üyeler** sekmesinden adayları kaydet: aidat peşin kasaya girer, üye kapasiteyi doldurur. Aday kartında plan (aylık / 3 aylık / yıllık) ve aidat yazar.
+3. **Piyasa** sekmesinden ekipman al (fiyatlar her gün ±%8 dalgalanır, ucuza alıp pahalıya satabilirsin); **Ekipman** sekmesinde depodan salona kur; boş slot kalmadıysa **İşletme** → *Alan Aç* ile slot artır.
+4. **Personel** sekmesinden antrenör/temizlikçi işe al: gelir ve memnuniyet bonusu verir, her gün maaş ister.
+5. Her gün sonunda otomatik hesaplaşma: üye harcaması + aidat gelirleri − kira − maaşlar. **Günü Bitir** ile günü kapat ya da 1×/2×/4× hızla akışı izle.
+6. **Finans** sekmesinde 14 günlük net grafiği ve son günün kalem dökümü; **Görev** sekmesinde 6 adımlı zincir (son adım: şehre açılmak).
+7. **İşletme** sekmesinden galeri, inşaat ve emlak yatırımlarını aç: her biri günlük pasif gelir ve itibar getirir (Aşama 9'da ayrı mekânlar olarak gezilebilir hale gelecek).
+8. Oyun her gün sonunda ve her 5 günde bir otomatik kaydeder; uygulama açılışında kayıt varsa devam eder. **Menü → Yeni Oyun** sıfırlar (onay ister).
+
+## Ekonomi (yönetim modu)
+
+- Aidat: taban aylık ₺900 (panelden 400–2.600 arası değiştirilebilir); plan çarpanları aylık 1.0, 3 aylık 0.9, yıllık 0.75. Aidat kayıt/yenileme anında peşin alınır.
+- Üye günlük harcaması (PT, kafe, dolap): aylık ücret / 30 × 1.0; ekipman kalitesi ve personel bonusuyla çarpılır.
+- Gider: kira ₺40 + slot başına ₺8; personel maaşı (antrenör ₺70, temizlik ₺45, resepsiyon ₺55, yönetici ₺120); işletme açılış bedelleri.
+- Memnuniyet: ekipman kalitesi, personel ve doluluk etkiler; %60 altında üye ayrılma riski artar. Yenileme olasılığı memnuniyet/100.
+- Piyasa: endeks %65–%155 arasında; satışta alış fiyatının %62'si döner, bu yüzden al-sat ancak endeks farkıyla kâr eder.
+- Ölçülen denge (`tools/balance_probe`, 60 gün, "her adayı kaydet + en ucuz ekipmanı al" politikası): kasa ₺2.500 → **₺183.750**, 29 üye, 10 ekipman, 10 slot, toplam net ₺181.250, memnuniyet %66. Ekonomi prototip için **cömerttir** (yıllık aidat peşin ₺8.213); zorlaştırmak için `MEMBER_DAILY_SPEND_RATIO`, `DAILY_RENT`, `RENT_PER_SLOT`, plan çarpanları ve `MG_QUESTS` ödülleri ayarlanır.
+
+## Eski üçüncü şahıs modu (Aşama 1–4, `scenes/main.tscn`)
+
+Aşağıdaki sistemler korunur ve test edilir, ancak oyun içinden açılmaz; geliştirici referansı ve gelecek aşamaların altyapısıdır.
+
 
 - Para: başlangıç ₺2.500; müşteri ödemesi ekipman geliri × bakım durumu × personel bonusu.
 - Bakım: her antrenman ekipmanı yıpratır (`WEAR_PER_USE = 1.6`). Durum < %35 geliri %30 düşürür, ≤ 5 puan arıza sayılır ve ekipman müşteri almaz. Onarım ücreti eksik puana göre hesaplanır.
@@ -166,22 +211,22 @@ Tüm sayısal değerler `scripts/core/balance.gd` içindedir; dengeyi kod deği�
 ## Mimari
 
 ```
-scenes/            main.tscn (tek giriş sahnesi)
+scenes/            management.tscn (varsayılan: yönetim modu), main.tscn (eski üçüncü şahıs modu)
 scripts/
   autoload/        Events, Loc, GameState, SaveManager, Quests, Clock, Staff, Business,
-                   Construction, RealEstate
+                   Construction, RealEstate, Quality, Progress, BackupSystem, Benchmark,
+                   Gym (kurulu ekipman), Members (üyeler), Market (piyasa), Sim (gün döngüsü)
+  ui/management/   management_root (üst çubuk + sekmeler), mg_panel_base, mg_members, mg_gym,
+                   mg_market, mg_staff, mg_business, mg_finance, mg_quests
+  gameplay/        gym_diorama (3D salon); eski mod: equipment, customer, vehicle, traffic, pedestrian
   core/            Balance (ekonomi verisi), WorldLayout (dünya ölçüleri, yollar, binalar)
-  gameplay/        equipment, equipment_manager, placement_controller, placement_validator,
-                   customer, customer_manager, vehicle, vehicle_manager, traffic_system,
-                   pedestrian, pedestrian_manager, service_zone
-  player/          player, camera_rig
-  world/           world_builder (salon, sokak, cephe), city_builder (şehir, binalar, tabelalar),
-                   traffic_light, interior_decorator (bina içleri), construction_visuals (inşaat görselleri)
-  ui/              ui_theme, hud, virtual_joystick, shop_panel, salon_panel, business_panel,
-                   vehicle_panel, construction_panel, real_estate_panel, quest_panel,
-                   settings_panel, placement_bar, ui_root
-tools/             screenshot_runner (görsel doğrulama), perf_probe (performans), backup_probe (yedekleme), platform_check (Android/iOS hazırlık), playthrough_probe (uçtan uca oynanış), build_android.sh (APK derleme + doğrulama)
-tests/             test_runner (otomatik test paketi)
+  player/          player, camera_rig (eski mod)
+  world/           world_builder, city_builder, traffic_light, interior_decorator, construction_visuals
+  ui/              hud, virtual_joystick, shop/salon/business/vehicle/construction/emlak/quest/settings panelleri
+tools/             mg_shot (yönetim ekran görüntüsü + perf), management_probe (yönetim uçtan uca),
+                   balance_probe (60 günlük denge), screenshot_runner, perf_probe, backup_probe,
+                   platform_check, playthrough_probe, build_android.sh
+tests/             test_runner (657 kontrol)
 ```
 
 Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.md`. Ölçülen performans değerleri: `docs/performance.md`.
@@ -189,16 +234,20 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 ## Testler
 
 ```bash
-godot --headless --path . res://tests/test_runner.tscn
+godot --headless --path . res://tests/test_runner.tscn        # 657 kontrol
+godot --headless --path . res://tools/management_probe.tscn    # 49 kontrol (yönetim modu uçtan uca)
 ```
 
-Sonuç: **627 kontrol, 0 hata** (Aşama 1–7). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **746 kontrol, 0 hata** (Aşama 1–8; `test_runner` 657, `management_probe` 49, `balance_probe` 7, `platform_check` 21, `playthrough_probe` 12). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
 ```bash
 xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spawn.png --view=spawn
 # view: spawn | interior | street | placement | placement_clear | shop | salon | businesses | vehicles | driving | quests
+
+xvfb-run -a godot --path . res://tools/mg_shot.tscn -- --out=/tmp/mg.png --frames=120
+# --demo (örnek oyun durumu) --tab=uyeler|ekipman|piyasa|personel|isletmeler|finans|gorevler
 ```
 
 ## Geçici (placeholder) varlıklar
@@ -210,6 +259,9 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spaw
 
 ## Bilinen sınırlamalar
 
+- **Yönetim modunda insan karakteri yoktur** (ürün kararı): salon diyoraması yalnızca mekân ve ekipmanı gösterir, üye/müşteri avatarları çizilmez. Üye varlığı sayı ve panellerle temsil edilir.
+- 3D diyorama kodla üretilen kutu/silindir geometrisidir (placeholder); harici model, kaplama veya animasyon yoktur.
+- Aşama 1–7 üçüncü şahıs modu (`scenes/main.tscn`) korunur ama oyun içinden açılmaz; yalnızca komut satırından çalıştırılır.
 - Android cihaz/emülatörde çalıştırma doğrulanmadı (ortamda KVM yok); APK imza/manifest hizalaması ve paket içeriği doğrulandı, paket PCK'sı masaüstü Godot ile hatasız açıldı.
 - Şehir tek bir cadde şeridi üzerinde 4 bölgeye yayılır; NPC araç akışı (5 araç, iki şerit) ve yayalar vardır, ancak yol ağı tek cadde ve kavşak yoktur.
 - Bina içleri tek oda + masa düzeyindedir; dekorasyon prosedürel olarak üretilir (tezgâh, raf, bitki, tablo), ayrı sahne geçişi yoktur (kapıdan yürüyerek girilir).
@@ -227,15 +279,15 @@ Sayım: `git ls-files -co --exclude-standard` ile izlenen + izlenmeyen dosyalar,
 
 | Kapsam | Dosya | Satır |
 | --- | --- | --- |
-| `scripts/` (44 `.gd`) | 44 | 6.491 |
-| `tests/` | 2 | 899 |
-| `scenes/` | 1 | 6 |
-| `tools/` | 2 | 93 |
-| Kök (`project.godot`, `export_presets.cfg`) | 2 | 159 |
-| **Toplam kaynak** | **51** | **7.648** |
-| Belgeler (`README.md`, `docs/*.md`, kod değil) | 4 | 509 |
+| `scripts/` (`.gd`) | 72 | 10.491 |
+| `tests/` | 2 | 1.380 |
+| `tools/` | 17 | 859 |
+| `scenes/` | 2 | 18 |
+| Kök (`project.godot`, `export_presets.cfg`, betikler) | 6 | — |
+| **Toplam kaynak** | **~99** | **~12.750** |
+| Belgeler (`README.md`, `docs/*.md`) | 5 | 731 |
 
-`af6a1f5` commit'inde (Aşama 1–3) kaynak 41 dosya / 5.142 satırdı; Aşama 4 ile +10 dosya, +2.506 satır eklendi. GitHub `main` dalı (`d390a11`) aynı ağacı içerir: 51 dosya / 7.648 satır.
+Aşama 7 sonunda kaynak 51 dosya / 7.648 satırdı; Aşama 8 (yönetim modu) ile yaklaşık +48 dosya, +5.100 satır eklendi.
 
 ## Depo ve arşiv
 
@@ -249,7 +301,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn      # 627 kontrol
+godot --headless --path . res://tests/test_runner.tscn      # 657 kontrol
 godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol, 2 oyun günü
 godot --path .                                            # oyunu aç
 ```
