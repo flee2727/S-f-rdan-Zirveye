@@ -25,6 +25,11 @@ var settings_button: Button
 var action_button: Button
 
 var district_label: Label
+var level_label: Label
+var xp_bar: ProgressBar
+var daily_label: Label
+var daily_bar: ProgressBar
+var streak_label: Label
 var drive_panel: PanelContainer
 var drive_speed: Label
 var drive_gear: Label
@@ -80,6 +85,25 @@ func _build() -> void:
 	sub_row.add_child(customers_label)
 	district_label = UITheme.make_label("", 17, UITheme.ACCENT_SOFT)
 	stats_box.add_child(district_label)
+	var level_row := HBoxContainer.new()
+	level_row.add_theme_constant_override("separation", 8)
+	stats_box.add_child(level_row)
+	level_label = UITheme.make_label("Sv 1", 17, UITheme.TEXT)
+	level_label.custom_minimum_size = Vector2(48.0, 0.0)
+	level_row.add_child(level_label)
+	xp_bar = _make_bar(UITheme.ACCENT, 148.0, 8.0)
+	level_row.add_child(xp_bar)
+	streak_label = UITheme.make_label("", 16, UITheme.OK)
+	level_row.add_child(streak_label)
+
+	var daily_row := HBoxContainer.new()
+	daily_row.add_theme_constant_override("separation", 8)
+	stats_box.add_child(daily_row)
+	daily_label = UITheme.make_label("", 16, UITheme.TEXT_DIM)
+	daily_label.custom_minimum_size = Vector2(210.0, 0.0)
+	daily_row.add_child(daily_label)
+	daily_bar = _make_bar(UITheme.OK, 88.0, 8.0)
+	daily_row.add_child(daily_bar)
 	status_label = UITheme.make_label("", 16, UITheme.BAD)
 	stats_box.add_child(status_label)
 
@@ -200,12 +224,36 @@ func _build_drive_panel() -> void:
 	row2.add_child(drive_fuel)
 	row2.add_child(drive_damage)
 
+func _make_bar(color: Color, width: float, height: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.value = 0.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(width, height)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(1.0, 1.0, 1.0, 0.12)
+	bg.set_corner_radius_all(int(height * 0.5))
+	bar.add_theme_stylebox_override("background", bg)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(int(height * 0.5))
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
 func _connect_events() -> void:
 	Events.money_changed.connect(_on_money_changed)
 	Events.reputation_changed.connect(_on_reputation_changed)
 	Events.quest_progressed.connect(func(_id: String, _v: int, _t: int) -> void: refresh_quest())
 	Events.quest_completed.connect(func(_id: String, _r: int) -> void: refresh_quest())
 	Events.game_loaded.connect(refresh_quest)
+	Events.game_loaded.connect(refresh_progress)
+	Events.xp_gained.connect(func(_a: int) -> void: refresh_progress())
+	Events.level_up.connect(func(_l: int) -> void: refresh_progress())
+	Events.daily_goal_completed.connect(func(_r: int) -> void: refresh_progress())
+	Events.customer_served.connect(func(_i: int) -> void: refresh_progress())
+	Events.day_changed.connect(func(_d: int) -> void: refresh_progress())
 	Events.placement_started.connect(func(_t: String) -> void: set_buttons_enabled(false))
 	Events.placement_ended.connect(func(_ok: bool) -> void: set_buttons_enabled(true))
 
@@ -227,6 +275,7 @@ func _process(delta: float) -> void:
 		customers_label.text = text
 	_update_district()
 	_update_drive()
+	refresh_progress()
 	if _fps_visible:
 		fps_label.text = "%d FPS" % int(Engine.get_frames_per_second())
 
@@ -271,6 +320,18 @@ func refresh_money() -> void:
 func refresh_reputation() -> void:
 	_on_reputation_changed(GameState.reputation)
 
+func refresh_progress() -> void:
+	if level_label == null:
+		return
+	level_label.text = Loc.tf("hud_level", {"level": Progress.level})
+	xp_bar.value = Progress.level_ratio()
+	streak_label.text = "" if Progress.streak < 2 else Loc.tf("hud_streak", {"count": Progress.streak})
+	daily_label.text = Loc.tf("hud_daily_%s" % Progress.daily_kind, {
+		"value": Progress.daily_progress,
+		"target": Progress.daily_target,
+	})
+	daily_bar.value = Progress.daily_ratio()
+	daily_label.modulate = Color(1.0, 1.0, 1.0, 0.5) if Progress.daily_claimed else Color(1, 1, 1, 1)
 func refresh_quest() -> void:
 	var quest := Quests.current()
 	if quest.is_empty():

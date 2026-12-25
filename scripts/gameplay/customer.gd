@@ -28,6 +28,8 @@ var _leg_l: Node3D
 var _leg_r: Node3D
 var _arm_l: Node3D
 var _arm_r: Node3D
+var _bar_bg: MeshInstance3D
+var _bar_fill: MeshInstance3D
 
 var queue_index := 0
 var lost := false
@@ -35,6 +37,7 @@ var retry_timer := 0.0
 
 func _ready() -> void:
 	_build_model()
+	_build_progress_bar()
 
 func setup(p_manager: EquipmentManager, p_crowd: CustomerManager = null) -> void:
 	manager = p_manager
@@ -72,6 +75,7 @@ func tick(delta: float) -> void:
 		State.WORKOUT:
 			work_left -= delta
 			_animate_workout(delta)
+			_update_progress_bar()
 			if work_left <= 0.0:
 				_finish_workout()
 		State.LEAVING:
@@ -166,6 +170,7 @@ func _try_start_workout() -> bool:
 
 func _begin_workout() -> void:
 	state = State.WORKOUT
+	_set_bar_visible(true)
 	work_total = equipment.use_time() * randf_range(0.9, 1.15)
 	work_left = work_total
 	var to := equipment.global_position - global_position
@@ -184,6 +189,32 @@ func _finish_workout() -> void:
 		equipment = null
 		served = true
 	_leave()
+
+func _build_progress_bar() -> void:
+	_bar_bg = MeshFactory.box(self, Vector3(0.9, 0.12, 0.04), Vector3(0.0, 2.1, 0.0),
+		MeshFactory.material(Color(0.06, 0.07, 0.09), 0.9))
+	_bar_fill = MeshFactory.box(self, Vector3(0.86, 0.09, 0.05), Vector3(0.0, 2.1, 0.0),
+		MeshFactory.emissive(Color(0.35, 0.9, 0.55), 1.4))
+	(_bar_bg.material_override as StandardMaterial3D).no_depth_test = true
+	(_bar_fill.material_override as StandardMaterial3D).no_depth_test = true
+	_set_bar_visible(false)
+
+func _set_bar_visible(value: bool) -> void:
+	if _bar_bg == null:
+		return
+	_bar_bg.visible = value
+	_bar_fill.visible = value
+
+func _update_progress_bar() -> void:
+	if _bar_fill == null or work_total <= 0.0:
+		return
+	var ratio := clampf(1.0 - work_left / work_total, 0.0, 1.0)
+	var width := 0.86 * ratio
+	_bar_fill.scale = Vector3(maxf(0.001, ratio), 1.0, 1.0)
+	_bar_fill.position = Vector3(-0.43 + width * 0.5, 2.1, 0.0)
+
+func was_served() -> bool:
+	return served
 
 func _leave() -> void:
 	if equipment != null:

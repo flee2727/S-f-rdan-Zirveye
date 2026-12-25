@@ -31,6 +31,7 @@ func build() -> void:
 	_build_traffic_lights()
 	_build_district_signs()
 	_build_street_props()
+	_build_street_lamps()
 
 func _process(_delta: float) -> void:
 	if _site_label != null:
@@ -50,7 +51,7 @@ func _process(_delta: float) -> void:
 # ---------------------------------------------------------------- yol / kaldırım
 
 func _build_road() -> void:
-	var road_mat := MeshFactory.material(C_ROAD, 0.97)
+	var road_mat := MeshFactory.patterned(C_ROAD, "asphalt", 12.0, 0.97)
 	for segment in [Vector3(-70.0, 0.0, 0.0), Vector3(70.0, 0.0, 0.0)]:
 		MeshFactory.plane(self, Vector2(50.0, WorldLayout.ROAD_WIDTH), segment + Vector3(0.0, 0.008, WorldLayout.ROAD_Z), road_mat)
 	# Şerit çizgileri
@@ -66,7 +67,7 @@ func _build_road() -> void:
 		MeshFactory.box(self, Vector3(0.12, 0.9, 0.12), Vector3(x, 0.45, WorldLayout.ROAD_Z + 3.7), guard_mat)
 
 func _build_sidewalks() -> void:
-	var sidewalk_mat := MeshFactory.material(C_SIDEWALK, 0.95)
+	var sidewalk_mat := MeshFactory.patterned(C_SIDEWALK, "concrete", 6.0, 0.95)
 	var curb_mat := MeshFactory.material(C_CURB, 0.9)
 	for center_x in [-56.0, 56.0]:
 		MeshFactory.plane(self, Vector2(78.0, WorldLayout.SIDEWALK_DEPTH),
@@ -110,7 +111,7 @@ func _build_building(id: String) -> void:
 
 	# Zemin ve tavan
 	MeshFactory.plane(self, size - Vector2(0.2, 0.2), Vector3(center.x, 0.014, center.z),
-		MeshFactory.material(Color(0.2, 0.21, 0.24), 0.9))
+		MeshFactory.patterned(Color(0.2, 0.21, 0.24), "tiles", 4.0, 0.9))
 	MeshFactory.static_box(self, Vector3(size.x + t * 2.0, 0.24, size.y + t * 2.0),
 		Vector3(center.x, h + 0.12, center.z), MeshFactory.material(Color(0.3, 0.31, 0.33), 0.9))
 	MeshFactory.box(self, Vector3(size.x - t, 0.06, size.y - t), Vector3(center.x, h - 0.05, center.z),
@@ -340,7 +341,7 @@ func _build_traffic_lights() -> void:
 func _build_district_signs() -> void:
 	var entries := [
 		{"x": -22.0, "id": "sanayi"},
-		{"x": 0.0, "id": "merkez"},
+		{"x": 7.0, "id": "merkez"},
 		{"x": 22.0, "id": "carsi"},
 		{"x": 58.0, "id": "konut"},
 	]
@@ -377,3 +378,21 @@ func _build_street_props() -> void:
 			MeshFactory.material(C_WOOD, 0.85))
 		MeshFactory.cylinder(self, 0.28, 0.9, Vector3(x + 2.0, 0.45, WorldLayout.SIDEWALK_Z + 1.2),
 			MeshFactory.material(Color(0.22, 0.3, 0.24), 0.8))
+
+## Sokak lambaları: direk + emissive başlık; gece için 3 tanesi gerçek ışık verir.
+func _build_street_lamps() -> void:
+	var pole_mat := MeshFactory.material(Color(0.28, 0.3, 0.33), 0.6, 0.5)
+	var head_mat := MeshFactory.emissive(Color(1.0, 0.86, 0.6), 1.6)
+	for i in range(6):
+		var x := -52.0 + float(i) * 21.0
+		var z := WorldLayout.ROAD_Z - WorldLayout.ROAD_WIDTH * 0.5 - 0.9
+		MeshFactory.cylinder(self, 0.09, 4.2, Vector3(x, 2.1, z), pole_mat, 8)
+		MeshFactory.box(self, Vector3(0.55, 0.16, 0.4), Vector3(x, 4.25, z), head_mat)
+		if i % 2 == 0:
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(x, 4.05, z)
+			lamp.light_energy = 0.55
+			lamp.omni_range = 9.0
+			lamp.light_color = Color(1.0, 0.88, 0.66)
+			lamp.shadow_enabled = false
+			add_child(lamp)

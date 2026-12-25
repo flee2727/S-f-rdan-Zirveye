@@ -4,8 +4,8 @@ extends Node3D
 ## Tüm geometri prosedüreldir (geçici/placeholder varlık), harici dosya yok.
 
 const C_ASPHALT := Color(0.17, 0.18, 0.2)
-const C_SIDEWALK := Color(0.4, 0.4, 0.41)
-const C_WALL := Color(0.84, 0.85, 0.86)
+const C_SIDEWALK := Color(0.33, 0.34, 0.35)
+const C_WALL := Color(0.72, 0.73, 0.75)
 const C_WALL_DARK := Color(0.16, 0.18, 0.22)
 const C_FLOOR := Color(0.12, 0.13, 0.15)
 const C_METAL := Color(0.66, 0.69, 0.72)
@@ -22,7 +22,7 @@ var _wall_mat: StandardMaterial3D
 var _floor_mat: StandardMaterial3D
 
 func build() -> void:
-	_wall_mat = MeshFactory.material(C_WALL, 0.9, 0.0)
+	_wall_mat = MeshFactory.patterned(C_WALL, "concrete", 6.0, 0.9)
 	_floor_mat = MeshFactory.material(C_FLOOR, 0.95, 0.0)
 	_setup_environment()
 	_build_ground()
@@ -55,34 +55,52 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.62
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.0
+	env.ambient_light_energy = 0.5
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.92
+	env.tonemap_white = 6.0
 	env.background_energy_multiplier = 1.0
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.7, 0.77, 0.87)
+	env.fog_light_energy = 0.85
+	env.fog_density = 0.0055
+	env.fog_sky_affect = 0.32
+	env.fog_aerial_perspective = 0.45
+	env.glow_enabled = true
+	env.glow_intensity = 0.32
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.1
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.04
 	environment_node.environment = env
 	add_child(environment_node)
 
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -38, 0)
-	sun.light_energy = 1.0
+	sun.light_energy = 1.1
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 32.0
-	sun.shadow_bias = 0.06
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.1
 	add_child(sun)
+	Events.time_changed.connect(_on_time_changed)
+	_on_time_changed(Clock.day, Clock.hour_float())
 
 # ---------------------------------------------------------------- zemin / sokak
 
 func _build_ground() -> void:
-	MeshFactory.static_box(self, Vector3(90.0, 0.2, 70.0), Vector3(0.0, -0.1, 8.0), MeshFactory.material(C_ASPHALT, 0.95))
+	MeshFactory.static_box(self, Vector3(90.0, 0.2, 70.0), Vector3(0.0, -0.1, 8.0), MeshFactory.patterned(C_ASPHALT, "asphalt", 18.0, 0.95))
 	# Salon zemini (görsel katman; çarpışma zemin kutusundan gelir)
-	MeshFactory.plane(self, Vector2(11.7, 9.7), Vector3(0.0, 0.012, 0.0), MeshFactory.material(Color(0.11, 0.12, 0.14), 0.92))
+	MeshFactory.plane(self, Vector2(11.7, 9.7), Vector3(0.0, 0.012, 0.0), MeshFactory.patterned(Color(0.11, 0.12, 0.14), "checker", 3.0, 0.85))
 	# Kırmızı kauçuk şerit
 	MeshFactory.plane(self, Vector2(11.7, 1.2), Vector3(0.0, 0.016, -3.9), MeshFactory.material(Color(0.35, 0.12, 0.11), 0.95))
 
 func _build_street() -> void:
-	var sidewalk_mat := MeshFactory.material(C_SIDEWALK, 0.95)
+	var sidewalk_mat := MeshFactory.patterned(C_SIDEWALK, "concrete", 10.0, 0.95)
 	MeshFactory.plane(self, Vector2(34.0, WorldLayout.SIDEWALK_DEPTH), Vector3(0.0, 0.01, WorldLayout.SIDEWALK_Z), sidewalk_mat)
 	for i in range(-8, 9):
 		MeshFactory.box(self, Vector3(0.05, 0.012, WorldLayout.SIDEWALK_DEPTH), Vector3(float(i) * 2.0, 0.014, WorldLayout.SIDEWALK_Z), MeshFactory.material(Color(0.4, 0.4, 0.41), 0.95))
@@ -186,10 +204,30 @@ func _build_gym() -> void:
 	MeshFactory.box(self, Vector3(0.1, WorldLayout.DOOR_HEIGHT, 0.14), Vector3(door_half, WorldLayout.DOOR_HEIGHT * 0.5, half_d), frame)
 	# Tabela
 	MeshFactory.box(self, Vector3(4.4, 0.8, 0.14), Vector3(0.0, 3.02, half_d + 0.18), MeshFactory.material(C_WALL_DARK, 0.6))
-	MeshFactory.label3d(self, Loc.t("gym_sign"), Vector3(0.0, 3.1, half_d + 0.28), 64, Color(1.0, 0.35, 0.28))
-	MeshFactory.label3d(self, Loc.t("gym_sign_sub"), Vector3(0.0, 2.82, half_d + 0.28), 26, Color(0.92, 0.93, 0.95))
+	var sign_label := MeshFactory.label3d(self, Loc.t("gym_sign"), Vector3(0.0, 3.08, half_d + 0.3), 60, Color(1.0, 0.42, 0.34))
+	sign_label.outline_size = 10
+	sign_label.outline_modulate = Color(0.12, 0.05, 0.05)
+	var sub_label := MeshFactory.label3d(self, Loc.t("gym_sign_sub"), Vector3(0.0, 2.8, half_d + 0.3), 24, Color(0.95, 0.96, 1.0))
+	sub_label.outline_size = 8
+	sub_label.outline_modulate = Color(0.08, 0.08, 0.1)
 	# İç mekân tabelası
 	MeshFactory.label3d(self, Loc.t("gym_sign"), Vector3(0.0, 2.9, -half_d + 0.2), 96, Color(1.0, 0.4, 0.3))
+	# Cephe detayları: süpürgelik, neon şerit, posterler
+	var trim := MeshFactory.material(Color(0.14, 0.15, 0.18), 0.6)
+	MeshFactory.box(self, Vector3(WorldLayout.GYM_SIZE.x, 0.22, 0.1), Vector3(0.0, 0.11, half_d + 0.13), trim)
+	MeshFactory.box(self, Vector3(4.6, 0.08, 0.08), Vector3(0.0, 2.62, half_d + 0.2),
+		MeshFactory.emissive(Color(1.0, 0.35, 0.25), 2.2))
+	for side in [-1.0, 1.0]:
+		MeshFactory.box(self, Vector3(1.1, 1.5, 0.06), Vector3(side * 3.1, 1.7, half_d + 0.15),
+			MeshFactory.material(Color(0.1, 0.12, 0.16), 0.7))
+		MeshFactory.box(self, Vector3(0.9, 1.3, 0.03), Vector3(side * 3.1, 1.7, half_d + 0.19),
+			MeshFactory.emissive(Color(0.35, 0.6, 0.9) if side > 0.0 else Color(0.9, 0.55, 0.2), 0.7))
+	# Giriş saksıları
+	for side in [-1.0, 1.0]:
+		MeshFactory.cylinder(self, 0.3, 0.5, Vector3(side * 1.9, 0.25, half_d + 0.9),
+			MeshFactory.material(Color(0.42, 0.28, 0.2), 0.9), 10)
+		MeshFactory.sphere(self, 0.42, Vector3(side * 1.9, 0.9, half_d + 0.9),
+			MeshFactory.material(Color(0.2, 0.46, 0.26), 0.9), 10)
 	_build_gym_interior()
 	_build_ceiling_lights()
 
@@ -268,8 +306,16 @@ func _build_neighbours() -> void:
 	for spec in specs:
 		var size: Vector3 = spec["size"]
 		var pos: Vector3 = spec["pos"]
-		var body := MeshFactory.static_box(self, size, pos + Vector3(0.0, size.y * 0.5, 0.0), MeshFactory.material(spec["color"], 0.92))
+		var body := MeshFactory.static_box(self, size, pos + Vector3(0.0, size.y * 0.5, 0.0),
+			MeshFactory.patterned(spec["color"], "concrete", 4.0, 0.92))
 		_window_grid(body, Vector3(0.0, 0.0, -size.z * 0.5), 4, maxi(2, int(size.y / 3.0)), Vector3(2.2, 1.2, 0.06), false)
+		# Zemin kat vitrini + tente
+		MeshFactory.box(body, Vector3(size.x * 0.92, 2.4, 0.12), Vector3(0.0, -size.y * 0.5 + 1.3, -size.z * 0.5 - 0.05),
+			MeshFactory.material(Color(0.16, 0.18, 0.22), 0.4, 0.2))
+		MeshFactory.box(body, Vector3(size.x * 0.96, 0.16, 0.9), Vector3(0.0, -size.y * 0.5 + 2.65, -size.z * 0.5 - 0.42),
+			MeshFactory.material(Color(0.62, 0.24, 0.2), 0.8))
+		MeshFactory.box(body, Vector3(size.x, 0.3, 0.2), Vector3(0.0, size.y * 0.5 - 0.2, -size.z * 0.5 - 0.08),
+			MeshFactory.material(Color(0.35, 0.37, 0.4), 0.85))
 
 func _window_grid(body: StaticBody3D, offset: Vector3, cols: int, rows: int, spacing: Vector3, on_x_axis: bool) -> void:
 	var glass := MeshFactory.emissive(Color(0.35, 0.5, 0.65), 0.55)
@@ -297,3 +343,19 @@ func _build_gym_zone() -> void:
 	gym_area.add_child(shape)
 	gym_area.monitoring = true
 	add_child(gym_area)
+
+## Gün içi aydınlatma: sabah/akşam sıcak ve loş, öğlen parlak.
+func _on_time_changed(_day: int, hour: float) -> void:
+	if sun == null or environment_node == null:
+		return
+	var span := maxf(0.01, float(Balance.CLOSE_HOUR) - float(Balance.OPEN_HOUR))
+	var t := clampf((hour - float(Balance.OPEN_HOUR)) / span, 0.0, 1.0)
+	var noon := sin(t * PI)
+	sun.light_energy = lerpf(0.4, 1.15, noon)
+	sun.light_color = Color(1.0, 0.7, 0.46).lerp(Color(1.0, 0.97, 0.92), noon)
+	sun.rotation_degrees.x = lerpf(-18.0, -72.0, t)
+	sun.rotation_degrees.y = lerpf(-70.0, -25.0, t)
+	var env := environment_node.environment
+	env.ambient_light_energy = lerpf(0.26, 0.52, noon)
+	env.fog_light_color = Color(0.86, 0.66, 0.52).lerp(Color(0.72, 0.79, 0.9), noon)
+	env.fog_density = lerpf(0.008, 0.005, noon)

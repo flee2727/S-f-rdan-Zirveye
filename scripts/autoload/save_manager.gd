@@ -37,6 +37,7 @@ func build_payload() -> Dictionary:
 		"staff": Staff.to_dict(),
 		"construction": Construction.to_dict(),
 		"real_estate": RealEstate.to_dict(),
+		"progress": Progress.to_dict(),
 		"world": world,
 	}
 
@@ -116,6 +117,7 @@ func apply_payload(payload: Dictionary) -> bool:
 	Staff.from_dict(payload.get("staff", {}))
 	Construction.from_dict(payload.get("construction", {}))
 	RealEstate.from_dict(payload.get("real_estate", {}))
+	Progress.from_dict(payload.get("progress", {}))
 	if world_restore.is_valid():
 		world_restore.call(payload.get("world", {}))
 	Events.game_loaded.emit()

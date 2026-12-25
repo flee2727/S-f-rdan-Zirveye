@@ -37,6 +37,7 @@ func _ready() -> void:
 	_test_customer_congestion()
 	_test_traffic_flow()
 	_test_city_visuals()
+	_test_progress_system()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -364,10 +365,14 @@ func _test_staff() -> void:
 	treadmill.condition = Balance.CONDITION_MAX
 
 func _test_businesses() -> void:
+	# Önceki testler itibar/para bıraktığı için kapı koşulları sıfırlanır.
+	GameState.reputation = 0.0
+	GameState.money = 0
 	var gallery := Balance.business_data("gallery")
 	var gate := Business.can_unlock("gallery")
 	_check(not bool(gate["ok"]) and String(gate["reason"]) == "reputation", "itibar kapısı çalışıyor", String(gate["reason"]))
-	GameState.add_reputation(5.0)
+	GameState.reputation = float(gallery.get("reputation_required", 0)) + 1.0
+	Events.reputation_changed.emit(GameState.reputation)
 	var cost := int(gallery.get("cost", 0))
 	GameState.earn(cost + 500)
 	gate = Business.can_unlock("gallery")
@@ -952,6 +957,65 @@ func _test_city_visuals() -> void:
 	visuals.refresh()
 	_check(not visuals._garage_walls.visible, "sıfırlamada görseller geri döndü")
 
+func _test_progress_system() -> void:
+	Progress.reset()
+	_check(Progress.level == 1 and Progress.xp == 0, "ilerleme sıfırlandı")
+	var need := Progress.xp_needed()
+	_check(need > 0, "seviye eşiği tanımlı", str(need))
+	Progress.add_xp(need)
+	_check(Progress.level == 2, "XP ile seviye atlandı", str(Progress.level))
+	_check(Progress.xp < Progress.xp_needed(), "artan XP taşınmıyor", str(Progress.xp))
+
+	Progress.reset()
+	Progress.start_day(1)
+	_check(Progress.daily_kind == "customers", "1. gün hedefi müşteri", Progress.daily_kind)
+	var target := Progress.daily_target
+	var reward := Progress.daily_reward
+	var money_before := GameState.money
+	for i in range(target):
+		Events.customer_served.emit(100)
+	_check(Progress.daily_claimed, "günlük hedef tamamlandı")
+	_check(GameState.money > money_before, "günlük ödül ödendi", "%d -> %d" % [money_before, GameState.money])
+	_check(reward > 0, "günlük ödül pozitif", str(reward))
+	var claimed_money := GameState.money
+	Events.customer_served.emit(100)
+	_check(GameState.money >= claimed_money, "tamamlanan hedef tekrar ödemiyor")
+
+	Progress.reset()
+	Progress.start_day(2)
+	_check(Progress.daily_kind == "income", "2. gün hedefi gelir", Progress.daily_kind)
+	Events.customer_served.emit(Progress.daily_target)
+	_check(Progress.daily_claimed, "gelir hedefi tamamlandı", str(Progress.daily_progress))
+
+	Progress.reset()
+	Progress.start_day(3)
+	_check(Progress.daily_kind == "equipment", "3. gün hedefi ekipman", Progress.daily_kind)
+	Events.equipment_purchased.emit("treadmill")
+	_check(Progress.daily_claimed, "ekipman hedefi tamamlandı")
+
+	Progress.reset()
+	Events.customer_served.emit(120)
+	Events.customer_served.emit(120)
+	Events.customer_served.emit(120)
+	_check(Progress.streak == 3, "seri müşterilerle arttı", str(Progress.streak))
+	_check(Progress.streak_bonus() > 0.0, "seri bonusu hesaplandı", str(Progress.streak_bonus()))
+	var mock := Customer.new()
+	add_child(mock)
+	Events.customer_left.emit(mock)
+	_check(Progress.streak == 0, "memnun olmayan müşteri seriyi bozdu", str(Progress.streak))
+	mock.queue_free()
+
+	Progress.reset()
+	var data := Progress.to_dict()
+	Progress.add_xp(50)
+	Progress.from_dict(data)
+	_check(Progress.xp == int(data["xp"]) and Progress.level == int(data["level"]), "ilerleme kaydı geri yüklendi")
+	Progress.reset()
+
+	var hud_ok := _main.ui.hud.level_label != null and _main.ui.hud.xp_bar != null
+	_check(hud_ok, "HUD seviye göstergesi var")
+	var daily_text := Loc.tf("hud_daily_%s" % Progress.daily_kind, {"value": 1, "target": 3})
+	_check(daily_text.contains("1") and daily_text.contains("3"), "günlük hedef metni Türkçe biçimlendi", daily_text)
 func _test_phase4_save_roundtrip() -> void:
 	Construction.reset()
 	RealEstate.reset()
