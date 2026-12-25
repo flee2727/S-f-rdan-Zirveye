@@ -279,7 +279,13 @@ func _on_gym_entered(body: Node3D) -> void:
 	Events.enter_gym.emit()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
+		if ui.management != null:
+			ui.close_management()
+		elif not ui.is_blocking() and not placement.active:
+			ui.open_management("uyeler")
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
 		if placement.active:
 			placement.cancel()
 		elif ui.any_panel_open():

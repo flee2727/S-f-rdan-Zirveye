@@ -161,8 +161,8 @@ Bu ortamda üretilen APK'lar:
 | `dist/sifirdan-zirveye.apk` | debug | 48.415.357 bayt | `CN=Android Debug` |
 | `dist/sifirdan-zirveye-release.apk` | release | 45.785.772 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
 
-Release APK sha256: `2061f4f175c1b0beac5819afb7f0361f3564b793f2e65fd06578b2115527f8a8`.
-Debug APK sha256: `94c3eda7584218a00fefeb2d0fcf29cc172b9ec056ad1470548a54fda5e32e51`.
+Release APK sha256: `3daec062f00a3a2f2315eb6254c551d10ec54390d04c2459fe5061a24f353c23`.
+Debug APK sha256: `9650e8b198fb20b2051ed4a6009fbf4dc424ba4b4b14539adfa80c5894cc1258`.
 
 Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.sifirdanzirveye.game`, sürüm 0.1.0; `apksigner verify` ve `zipalign -c` kontrolleri geçer. Tek komutla yeniden üretim: `./tools/build_android.sh` (release için `--release` ve keystore ortam değişkenleri).
 
@@ -258,7 +258,7 @@ scripts/
 tools/             mg_shot (yönetim ekran görüntüsü + perf), management_probe (yönetim uçtan uca),
                    balance_probe (60 günlük denge), screenshot_runner, perf_probe, backup_probe,
                    platform_check, playthrough_probe, build_android.sh
-tests/             test_runner (687 kontrol)
+tests/             test_runner (690 kontrol)
 ```
 
 Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.md`. Ölçülen performans değerleri: `docs/performance.md`.
@@ -266,11 +266,11 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 ## Testler
 
 ```bash
-godot --headless --path . res://tests/test_runner.tscn        # 687 kontrol
+godot --headless --path . res://tests/test_runner.tscn        # 690 kontrol
 godot --headless --path . res://tools/management_probe.tscn    # 49 kontrol (yönetim modu uçtan uca)
 ```
 
-Sonuç: **834 kontrol, 0 hata** (Aşama 1–9; `test_runner` 687, `city_probe` 58, `management_probe` 49, `balance_probe` 7, `platform_check` 21, `playthrough_probe` 12). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **837 kontrol, 0 hata** (Aşama 1–9; `test_runner` 690, `city_probe` 58, `management_probe` 49, `balance_probe` 7, `platform_check` 21, `playthrough_probe` 12). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -333,7 +333,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn      # 687 kontrol
+godot --headless --path . res://tests/test_runner.tscn      # 690 kontrol
 godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol, 2 oyun günü
 godot --path .                                            # oyunu aç
 ```

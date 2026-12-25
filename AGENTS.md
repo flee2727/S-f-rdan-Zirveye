@@ -18,7 +18,7 @@ ekipmanlar dünyada görünmüyordu).
 ## Komutlar
 
 ```bash
-# Testler (687 kontrol; birleşik şehir + yönetim dahil)
+# Testler (690 kontrol; birleşik şehir + yönetim dahil)
 godot --headless --path . res://tests/test_runner.tscn
 
 # Birleşik sahne sonda testi (58 kontrol)

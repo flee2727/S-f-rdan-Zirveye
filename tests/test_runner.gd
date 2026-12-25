@@ -145,6 +145,25 @@ func _test_phase9_unified() -> void:
 	_main.ui.close_management()
 	await get_tree().process_frame
 	_check(_main.ui.management == null and not _main.ui.is_blocking(), "aşama9: kaplama kapandı")
+
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	_main._unhandled_input(tab)
+	await get_tree().process_frame
+	_check(_main.ui.management != null, "aşama9: Tab kaplamayı açtı")
+	_main._unhandled_input(tab)
+	await get_tree().process_frame
+	_check(_main.ui.management == null, "aşama9: Tab kaplamayı kapattı")
+
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	_main.ui.open_management("gorevler")
+	await get_tree().process_frame
+	_main._unhandled_input(esc)
+	await get_tree().process_frame
+	_check(_main.ui.management == null and _main.ui.hud.visible, "aşama9: Esc kaplamayı kapattı, HUD geri geldi")
 	Gym.reset()
 	Quests.reset()
 

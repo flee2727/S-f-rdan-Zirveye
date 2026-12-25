@@ -1,13 +1,13 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1–9: birleşik şehir + yönetim kaplaması, 834 kontrol)
+Son güncelleme: 2026-12-25 (Aşama 1–9: birleşik şehir + yönetim kaplaması, 837 kontrol)
 
 ## Aşama 9 — Birleşik şehir + yönetim testleri
 
 Açılış sahnesi `scenes/main.tscn` olduktan sonra tüm paketler birlikte koşuldu:
 
 ```bash
-godot --headless --path . res://tests/test_runner.tscn       # 687 kontrol
+godot --headless --path . res://tests/test_runner.tscn       # 690 kontrol
 godot --headless --path . res://tools/city_probe.tscn         # 58 kontrol (birleşik sahne)
 godot --headless --path . res://tools/management_probe.tscn   # 49 kontrol
 godot --headless --path . res://tools/balance_probe.tscn      # 7 kontrol (60 günlük denge)
@@ -17,12 +17,13 @@ godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol
 
 Son sonuçlar: `687/0` → `ALL_TESTS_PASSED`, `58/0` → `CITY_OK`, `49/0` → `MANAGEMENT_OK`,
 `7/0` → `BALANCE_OK`, `21/0` → `PLATFORM_OK`, `12/0` → `PLAYTHROUGH_OK`
-(toplam **834 kontrol, 0 hata**).
+(toplam **837 kontrol, 0 hata**).
 
-`test_runner` içine eklenen `_test_phase9_unified()` (30 kontrol) şunları doğrular: başlangıç seti
+`test_runner` içine eklenen `_test_phase9_unified()` (33 kontrol) şunları doğrular: başlangıç seti
 ile 3B görünümün eşitliği, ekipman konumu/dikdörtgeni, çakışma sorgusu, stoktan kurulum, otomatik
 konum, durum yazımı, dünyadaki bakım etiketi (görünür/gizli), satış geliri, kayıt turu, slot sınırı,
-günlük aşınma, personel NPC senkronu, kaplamanın açılıp kapanması ve girdi kilidi.
+günlük aşınma, personel NPC senkronu, kaplamanın açılıp kapanması, girdi kilidi ve `Tab` / `Esc`
+klavye kısayolları (kaplama aç/kapat, HUD geri gelir).
 
 `city_probe` gerçek `main.tscn` sahnesini kurar ve şu akışları uçtan uca doğrular (58 kontrol):
 
