@@ -167,29 +167,33 @@ Sayım: `git ls-files -co --exclude-standard` ile izlenen + izlenmeyen dosyalar,
 
 | Kapsam | Dosya | Satır |
 | --- | --- | --- |
-| `scripts/` (44 `.gd`) | 44 | 6.485 |
-| `tests/` | 2 | 894 |
+| `scripts/` (44 `.gd`) | 44 | 6.491 |
+| `tests/` | 2 | 899 |
 | `scenes/` | 1 | 6 |
 | `tools/` | 2 | 93 |
 | Kök (`project.godot`, `export_presets.cfg`) | 2 | 159 |
-| **Toplam kaynak** | **51** | **7.637** |
-| Belgeler (`README.md`, `docs/*.md`, kod değil) | 4 | 458 |
+| **Toplam kaynak** | **51** | **7.648** |
+| Belgeler (`README.md`, `docs/*.md`, kod değil) | 4 | 509 |
 
-`af6a1f5` commit'inde (Aşama 1–3) kaynak 41 dosya / 5.142 satırdı; Aşama 4 ile +10 dosya, +2.495 satır eklendi. GitHub `main` dalında (bkz. aşağıdaki "Depo ve arşiv") yalnızca README bulunduğu için orada kaynak satırı yoktur.
+`af6a1f5` commit'inde (Aşama 1–3) kaynak 41 dosya / 5.142 satırdı; Aşama 4 ile +10 dosya, +2.506 satır eklendi. GitHub `main` dalı (`d390a11`) aynı ağacı içerir: 51 dosya / 7.648 satır.
 
 ## Depo ve arşiv
 
-Kaynak kod bu çalışma alanındaki git deposunda (`/workspace/project`, dal `master`) tam geçmişiyle kayıtlıdır. Uzak depo **henüz bağlı değil**: bu oturumdaki GitHub kimliği yeni depo oluşturma yetkisine sahip değil (`POST /user/repos` → 403 `Resource not accessible by integration`). Depoyu yayınlamak için:
+Kaynak kod iki yerde kalıcıdır:
+
+| Konum | İçerik |
+| --- | --- |
+| GitHub: `https://github.com/flee2727/S-f-rdan-Zirveye` (`main`) | Tüm geçmiş (Aşama 1–4), 51 kaynak dosya / 7.648 satır |
+| Çalışma kopyası: `/workspace/project` (`master`) | Aynı ağaç, `origin` bu depoya bağlı |
 
 ```bash
-cd /workspace/project
-gh repo create sifirdan-zirveye --private --source . --remote origin --push
-# ya da elle:
-git remote add origin https://github.com/<kullanici>/sifirdan-zirveye.git
-git push -u origin master
+git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
+cd S-f-rdan-Zirveye
+godot --headless --path . res://tests/test_runner.tscn   # 473 kontrol
+godot --path .                                            # oyunu aç
 ```
 
-Taşınabilir arşivler (uzak depo açılmadan da kullanılabilir):
+Taşınabilir arşivler (`dist/`, depoya işlenmez):
 
 ```bash
 # tüm git geçmişi tek dosyada
@@ -207,4 +211,4 @@ tar -xzf dist/sifirdan-zirveye-source.tar.gz -C sifirdan-zirveye
 
 ## Yol haritası
 
-Aşama 4 (inşaat, emlak, şehir bölgeleri) için tasarım notları ve modül arayüzleri: `docs/ROADMAP.md`.
+Tamamlanan Aşama 1–4, planlanan Aşama 5 ve teknik borç listesi: `docs/ROADMAP.md`.
