@@ -79,10 +79,13 @@ Sürüm (release) derlemesi için `export_presets.cfg` içindeki `keystore/relea
 3. **Mağaza**'dan ekipman alırsın; ekranın ortasındaki hayalet modeli joystick ile gezdirip **Onayla** ile yerleştirirsin. Duvar, kapı koridoru, resepsiyon ve dolu alanlar kırmızı gösterilir (**Büyüme**).
 4. **Salon** panelinde ekipman durumunu görür, ücretle onarırsın; antrenör ve temizlik görevlisi işe alırsın (**Bakım Zamanı**, **İlk Personel**).
 5. **İşletmeler** panelinde itibar ve para koşullarını sağlayınca galeri, inşaat firması ve emlak ofisi açarsın; her gün pasif gelir işler (**Şehre Açıl**).
-6. **Araçlar** panelinden araç alırsın; salonun önündeki park alanında belirir. Yaklaşıp **Bin** ile sürersin, **İn** ile inersin; aracı satarak %60–70'ini geri alırsın.
-7. Oyun her 20 saniyede ve uygulama arka plana alındığında otomatik kaydeder; açılışta kayıt varsa devam eder.
+6. **Araçlar** panelinden ya da şehirdeki **atölye/garaj** binasındaki masadan araç alırsın; salonun önündeki park alanında belirir. Yaklaşıp **Bin** ile sürersin, **İn** ile inersin. Sürerken vites, hız, yakıt ve hasar göstergesi görünür; kırmızı ışıkta geçmek ve hız limitini aşmak ceza keser, yayaya çarpmak ceza ve hasar verir. Yakıt biterse araç durur; benzinlikte veya panelden doldurursun.
+7. Şehir dört bölgeye ayrılmıştır (sanayi, merkez, çarşı, konut). Yol boyunca yürür ya da sürersin; **proje ofisi**, **atölye**, **galeri** ve **emlak ofisi** binalarına kapılarından girip masalarındaki **Masa: …** düğmesiyle ilgili paneli açarsın.
+8. **İnşaat** panelinde salon genişletme (gelir +%5, kapasite +2), garaj (6 kapalı park yeri + tamir/yakıt servisi) ve vitrin yenileme (itibar) projelerini başlatırsın; projeler gün geçtikçe ilerler.
+9. **Emlak** panelinde dükkân, daire, ofis ve depo alıp satarsın; her gün kira geliri işler.
+10. Oyun her 20 saniyede ve uygulama arka plana alındığında otomatik kaydeder; açılışta kayıt varsa devam eder.
 
-## Ekonomi ve sistemler (Aşama 1–3)
+## Ekonomi ve sistemler (Aşama 1–4)
 
 - Para: başlangıç ₺2.500; müşteri ödemesi ekipman geliri × bakım durumu × personel bonusu.
 - Bakım: her antrenman ekipmanı yıpratır (`WEAR_PER_USE = 1.6`). Durum < %35 geliri %30 düşürür, ≤ 5 puan arıza sayılır ve ekipman müşteri almaz. Onarım ücreti eksik puana göre hesaplanır.
@@ -90,7 +93,14 @@ Sürüm (release) derlemesi için `export_presets.cfg` içindeki `keystore/relea
 - İşletmeler: galeri (₺4.000, ₺260/gün, 8 itibar), inşaat (₺12.000, ₺720/gün, 20 itibar), emlak (₺25.000, ₺1.500/gün, 35 itibar).
 - Görev zinciri: 7 görev; her biri para ödülü verir ve sıradaki görevi açar.
 - Gün döngüsü: 240 saniye = 1 gün, 08:00–20:00 arası açık; kapanışta yeni müşteri gelmez.
-- Araçlar: şehir hatchback (₺4.500, 47 km/s), teslimat vanı (₺9.000, 38 km/s), spor coupe (₺22.000, 68 km/s). Satışta fiyatın %60–70'i geri döner. Araç konumu ve sahiplik kayda dahildir.
+- Araçlar: şehir hatchback (₺4.500, 47 km/s), teslimat vanı (₺9.000, 38 km/s), spor coupe (₺22.000, 68 km/s). Satışta fiyatın %60–70'i geri döner. Araç konumu, sahiplik, yakıt ve hasar kayda dahildir.
+- Şehir ve bölgeler: sanayi (batı), merkez (salon), çarşı (doğu), konut (uzak doğu). Bölge adı HUD'da gösterilir; bina içindeyken bina adı yazar.
+- Girilebilir binalar: proje ofisi (inşaat paneli), atölye/garaj (araç paneli + servis), galeri (işletme paneli), emlak ofisi (emlak paneli). Kapı boşlukları gerçek boşluktur; oyuncu içeri yürüyebilir.
+- İnşaat: salon genişletme (₺8.000, 2 gün, gelir +%5, müşteri kapasitesi +2), garaj (₺14.000, 3 gün, +6 kapalı park yeri ve tamir/yakıt servisi), vitrin yenileme (₺5.000, 2 gün, +6 itibar). Aynı anda tek proje yürür; iptal edilirse ücretin yarısı iade edilir.
+- Emlak: dükkân (₺12.000, ₺130/gün, en fazla 4), daire (₺30.000, ₺320/gün, 3), ofis (₺65.000, ₺700/gün, 2), depo (₺18.000, ₺180/gün, 3). Satışta alış fiyatının %80'i döner.
+- Trafik: 2 trafik ışığı (kırmızıda geçiş cezası ₺250), hız limiti 50 km/s (2 saniye aşımda ₺150), yayaya çarpma ₺400 + araç hasarı + itibar kaybı. Cezalar 6 saniyelik soğuma ile sınırlanır.
+- Araç derinliği: depo 100 birim, tüketim hıza bağlı (≈0.05 birim/saniye temel), yakıt ₺8/birim; hasar çarpışmalarda oluşur, %30 üzeri hasarda hız ve tork düşer, tamir ₺12/puan. Motor sesi prosedürel sinüs + gürültüdür (harici ses dosyası yok).
+- Müşteri yoğunluğu: kapasite = 3 + ekipman kapasitesi + inşaat bonusu + itibar/25 (en fazla 12). Bekleme süresi sabırsızlıkla sınırlıdır; sabrı taşan müşteri itibar kaybettirir. Müşteriler birbirini iter (kalabalık ayrışması) ve en yakın boş ekipmana yönlendirilir.
 
 Tüm sayısal değerler `scripts/core/balance.gd` içindedir; dengeyi kod değiştirmeden ayarlayabilirsiniz.
 
@@ -99,14 +109,18 @@ Tüm sayısal değerler `scripts/core/balance.gd` içindedir; dengeyi kod deği�
 ```
 scenes/            main.tscn (tek giriş sahnesi)
 scripts/
-  autoload/        Events, Loc, GameState, SaveManager, Quests, Clock, Staff, Business
-  core/            Balance (ekonomi verisi), WorldLayout (dünya ölçüleri/yollar)
+  autoload/        Events, Loc, GameState, SaveManager, Quests, Clock, Staff, Business,
+                   Construction, RealEstate
+  core/            Balance (ekonomi verisi), WorldLayout (dünya ölçüleri, yollar, binalar)
   gameplay/        equipment, equipment_manager, placement_controller, placement_validator,
-                   customer, customer_manager, vehicle, vehicle_manager
+                   customer, customer_manager, vehicle, vehicle_manager, traffic_system,
+                   pedestrian, pedestrian_manager, service_zone
   player/          player, camera_rig
-  world/           world_builder (prosedürel salon, sokak, binalar, tabela)
+  world/           world_builder (salon, sokak), city_builder (şehir, binalar, tabelalar),
+                   traffic_light
   ui/              ui_theme, hud, virtual_joystick, shop_panel, salon_panel, business_panel,
-                   vehicle_panel, quest_panel, settings_panel, placement_bar, ui_root
+                   vehicle_panel, construction_panel, real_estate_panel, quest_panel,
+                   settings_panel, placement_bar, ui_root
 tools/             screenshot_runner (görsel doğrulama aracı)
 tests/             test_runner (otomatik test paketi)
 ```
@@ -119,7 +133,7 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Sonuç: **272 kontrol, 0 hata** (Aşama 1–3). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **473 kontrol, 0 hata** (Aşama 1–4). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -131,20 +145,37 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spaw
 ## Geçici (placeholder) varlıklar
 
 - Tüm 3D modeller kodla üretilir (kutular, silindirler, materyaller). Dışarıdan hazır model/kaplama kullanılmaz.
-- Ses ve müzik yoktur.
+- Ses: motor sesi ve para/geri bildirim sesleri kodla sentezlenir (`AudioStreamGenerator`/prosedürel); müzik ve gerçek kayıt yoktur.
 - Karakter animasyonu basit prosedürel salınımdır; iskelet animasyonu yoktur.
 - Simge ve açılış görselleri proje içinde üretilmiştir (`assets/`).
 
 ## Bilinen sınırlamalar
 
 - Android cihaz/emülatörde çalıştırma doğrulanmadı (ortamda KVM yok); APK imza/manifest hizalaması ve paket içeriği doğrulandı, paket PCK'sı masaüstü Godot ile hatasız açıldı.
-- Şehirde ayrı bölgeler (çarşı, sanayi, konut) ve bina içlerine girme henüz yok; sokak tek bir blok.
-- İnşaat ve emlak oynanışı yok; bu işletmeler şu an yalnızca pasif gelir üretir.
-- Araç fiziği arcade'dir: vites, yakıt, hasar, trafik kuralları ve yayalar için çarpışma tepkisi yoktur.
-- İşletme açma panelden yapılır; gelecekte şehirde ilgili binaya gidilerek yapılacak.
-- Kayıt sürümü 1'dir; ileride alan eklenirse `SaveManager.SAVE_VERSION` ve geçiş kodu gerekir.
+- Şehir tek bir cadde şeridi üzerinde 4 bölgeye yayılır; trafik akışı (NPC araçlar) yoktur, yalnızca trafik ışıkları ve yayalar vardır.
+- Bina içleri tek oda + masa düzeyindedir; iç mekân dekorasyonu ve ayrı sahne geçişi yoktur (kapıdan yürüyerek girilir).
+- İnşaat projeleri anında görsel değişiklik üretmez; etkileri ekonomi/kapasite parametrelerine ve garaj park yerlerine yansır.
+- Araç fiziği arcade'dir: vites otomatiktir (manuel vites yok), süspansiyon/drift modeli yoktur; hasar görsel deformasyon değil performans kaybıdır.
+- Personel tek tek yönetilmez (antrenör/temizlik görevlisi ikili); bakım onarımı panelden yapılır, çalışan NPC animasyonu yoktur.
+- Kayıt sürümü 2'dir; sürüm 1 kayıtları okunurken eksik alanlar varsayılanla doldurulur.
 - Düşük/uç cihazlarda gölge ve çizim yükü ayarlanabilir; şu an tek yönlü ışık, 2048 gölge haritası, MSAA kapalı.
-- Araç sürüşü masaüstünde klavye/joystick ile test edildi; mobil dokunmatik sürüş cihazda denenmedi.
+- Mobil dokunmatik sürüş ve joystick fiziksel cihazda denenmedi; girişler otomasyon testleriyle doğrulandı.
+
+## Kaynak kod ölçeği
+
+Sayım: `git ls-files -co --exclude-standard` ile izlenen + izlenmeyen dosyalar, `wc -l` ile satır sayısı. Üretilen/dışa aktarılan dosyalar (`.godot/`, `dist/`, `.import`), ikili varlıklar (`assets/*.png`) ve üçüncü taraf bağımlılıklar (Godot motoru, Android SDK) hariç tutulur.
+
+| Kapsam | Dosya | Satır |
+| --- | --- | --- |
+| `scripts/` (44 `.gd`) | 44 | 6.485 |
+| `tests/` | 2 | 894 |
+| `scenes/` | 1 | 6 |
+| `tools/` | 2 | 93 |
+| Kök (`project.godot`, `export_presets.cfg`) | 2 | 159 |
+| **Toplam kaynak** | **51** | **7.637** |
+| Belgeler (`README.md`, `docs/*.md`, kod değil) | 4 | 458 |
+
+`af6a1f5` commit'inde (Aşama 1–3) kaynak 41 dosya / 5.142 satırdı; Aşama 4 ile +10 dosya, +2.495 satır eklendi. GitHub `main` dalında (bkz. aşağıdaki "Depo ve arşiv") yalnızca README bulunduğu için orada kaynak satırı yoktur.
 
 ## Depo ve arşiv
 

@@ -1,6 +1,6 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1 + Aşama 2 + Aşama 3 araç/sürüş)
+Son güncelleme: 2026-12-25 (Aşama 1 + 2 + 3 + 4: şehir, inşaat, emlak, araç derinliği, müşteri yoğunluğu)
 
 ## Ortam
 
@@ -20,7 +20,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=272 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=473 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -45,6 +45,16 @@ Kapsam:
 | Sürüş | Araca binme (çarpışma kapanır, kamera araca geçer), gazla ilerleme, hız kazanma, direksiyonla dönme, salon cephesinden geçememe, inme (çarpışma ve kamera geri döner), satış ve gelir |
 | Otomatik kayıt | Dosya oluşturma, geçerli JSON, sürüm alanı, dünya verisi |
 | Zaman | Gün ilerlemesi, gün başı sıfırlama, kapanış saatinde kapalı, sabah açık |
+| Aşama 4 veri | 4 bölge ve sınır geçişleri, inşaat/mülk fiyat-süre-kira-limit alanları, vites eşikleri, yakıt maliyeti, mülk satış değeri |
+| Şehir dünyası | `CityBuilder` düğümü, 2 trafik ışığı, ≥2 servis alanı, 4 girilebilir bina (rect/masa/merkez eşleşmesi), salonun bina sayılmaması, yaya ve trafik sistemi bağlantısı |
+| Bina girişi | Galeri kapısından yürüyerek içeri girme, HUD'da bina adı, masa düğmesiyle 4 panelin (işletme/inşaat/emlak/araç) açılması |
+| İnşaat | Proje başlatma, tek aktif proje kuralı, gün sayacı, bedel düşümü, gün geçişiyle tamamlanma, gelir çarpanı (+%5), kapasite bonusu (+2), garajın park kapasitesini artırması |
+| Emlak | Alım ve bedel, geçersiz tür reddi, günlük kira geliri, portföy limiti, %80 satış geliri |
+| Araç derinliği | Dolu depo/hasarsız teslim, vites göstergesi (N→ileri), motor ses düğümü ve frekansı, sürüşte yakıt tüketimi, yakıtsız aracın sürilemez olması, yakıt doldurma ücreti, hasar ve tamir ücreti, çarpışma hasarı |
+| Trafik | Kırmızı ışıkta geçiş cezası, hız limiti cezası, limit altında ceza yok, ışık durum değişimi |
+| Yayalar | Araç çarpmasının algılanması, ceza veya itibar kaybı, araçta hasar |
+| Müşteri yoğunluğu | Kuyruk yerlerinin farklılığı, kapasite hesabı, kuyruk uzunluğu ve geliş sırası, kalabalık ayrışması, sabırsızlık → kayıp müşteri + itibar kaybı |
+| Aşama 4 kaydı | İnşaat durumu, emlak portföyü ve araç yakıt/hasar değerlerinin yazılıp geri yüklenmesi |
 
 Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik kareleriyle çalışır; mock kullanılmaz. Yalnızca müşteri simülasyonu hız için `auto_tick = false` ile elle kare kare sürülür (aynı `tick()` kodu).
 
@@ -71,14 +81,14 @@ Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik
 
 | Kontrol | Sonuç |
 | --- | --- |
-| Dosya | `dist/sifirdan-zirveye.apk`, 48.191.156 bayt |
+| Dosya | `dist/sifirdan-zirveye.apk`, 48.262.584 bayt (2026-12-25 17:40, Aşama 4 koduyla yeniden derlendi) |
 | İmza | `apksigner verify` → v1 (JAR), v2 ve v3 şemaları geçerli; imzalayan: `CN=Android Debug` |
 | Hizalama | `zipalign -c -v 4` → başarılı |
 | Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 |
 | SDK | minSdk 21, targetSdk 34, compileSdk 34 |
 | Yerel kod | `arm64-v8a`, `armeabi-v7a` |
 | Etiket | `Sıfırdan Zirveye` |
-| İçerik | APK içinde 34 `.gdc` (kaynak 34 `.gd` ile birebir), `project.binary`, sahne remap dosyaları; ayrıca aynı preset ile üretilen `.pck` Linux Godot 4.3'te `--main-pack` ile çalıştırıldı: 0 betik hatası |
+| İçerik | APK içinde 44 `.gdc` (kaynak 44 `.gd` ile birebir; `city_builder`, `construction_system`, `real_estate_system`, `traffic_system`, `pedestrian_manager`, `service_zone`, `construction_panel`, `real_estate_panel` dahil doğrulandı), `project.binary`, sahne remap dosyaları |
 
 Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parameter "m" is null` uyarıları üretir (`servers/rendering/dummy/storage/mesh_storage.h`). Bu, gerçek renderer ile yapılan `xvfb` çalıştırmalarında görülmez (0 hata) ve proje kaynaklı değildir.
 
@@ -94,7 +104,10 @@ Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parame
 
 ## Bilinen açıklar
 
-- Aşama 3–4 oynanışı yok (araç, sürüş, inşaat, emlak, şehir bölgeleri).
-- Ses yok; animasyonlar prosedürel ve basit.
-- İşletme açma panelden yapılıyor; şehirde binaya gidip açma henüz yok.
-- Kayıt şeması sürüm 1; ileri uyumluluk geçişi yazılmadı (şema değişmediği sürece gerekmez).
+- Trafik akışı (NPC araçlar) yok; yalnızca ışıklar ve yayalar var.
+- Bina içleri tek oda + masa; iç dekorasyon ve ayrı sahne geçişi yok.
+- İnşaat projeleri anında görsel değişiklik üretmiyor (ekonomi/kapasite parametrelerine yansıyor).
+- Ses kısmi: motor sesi prosedürel; müzik/ortam sesi yok. Animasyonlar prosedürel.
+- Araç vitesi otomatik; manuel vites, süspansiyon ve görsel hasar modeli yok.
+- Kayıt şeması sürüm 2; sürüm 1 kayıtları eksik alanlarda varsayılanla okunur (otomatik geçiş testi yok).
+- Gerçek Android cihazda çalıştırma ve FPS ölçümü yapılmadı (KVM yok).
