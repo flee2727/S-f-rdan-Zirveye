@@ -8,6 +8,8 @@ signal shadows_toggled(enabled: bool)
 signal quality_pressed
 signal music_toggled(enabled: bool)
 signal sfx_toggled(enabled: bool)
+signal backup_pressed
+signal cloud_backup_pressed
 signal fps_toggled(enabled: bool)
 
 var confirm_row: HBoxContainer
@@ -93,6 +95,17 @@ func _build() -> void:
 	box.add_child(help)
 
 	box.add_child(UITheme.spacer())
+
+	var backup_row := HBoxContainer.new()
+	backup_row.add_theme_constant_override("separation", 10)
+	box.add_child(backup_row)
+	var backup_button := UITheme.make_button(Loc.t("settings_backup"), 17, false, 200.0)
+	backup_button.pressed.connect(func() -> void: backup_pressed.emit())
+	backup_row.add_child(backup_button)
+	var cloud_button := UITheme.make_button(Loc.t("settings_cloud"), 17, false, 200.0)
+	cloud_button.disabled = not Backup.cloud_enabled()
+	cloud_button.pressed.connect(func() -> void: cloud_backup_pressed.emit())
+	backup_row.add_child(cloud_button)
 
 	var save_button := UITheme.make_button(Loc.t("btn_save"), 19, true, 220.0)
 	save_button.pressed.connect(func() -> void: save_pressed.emit())

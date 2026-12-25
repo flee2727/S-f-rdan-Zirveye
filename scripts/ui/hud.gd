@@ -165,7 +165,7 @@ func _build() -> void:
 
 	fps_label = UITheme.make_label("", 16, UITheme.OK)
 	fps_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	fps_label.offset_left = -120.0
+	fps_label.offset_left = -190.0
 	fps_label.offset_top = 132.0
 	fps_label.offset_right = -20.0
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -277,7 +277,10 @@ func _process(delta: float) -> void:
 	_update_drive()
 	refresh_progress()
 	if _fps_visible:
-		fps_label.text = "%d FPS" % int(Engine.get_frames_per_second())
+		var fps := int(Engine.get_frames_per_second())
+		var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		var objs := int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+		fps_label.text = "%d FPS\n%d çizim\n%d nesne" % [fps, draws, objs]
 
 func _update_district() -> void:
 	if district_label == null or player == null:

@@ -18,6 +18,7 @@ var environment_node: WorldEnvironment
 var interior_lights: Array[OmniLight3D] = []
 var city: CityBuilder
 
+var merge_stats: Dictionary = {}
 var _wall_mat: StandardMaterial3D
 var _floor_mat: StandardMaterial3D
 
@@ -31,6 +32,8 @@ func build() -> void:
 	_build_neighbours()
 	_build_gym_zone()
 	_build_city()
+	merge_stats = MeshMerger.merge_static(self)
+	print("MERGE | kaynak=%d grup=%d kalan=%d" % [merge_stats["source"], merge_stats["groups"], merge_stats["remaining"]])
 
 ## Aşama 4: bölgeler, girilebilir binalar, benzinlik, trafik ışıkları.
 func _build_city() -> void:

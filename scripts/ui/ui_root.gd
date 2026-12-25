@@ -126,6 +126,8 @@ func _connect_events() -> void:
 	)
 	settings.fps_toggled.connect(func(enabled: bool) -> void: hud.set_fps_visible(enabled))
 	settings.sfx_toggled.connect(func(enabled: bool) -> void: Sfx.set_enabled(enabled))
+	settings.backup_pressed.connect(_on_backup_pressed)
+	settings.cloud_backup_pressed.connect(_on_cloud_backup_pressed)
 
 ## Ayarlar panelindeki grafik kalitesi düğmesinin metnini günceller.
 func set_quality_label(text: String) -> void:
@@ -185,3 +187,20 @@ func set_placement_valid(valid: bool) -> void:
 
 func toast_count() -> int:
 	return toast_box.get_child_count() if toast_box != null else 0
+
+func _on_backup_pressed() -> void:
+	var path := Backup.save_local()
+	if path.is_empty():
+		Events.toast.emit(Loc.t("toast_backup_failed"))
+	else:
+		Events.toast.emit(Loc.tf("toast_backup_saved", {"name": path.get_file()}))
+
+func _on_cloud_backup_pressed() -> void:
+	if not Backup.cloud_enabled():
+		Events.toast.emit(Loc.t("toast_cloud_off"))
+		return
+	var result: Dictionary = await Backup.upload()
+	if bool(result.get("ok", false)):
+		Events.toast.emit(Loc.t("toast_cloud_ok"))
+	else:
+		Events.toast.emit(Loc.tf("toast_cloud_fail", {"name": String(result.get("error", ""))}))

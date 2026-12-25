@@ -43,6 +43,8 @@ func _ready() -> void:
 	_test_music_system()
 	_test_sfx_system()
 	_test_humanoid_rig()
+	_test_mesh_merger()
+	await _test_backup_system()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -1191,3 +1193,73 @@ func _test_humanoid_rig() -> void:
 	_main.add_child(customer)
 	_check(customer.get_node_or_null("Rig") is HumanoidRig, "müşteri iskelet rig kullanıyor")
 	customer.queue_free()
+
+
+func _test_mesh_merger() -> void:
+	var root := Node3D.new()
+	_main.add_child(root)
+	var mat_a := MeshFactory.material(Color(0.5, 0.5, 0.5))
+	var mat_b := MeshFactory.material(Color(0.9, 0.2, 0.2))
+	for i in range(20):
+		MeshFactory.box(root, Vector3.ONE, Vector3(float(i) * 1.5, 0.0, 0.0), mat_a)
+	for i in range(4):
+		MeshFactory.box(root, Vector3.ONE, Vector3(0.0, 2.0, float(i) * 1.5), mat_b)
+	var keep := MeshFactory.box(root, Vector3.ONE, Vector3(0.0, 5.0, 0.0), mat_a)
+	keep.set_meta(MeshMerger.NO_MERGE, true)
+	var scripted := Customer.new()
+	root.add_child(scripted)
+	var before := root.find_children("*", "MeshInstance3D", true, false).size()
+	var stats := MeshMerger.merge_static(root)
+	var after := root.find_children("*", "MeshInstance3D", true, false).size()
+	_check(stats["groups"] == 2, "iki malzeme grubu birleşti", str(stats["groups"]))
+	_check(after < before, "mesh sayısı azaldı", "%d -> %d" % [before, after])
+	_check(keep.is_inside_tree(), "no_merge etiketli mesh korundu")
+	var scripted_meshes := scripted.find_children("*", "MeshInstance3D", true, false).size()
+	_check(scripted_meshes > 5, "script'li düğümün mesh'leri korundu", str(scripted_meshes))
+	var merged_aabb := AABB()
+	var found := false
+	for child in root.get_children():
+		if child is MeshInstance3D and child.has_meta("merged"):
+			var box: AABB = (child as MeshInstance3D).mesh.get_aabb()
+			if not found:
+				merged_aabb = box
+				found = true
+			else:
+				merged_aabb = merged_aabb.merge(box)
+	_check(found, "birleşik mesh oluştu")
+	_check(merged_aabb.size.x > 25.0, "birleşik geometri yatay olarak yayılıyor", str(merged_aabb.size))
+	root.queue_free()
+
+	var world_stats: Dictionary = _main.world.merge_stats
+	_check(int(world_stats.get("groups", 0)) >= 10, "dünya geometrisi gruplara ayrıldı", str(world_stats.get("groups", 0)))
+	_check(int(world_stats.get("remaining", 9999)) < 400, "dünyada kalan mesh sayısı makul", str(world_stats.get("remaining", 0)))
+	var city_stats: Dictionary = _main.world.city.merge_stats
+	_check(int(city_stats.get("groups", 0)) >= 20, "şehir geometrisi birleştirildi", str(city_stats.get("groups", 0)))
+
+
+func _test_backup_system() -> void:
+	GameState.money = 12345
+	var path := Backup.save_local()
+	_check(not path.is_empty() and FileAccess.file_exists(path), "yerel yedek dosyası yazıldı", path)
+	var listed := Backup.list_local()
+	_check(listed.size() >= 1, "yedek listesi dolu", str(listed.size()))
+	var first: Dictionary = listed[0]
+	_check(int(first.get("size", 0)) > 100, "yedek dosyası içerik barındırıyor", str(first.get("size", 0)))
+	GameState.money = 3
+	var ok := Backup.restore_local(path)
+	_check(ok and GameState.money == 12345, "yerel yedekten geri yükleme", str(GameState.money))
+
+	for i in range(Backup.MAX_LOCAL_BACKUPS + 2):
+		Backup.save_local()
+	var after_prune := Backup.list_local()
+	_check(after_prune.size() <= Backup.MAX_LOCAL_BACKUPS, "eski yedekler temizlendi", str(after_prune.size()))
+
+	Backup.set_endpoint("")
+	_check(not Backup.cloud_enabled(), "uç nokta boşken bulut kapalı")
+	var no_endpoint: Dictionary = await Backup.upload()
+	_check(not bool(no_endpoint.get("ok", true)), "uç nokta yokken yükleme reddedildi", str(no_endpoint))
+	Backup.set_endpoint("http://127.0.0.1:9/yedek")
+	_check(Backup.cloud_enabled(), "uç nokta ayarlanınca bulut açık")
+	var unreachable: Dictionary = await Backup.upload()
+	_check(not bool(unreachable.get("ok", true)), "ulaşılamayan uç nokta hata döndürüyor", str(unreachable.get("error", "")))
+	Backup.set_endpoint("")

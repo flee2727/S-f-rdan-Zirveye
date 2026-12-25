@@ -20,6 +20,8 @@ var _site_frame: Node3D
 var _garage_zone: ServiceZone
 var _garage_label: Label3D
 
+var merge_stats: Dictionary = {}
+
 func build() -> void:
 	_build_road()
 	_build_sidewalks()
@@ -32,6 +34,8 @@ func build() -> void:
 	_build_district_signs()
 	_build_street_props()
 	_build_street_lamps()
+	merge_stats = MeshMerger.merge_static(self)
+	print("MERGE_CITY | kaynak=%d grup=%d kalan=%d" % [merge_stats["source"], merge_stats["groups"], merge_stats["remaining"]])
 
 func _process(_delta: float) -> void:
 	if _site_label != null:
