@@ -7,7 +7,20 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo, Aşama 1 (oynanabilir prototip), Aşama 2 (bakım, personel, işletme açma) ve Aşama 3'ün ilk dilimi (araç alım satımı ve sürüş) çalışan çekirdeğini içerir. Aşama 4 (inşaat, emlak, şehir bölgeleri) tasarlanmış ancak **henüz uygulanmamıştır**; ayrıntılar `docs/ROADMAP.md` içinde.
+Bu depo Aşama 1–4'ü ve Aşama 5'in ilk dilimini çalışır durumda içerir: oynanabilir salon prototipi, bakım/personel/işletme açma, araç alım satımı ve sürüş, şehir bölgeleri + inşaat + emlak + NPC trafiği, ayrıca görsel kalite yükseltmesi (ACES tonlama, sis, glow, prosedürel dokular, gün içi ışık) ile bağlılık sistemleri (seviye/XP, günlük hedef, müşteri serisi). Yol haritası: `docs/ROADMAP.md`.
+
+## Aşama 5'te eklenenler (bu sürüm)
+
+| Sistem | Ne yapar |
+| --- | --- |
+| Ortam | ACES tonlama, yükseklik/mesafe sisi, glow, doygunluk-kontrast ayarı, saat bazlı güneş rengi ve enerjisi |
+| Dokular | Kodla üretilen asfalt, beton, karo ve dama dokuları (harici dosya yok); mesh önbelleği ile bellek tasarrufu |
+| Cephe | Neon şerit, posterler, giriş saksıları, süpürgelik; komşu binalarda vitrin + tente; sokak lambaları |
+| İlerleme | XP/seviye (ödüllü), günlük hedef (müşteri/gelir/ekipman), müşteri serisi bonusu, hepsi kayda dahil |
+| Arayüz | Seviye + XP çubuğu, günlük hedef çubuğu, seri göstergesi, müşteri üstünde antrenman ilerleme çubuğu |
+| Trafik | 5 NPC araç, iki şerit, kırmızı ışıkta bekleme, öndeki araç/oyuncu aracına göre yavaşlama |
+| İç mekân | Tezgâh, raflar, halı, sandalye, bitki, saat/tablo ve binaya özel eşyalar |
+| İnşaat | Proje bitince dünyada görünür değişim: garaj kapıları, salon genişletme kütlesi, yenilenen vitrin |
 
 | Ekran | Dosya |
 | --- | --- |
@@ -68,7 +81,7 @@ $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose dist/sifirdan-zirvey
 $ANDROID_HOME/build-tools/34.0.0/aapt dump badging dist/sifirdan-zirveye.apk | head -5
 ```
 
-Bu ortamda üretilen APK: `dist/sifirdan-zirveye.apk` (~48 MB, debug imzalı, `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34). Paket adı `com.sifirdanzirveye.game`.
+Bu ortamda üretilen APK: `dist/sifirdan-zirveye.apk` (48.292.169 bayt, debug imzalı, `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34). Paket adı `com.sifirdanzirveye.game`, sürüm 0.1.0. `apksigner verify` ve `zipalign -c` kontrolleri geçer.
 
 Sürüm (release) derlemesi için `export_presets.cfg` içindeki `keystore/release*` alanlarını kendi anahtarınızla doldurun; **anahtar parolasını depoya koymayın**.
 
@@ -116,8 +129,8 @@ scripts/
                    customer, customer_manager, vehicle, vehicle_manager, traffic_system,
                    pedestrian, pedestrian_manager, service_zone
   player/          player, camera_rig
-  world/           world_builder (salon, sokak), city_builder (şehir, binalar, tabelalar),
-                   traffic_light
+  world/           world_builder (salon, sokak, cephe), city_builder (şehir, binalar, tabelalar),
+                   traffic_light, interior_decorator (bina içleri), construction_visuals (inşaat görselleri)
   ui/              ui_theme, hud, virtual_joystick, shop_panel, salon_panel, business_panel,
                    vehicle_panel, construction_panel, real_estate_panel, quest_panel,
                    settings_panel, placement_bar, ui_root
@@ -133,7 +146,7 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Sonuç: **473 kontrol, 0 hata** (Aşama 1–4). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **523 kontrol, 0 hata** (Aşama 1–4). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -152,13 +165,13 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spaw
 ## Bilinen sınırlamalar
 
 - Android cihaz/emülatörde çalıştırma doğrulanmadı (ortamda KVM yok); APK imza/manifest hizalaması ve paket içeriği doğrulandı, paket PCK'sı masaüstü Godot ile hatasız açıldı.
-- Şehir tek bir cadde şeridi üzerinde 4 bölgeye yayılır; trafik akışı (NPC araçlar) yoktur, yalnızca trafik ışıkları ve yayalar vardır.
-- Bina içleri tek oda + masa düzeyindedir; iç mekân dekorasyonu ve ayrı sahne geçişi yoktur (kapıdan yürüyerek girilir).
-- İnşaat projeleri anında görsel değişiklik üretmez; etkileri ekonomi/kapasite parametrelerine ve garaj park yerlerine yansır.
+- Şehir tek bir cadde şeridi üzerinde 4 bölgeye yayılır; NPC araç akışı (5 araç, iki şerit) ve yayalar vardır, ancak yol ağı tek cadde ve kavşak yoktur.
+- Bina içleri tek oda + masa düzeyindedir; dekorasyon prosedürel olarak üretilir (tezgâh, raf, bitki, tablo), ayrı sahne geçişi yoktur (kapıdan yürüyerek girilir).
+- İnşaat projeleri tamamlandığında dünyada görsel değişiklik üretir (garaj kapıları, salon genişletme kütlesi, yenilenen vitrin); inşa süreci boyunca iskele/şantiye animasyonu yoktur.
 - Araç fiziği arcade'dir: vites otomatiktir (manuel vites yok), süspansiyon/drift modeli yoktur; hasar görsel deformasyon değil performans kaybıdır.
 - Personel tek tek yönetilmez (antrenör/temizlik görevlisi ikili); bakım onarımı panelden yapılır, çalışan NPC animasyonu yoktur.
 - Kayıt sürümü 2'dir; sürüm 1 kayıtları okunurken eksik alanlar varsayılanla doldurulur.
-- Düşük/uç cihazlarda gölge ve çizim yükü ayarlanabilir; şu an tek yönlü ışık, 2048 gölge haritası, MSAA kapalı.
+- Grafik kalitesi ayar menüsü henüz yok: tek yönlü ışık, 2048 gölge haritası, MSAA kapalı, sis + glow sabit. Düşük donanım için ayar ekranı sonraki adım.
 - Mobil dokunmatik sürüş ve joystick fiziksel cihazda denenmedi; girişler otomasyon testleriyle doğrulandı.
 
 ## Kaynak kod ölçeği
@@ -189,7 +202,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn   # 473 kontrol
+godot --headless --path . res://tests/test_runner.tscn   # 523 kontrol
 godot --path .                                            # oyunu aç
 ```
 

@@ -1,6 +1,6 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1 + 2 + 3 + 4: şehir, inşaat, emlak, araç derinliği, müşteri yoğunluğu)
+Son güncelleme: 2026-12-25 (Aşama 1–4 + 4.5 + 5 ilk dilim: görsel kalite, NPC trafiği, ilerleme/bağlılık sistemleri)
 
 ## Ortam
 
@@ -20,7 +20,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=473 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=523 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -55,6 +55,17 @@ Kapsam:
 | Yayalar | Araç çarpmasının algılanması, ceza veya itibar kaybı, araçta hasar |
 | Müşteri yoğunluğu | Kuyruk yerlerinin farklılığı, kapasite hesabı, kuyruk uzunluğu ve geliş sırası, kalabalık ayrışması, sabırsızlık → kayıp müşteri + itibar kaybı |
 | Aşama 4 kaydı | İnşaat durumu, emlak portföyü ve araç yakıt/hasar değerlerinin yazılıp geri yüklenmesi |
+| NPC trafiği | 5 araç üretimi, ışıklara bağlanma, şeritte ilerleme, kırmızı ışıkta yavaşlama, öndeki araç mesafesi, harita dışı geri dönüş |
+| İnşaat görselleri | Başlangıçta kapalı garaj arsası, proje bitince garaj kapıları + ışıklar, salon genişletme kütlesi ve afişi, vitrin yenilemesi, sıfırlamada geri dönüş |
+| İç mekân dekoru | Binaya özel dekorasyonun ≥20 mesh üretmesi |
+| İlerleme (XP/seviye) | Seviye eşiği, XP ile seviye atlama, artan XP taşması |
+| Günlük hedef | 3 gün için hedef türü rotasyonu (müşteri/gelir/ekipman), tamamlanma, ödül ödemesi, tekrar ödememe |
+| Seri (streak) | Müşteriyle artış, bonus oranı, memnun olmayan müşteride sıfırlanma |
+| İlerleme kaydı | `Progress.to_dict()`/`from_dict()` geri yüklemesi, HUD seviye bileşenleri, Türkçe hedef metni |
+
+### Headless uyarısı (bilinen, zararsız)
+
+`--headless` çalıştırmalarında Godot'nun `dummy` oluşturucusu `Parameter "m" is null` (mesh_get_surface_count) uyarıları basar. Aynı sahne `xvfb` ile gerçek OpenGL bağlamında çalıştırıldığında bu uyarı **görülmez** (0 adet); test sonuçlarını etkilemez.
 
 Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik kareleriyle çalışır; mock kullanılmaz. Yalnızca müşteri simülasyonu hız için `auto_tick = false` ile elle kare kare sürülür (aynı `tick()` kodu).
 

@@ -7,7 +7,7 @@ const C_ASPHALT := Color(0.17, 0.18, 0.2)
 const C_SIDEWALK := Color(0.33, 0.34, 0.35)
 const C_WALL := Color(0.72, 0.73, 0.75)
 const C_WALL_DARK := Color(0.16, 0.18, 0.22)
-const C_FLOOR := Color(0.12, 0.13, 0.15)
+const C_FLOOR := Color(0.26, 0.27, 0.30)
 const C_METAL := Color(0.66, 0.69, 0.72)
 const C_WOOD := Color(0.42, 0.3, 0.19)
 const C_ACCENT := Color(0.93, 0.32, 0.24)
@@ -23,7 +23,7 @@ var _floor_mat: StandardMaterial3D
 
 func build() -> void:
 	_wall_mat = MeshFactory.patterned(C_WALL, "concrete", 6.0, 0.9)
-	_floor_mat = MeshFactory.material(C_FLOOR, 0.95, 0.0)
+	_floor_mat = MeshFactory.patterned(C_FLOOR, "tiles", 5.0, 0.62)
 	_setup_environment()
 	_build_ground()
 	_build_gym()

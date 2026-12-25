@@ -55,10 +55,24 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] Müşteri yoğunluğu: kapasite, kuyruk sırası, sabırsızlık/kayıp müşteri, kalabalık ayrışması, en yakın ekipman
 - [x] Arayüz: inşaat ve emlak panelleri, sürüş göstergesi, bölge/bina etiketi, kuyruk sayacı
 - [x] Kayıt şeması 2: inşaat, emlak, araç yakıt/hasar
-- [x] Testler: 473 kontrol, 0 hata
+- [x] Testler: 523 kontrol, 0 hata
 
-### Aşama 5 — Cila (planlanıyor)
-- İskelet animasyonlu karakterler, ses ve müzik, grafik ayarları (gölge/kalite), bulut dışı yedekleme, iOS dışa aktarma doğrulaması.
+### Aşama 4.5 — Görsel ve dünya derinliği (tamamlandı)
+
+- [x] `TrafficVehicle`/`TrafficFlow`: iki şeritte 5 NPC araç, kırmızı ışıkta durma, öndeki araç/oyuncu aracına göre yavaşlama, harita dışı geri dönüş
+- [x] `InteriorDecorator`: tezgâh, raflar, halı, sandalye, bitki, saat/tablo, tavan panelleri ve binaya özel eşyalar (inşaat: masa/miğfer, garaj: lastik/takım duvarı, galeri: spot/pedestal, emlak: kanepe/pano)
+- [x] `ConstructionVisuals`: proje bitince dünyada görünür değişim (garaj kapıları + ışık, salon genişletme kütlesi + afiş, yenilenen vitrin)
+- [x] Testler: NPC hareketi, kırmızı ışık, araç mesafesi, geri dönüş, inşaat görselleri, dekorasyon yoğunluğu
+
+### Aşama 5 — Cila ve bağlılık (ilk dilim tamamlandı)
+
+- [x] Ortam: ACES tonlama, sis (mesafe + yükseklik), glow, doygunluk/kontrast, saat bazlı güneş rengi-enerjisi ve dönüşü
+- [x] Prosedürel dokular (`asphalt`, `concrete`, `tiles`, `checker`) ve mesh önbelleği (mobil bellek tasarrufu)
+- [x] Cephe/şehir detayları: neon şerit, posterler, saksılar, süpürgelik, komşu bina vitrin+tente, sokak lambaları
+- [x] `ProgressSystem`: XP/seviye (para + itibar ödülü), günlük hedef (müşteri/gelir/ekipman rotasyonu), müşteri serisi bonusu (en fazla %20), kayıt/geri yükleme
+- [x] HUD: seviye + XP çubuğu, günlük hedef çubuğu, seri göstergesi; müşteri üstünde antrenman ilerleme çubuğu
+- [x] Testler: seviye atlama, günlük hedef türleri/ödeme, seri artışı ve bozulması, kayıt geri yükleme, HUD bileşenleri
+- [ ] Sonraki: iskelet animasyonlu karakterler, müzik/ortam sesi, grafik kalite ayarları (gölge mesafesi, glow), iOS dışa aktarma doğrulaması, bulut yedekleme
 
 ## Teknik borç ve riskler
 
