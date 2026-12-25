@@ -23,11 +23,7 @@ var served := false
 var paid_amount := 0
 
 var _walk_phase := 0.0
-var _model: Node3D
-var _leg_l: Node3D
-var _leg_r: Node3D
-var _arm_l: Node3D
-var _arm_r: Node3D
+var _model: HumanoidRig
 var _bar_bg: MeshInstance3D
 var _bar_fill: MeshInstance3D
 
@@ -138,12 +134,9 @@ func _separate(delta: float) -> void:
 		global_position += push * delta
 		global_position.y = 0.0
 
-func _reset_pose(_delta: float) -> void:
-	if _leg_l != null:
-		_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, 0.2)
-		_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, 0.2)
+func _reset_pose(delta: float) -> void:
 	if _model != null:
-		_model.position.y = lerpf(_model.position.y, 0.0, 0.2)
+		_model.set_idle(delta)
 
 func _leave_unhappy() -> void:
 	lost = true
@@ -237,27 +230,13 @@ func _face(dir: Vector3, delta: float) -> void:
 
 func _animate_walk(delta: float) -> void:
 	_walk_phase += delta * 9.0
-	var swing := sin(_walk_phase) * 0.5
-	if _leg_l != null:
-		_leg_l.rotation.x = swing
-		_leg_r.rotation.x = -swing
-	if _arm_l != null:
-		_arm_l.rotation.x = -swing * 0.7
-		_arm_r.rotation.x = swing * 0.7
 	if _model != null:
-		_model.position.y = absf(sin(_walk_phase)) * 0.03
+		_model.set_walk(delta, speed)
 
 func _animate_workout(delta: float) -> void:
 	_walk_phase += delta * 5.0
-	var pump := sin(_walk_phase) * 0.45
-	if _arm_l != null:
-		_arm_l.rotation.x = -1.0 + pump
-		_arm_r.rotation.x = -1.0 - pump
-	if _leg_l != null:
-		_leg_l.rotation.x = 0.0
-		_leg_r.rotation.x = 0.0
 	if _model != null:
-		_model.position.y = absf(sin(_walk_phase * 0.7)) * 0.04
+		_model.set_workout(delta)
 
 func _show_payment(amount: int) -> void:
 	if amount <= 0:
@@ -273,26 +252,14 @@ func _show_payment(amount: int) -> void:
 # ---------------------------------------------------------------- model
 
 func _build_model() -> void:
-	_model = Node3D.new()
-	add_child(_model)
-	var skin := MeshFactory.material(Color(0.85, 0.68, 0.55).lerp(Color(0.55, 0.4, 0.3), randf()), 0.9)
-	var shirt := MeshFactory.material(Color(randf_range(0.15, 0.9), randf_range(0.15, 0.9), randf_range(0.2, 0.9)), 0.85)
-	var pants := MeshFactory.material(Color(0.16, 0.18, 0.24).lerp(Color(0.3, 0.28, 0.25), randf()), 0.9)
-	var shoe := MeshFactory.material(Color(0.09, 0.09, 0.11), 0.8)
-	MeshFactory.box(_model, Vector3(0.42, 0.55, 0.24), Vector3(0.0, 1.15, 0.0), shirt)
-	MeshFactory.box(_model, Vector3(0.32, 0.22, 0.24), Vector3(0.0, 0.86, 0.0), pants)
-	MeshFactory.sphere(_model, 0.155, Vector3(0.0, 1.55, 0.0), skin, 10)
-	MeshFactory.cylinder(_model, 0.07, 0.12, Vector3(0.0, 1.43, 0.0), skin, 8)
-	_arm_l = _limb(_model, Vector3(0.11, 0.5, 0.12), Vector3(-0.28, 1.35, 0.0), Vector3(0.0, -0.25, 0.0), shirt)
-	_arm_r = _limb(_model, Vector3(0.11, 0.5, 0.12), Vector3(0.28, 1.35, 0.0), Vector3(0.0, -0.25, 0.0), shirt)
-	_leg_l = _limb(_model, Vector3(0.15, 0.72, 0.17), Vector3(-0.11, 0.82, 0.0), Vector3(0.0, -0.36, 0.0), pants)
-	_leg_r = _limb(_model, Vector3(0.15, 0.72, 0.17), Vector3(0.11, 0.82, 0.0), Vector3(0.0, -0.36, 0.0), pants)
-	MeshFactory.box(_model, Vector3(0.17, 0.08, 0.28), Vector3(-0.11, 0.08, 0.04), shoe)
-	MeshFactory.box(_model, Vector3(0.17, 0.08, 0.28), Vector3(0.11, 0.08, 0.04), shoe)
-
-func _limb(parent: Node3D, size: Vector3, pivot: Vector3, offset: Vector3, mat: Material) -> Node3D:
-	var node := Node3D.new()
-	node.position = pivot
-	parent.add_child(node)
-	MeshFactory.box(node, size, offset, mat)
-	return node
+	var rig := HumanoidRig.new()
+	rig.name = "Rig"
+	_model = rig
+	add_child(rig)
+	rig.build({
+		"skin": MeshFactory.material(Color(0.85, 0.68, 0.55).lerp(Color(0.55, 0.4, 0.3), randf()), 0.9),
+		"shirt": MeshFactory.material(Color(randf_range(0.15, 0.9), randf_range(0.15, 0.9), randf_range(0.2, 0.9)), 0.85),
+		"pants": MeshFactory.material(Color(0.16, 0.18, 0.24).lerp(Color(0.3, 0.28, 0.25), randf()), 0.9),
+		"shoe": MeshFactory.material(Color(0.09, 0.09, 0.11), 0.8),
+	})
+	rig.set_idle(0.0)

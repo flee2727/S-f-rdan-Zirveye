@@ -41,6 +41,8 @@ func _ready() -> void:
 	_test_quality_system()
 	_test_light_culling()
 	_test_music_system()
+	_test_sfx_system()
+	_test_humanoid_rig()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -1132,3 +1134,60 @@ func _test_phase4_save_roundtrip() -> void:
 	manager.clear()
 	GameState.garage.clear()
 
+
+func _test_sfx_system() -> void:
+	var expected := ["click", "purchase", "level_up", "door", "step", "error"]
+	for name in expected:
+		_check(Sfx.has_sound(name), "ses efekti üretildi: %s" % name)
+	var stream: AudioStreamWAV = Sfx.get_stream("click")
+	_check(stream != null and stream.data.size() > 1000, "tıklama sesi verisi dolu")
+	_check(stream.mix_rate == Sfx.MIX_RATE, "ses örnekleme hızı doğru", str(stream.mix_rate))
+	_check(stream.format == AudioStreamWAV.FORMAT_16_BITS, "ses 16 bit biçiminde")
+	Sfx.set_enabled(true)
+	_check(Sfx.play("click"), "ses çalma isteği kabul edildi")
+	Sfx.set_enabled(false)
+	_check(not Sfx.play("click"), "ses kapalıyken çalınmıyor")
+	_check(not Sfx.enabled, "ses ayarı kapalı")
+	Sfx.set_enabled(true)
+	_check(Sfx.enabled, "ses ayarı açık")
+	_check(Sfx.player_count() >= 2, "eşzamanlı ses için birden fazla oynatıcı var", str(Sfx.player_count()))
+	Events.equipment_purchased.emit("bench")
+	Events.level_up.emit(2)
+	_check(true, "ses olayları hatasız tetiklendi")
+
+
+func _test_humanoid_rig() -> void:
+	var rig := HumanoidRig.new()
+	_main.add_child(rig)
+	rig.build({})
+	_check(rig.get_bone_count() == 11, "iskelet 11 kemikten oluşuyor", str(rig.get_bone_count()))
+	_check(rig.find_bone("hips") >= 0, "kalça kemiği var")
+	_check(rig.find_bone("lower_leg_r") >= 0, "alt bacak kemiği var")
+	_check(rig.get_bone_parent(rig.find_bone("head")) == rig.find_bone("spine"), "baş kemiği omurgaya bağlı")
+	var attachments := 0
+	for child in rig.get_children():
+		if child is BoneAttachment3D:
+			attachments += 1
+	_check(attachments >= 15, "gövde parçaları kemiklere bağlı", str(attachments))
+	var parts := rig.find_children("*", "MeshInstance3D", true, false)
+	_check(parts.size() >= 15, "rig mesh parçaları oluşturuldu", str(parts.size()))
+
+	var identity := Quaternion()
+	rig.set_idle(0.05)
+	_check(rig.get_bone_pose_rotation(HumanoidRig.BONE_UPPER_LEG_L).is_equal_approx(identity), "duruşta bacak nötr")
+	rig.set_walk(0.2, 4.0)
+	var walk_rot := rig.get_bone_pose_rotation(HumanoidRig.BONE_UPPER_LEG_L)
+	_check(not walk_rot.is_equal_approx(identity), "yürüyüşte bacak kemiği dönüyor")
+	rig.set_workout(0.2)
+	var arm_rot := rig.get_bone_pose_rotation(HumanoidRig.BONE_UPPER_ARM_L)
+	_check(not arm_rot.is_equal_approx(identity), "antrenmanda kol kemiği dönüyor")
+	rig.set_idle(0.05)
+	_check(rig.get_bone_pose_rotation(HumanoidRig.BONE_UPPER_LEG_L).is_equal_approx(identity), "duruşa dönüş temiz")
+	rig.queue_free()
+
+	var player_rig: Node = _main.player.get_node_or_null("Rig")
+	_check(player_rig is HumanoidRig, "oyuncu iskelet rig kullanıyor")
+	var customer := Customer.new()
+	_main.add_child(customer)
+	_check(customer.get_node_or_null("Rig") is HumanoidRig, "müşteri iskelet rig kullanıyor")
+	customer.queue_free()

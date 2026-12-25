@@ -22,12 +22,12 @@ static func _ceiling_lights(parent: Node3D, center: Vector3, half_w: float, half
 		var x := center.x - half_w * 0.45 + float(i) * half_w * 0.9
 		MeshFactory.box(parent, Vector3(1.8, 0.06, 0.5), Vector3(x, WorldLayout.WALL_HEIGHT - 0.12, center.z), panel_mat)
 	# Mobilde ucuz kalsın diye iki gölgesiz omni ışık: tavan ve giriş tarafı.
-	for z_off in [0.0, -half_d * 0.55]:
+	for z_off in [-half_d * 0.45, half_d * 0.45]:
 		var light := OmniLight3D.new()
 		light.position = Vector3(center.x, WorldLayout.WALL_HEIGHT - 0.45, center.z + z_off)
-		light.light_energy = 1.15
-		light.omni_range = maxf(half_w, half_d) * 2.4
-		light.omni_attenuation = 1.15
+		light.light_energy = 1.7
+		light.omni_range = maxf(half_w, half_d) * 2.2
+		light.omni_attenuation = 1.0
 		light.light_color = Color(1.0, 0.97, 0.9)
 		light.shadow_enabled = false
 		parent.add_child(light)

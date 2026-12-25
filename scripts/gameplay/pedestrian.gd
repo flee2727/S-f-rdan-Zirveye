@@ -12,9 +12,7 @@ var direction := 1.0
 var is_hit := false
 var hit_cooldown := 0.0
 
-var _model: Node3D
-var _leg_l: Node3D
-var _leg_r: Node3D
+var _model: HumanoidRig
 var _walk_phase := 0.0
 var _fall_timer := 0.0
 
@@ -77,29 +75,17 @@ func _take_hit(vehicle: Vehicle) -> void:
 	hit.emit(self)
 
 func _animate_walk(delta: float) -> void:
-	_walk_phase += delta * 8.0
-	var swing := sin(_walk_phase) * 0.45
-	if _leg_l != null:
-		_leg_l.rotation.x = swing
-		_leg_r.rotation.x = -swing
+	if _model != null:
+		_model.set_walk(delta, 3.2, 0.8)
 
 func _build_model() -> void:
-	_model = Node3D.new()
-	add_child(_model)
-	var skin := MeshFactory.material(Color(0.8, 0.63, 0.5).lerp(Color(0.55, 0.4, 0.3), randf()), 0.9)
-	var shirt := MeshFactory.material(Color(randf_range(0.2, 0.85), randf_range(0.2, 0.85), randf_range(0.3, 0.85)), 0.85)
-	var pants := MeshFactory.material(Color(0.18, 0.2, 0.26), 0.9)
-	MeshFactory.box(_model, Vector3(0.4, 0.52, 0.22), Vector3(0.0, 1.1, 0.0), shirt)
-	MeshFactory.sphere(_model, 0.15, Vector3(0.0, 1.48, 0.0), skin, 10)
-	MeshFactory.box(_model, Vector3(0.3, 0.2, 0.22), Vector3(0.0, 0.84, 0.0), pants)
-	_leg_l = _limb(Vector3(0.14, 0.7, 0.16), Vector3(-0.1, 0.8, 0.0), Vector3(0.0, -0.35, 0.0), pants)
-	_leg_r = _limb(Vector3(0.14, 0.7, 0.16), Vector3(0.1, 0.8, 0.0), Vector3(0.0, -0.35, 0.0), pants)
-	MeshFactory.box(_model, Vector3(0.12, 0.46, 0.12), Vector3(-0.26, 1.12, 0.0), shirt)
-	MeshFactory.box(_model, Vector3(0.12, 0.46, 0.12), Vector3(0.26, 1.12, 0.0), shirt)
-
-func _limb(size: Vector3, pivot: Vector3, offset: Vector3, mat: Material) -> Node3D:
-	var node := Node3D.new()
-	node.position = pivot
-	_model.add_child(node)
-	MeshFactory.box(node, size, offset, mat)
-	return node
+	var rig := HumanoidRig.new()
+	rig.name = "Rig"
+	_model = rig
+	add_child(rig)
+	rig.build({
+		"skin": MeshFactory.material(Color(0.8, 0.63, 0.5).lerp(Color(0.55, 0.4, 0.3), randf()), 0.9),
+		"shirt": MeshFactory.material(Color(randf_range(0.2, 0.85), randf_range(0.2, 0.85), randf_range(0.3, 0.85)), 0.85),
+		"pants": MeshFactory.material(Color(0.18, 0.2, 0.26), 0.9),
+	})
+	rig.set_idle(0.0)

@@ -40,6 +40,7 @@ func build_payload() -> Dictionary:
 		"progress": Progress.to_dict(),
 		"quality": Quality.to_dict(),
 		"music": Music.to_dict(),
+		"sfx": {"enabled": Sfx.enabled},
 		"world": world,
 	}
 
@@ -122,6 +123,7 @@ func apply_payload(payload: Dictionary) -> bool:
 	Progress.from_dict(payload.get("progress", {}))
 	Quality.from_dict(payload.get("quality", {}))
 	Music.from_dict(payload.get("music", {}))
+	Sfx.set_enabled(bool(payload.get("sfx", {}).get("enabled", true)))
 	if world_restore.is_valid():
 		world_restore.call(payload.get("world", {}))
 	Events.game_loaded.emit()

@@ -52,6 +52,7 @@ const STRINGS := {
 	"toast_quality": "Grafik kalitesi: %{name}",
 	"settings_fps": "FPS Göster",
 	"settings_music": "Müzik",
+	"settings_sfx": "Ses efektleri",
 	"settings_language": "Dil: Türkçe",
 	"settings_saved": "Oyun kaydedildi.",
 	"settings_reset_confirm": "Tüm ilerleme silinecek. Emin misin?",

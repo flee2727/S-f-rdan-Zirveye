@@ -7,6 +7,7 @@ signal reset_pressed
 signal shadows_toggled(enabled: bool)
 signal quality_pressed
 signal music_toggled(enabled: bool)
+signal sfx_toggled(enabled: bool)
 signal fps_toggled(enabled: bool)
 
 var confirm_row: HBoxContainer
@@ -68,6 +69,13 @@ func _build() -> void:
 	music.add_theme_font_size_override("font_size", 19)
 	music.toggled.connect(func(v: bool) -> void: music_toggled.emit(v))
 	box.add_child(music)
+
+	var sfx := CheckButton.new()
+	sfx.text = Loc.t("settings_sfx")
+	sfx.button_pressed = Sfx.enabled
+	sfx.add_theme_font_size_override("font_size", 19)
+	sfx.toggled.connect(func(v: bool) -> void: sfx_toggled.emit(v))
+	box.add_child(sfx)
 
 	var quality_row := HBoxContainer.new()
 	quality_row.add_theme_constant_override("separation", 12)

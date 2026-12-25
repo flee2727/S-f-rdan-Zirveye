@@ -58,6 +58,7 @@ static func make_button(text: String, font_size: int = 20, primary: bool = false
 	button.add_theme_color_override("font_hover_color", TEXT)
 	button.add_theme_color_override("font_disabled_color", TEXT_DIM)
 	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void: Sfx.play("click"))
 	return button
 
 static func make_label(text: String, font_size: int = 20, color: Color = TEXT) -> Label:

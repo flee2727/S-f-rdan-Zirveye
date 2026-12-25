@@ -125,6 +125,7 @@ func _connect_events() -> void:
 			sun.shadow_enabled = enabled
 	)
 	settings.fps_toggled.connect(func(enabled: bool) -> void: hud.set_fps_visible(enabled))
+	settings.sfx_toggled.connect(func(enabled: bool) -> void: Sfx.set_enabled(enabled))
 
 ## Ayarlar panelindeki grafik kalitesi düğmesinin metnini günceller.
 func set_quality_label(text: String) -> void:
