@@ -146,6 +146,27 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spaw
 - Düşük/uç cihazlarda gölge ve çizim yükü ayarlanabilir; şu an tek yönlü ışık, 2048 gölge haritası, MSAA kapalı.
 - Araç sürüşü masaüstünde klavye/joystick ile test edildi; mobil dokunmatik sürüş cihazda denenmedi.
 
+## Depo ve arşiv
+
+Kaynak kod bu çalışma alanındaki git deposunda (`/workspace/project`, dal `master`) tam geçmişiyle kayıtlıdır. Uzak depo **henüz bağlı değil**: bu oturumdaki GitHub kimliği yeni depo oluşturma yetkisine sahip değil (`POST /user/repos` → 403 `Resource not accessible by integration`). Depoyu yayınlamak için:
+
+```bash
+cd /workspace/project
+gh repo create sifirdan-zirveye --private --source . --remote origin --push
+# ya da elle:
+git remote add origin https://github.com/<kullanici>/sifirdan-zirveye.git
+git push -u origin master
+```
+
+Taşınabilir arşivler (uzak depo açılmadan da kullanılabilir):
+
+```bash
+# tüm git geçmişi tek dosyada
+git clone dist/sifirdan-zirveye.bundle sifirdan-zirveye
+# veya sadece kaynak ağacı
+tar -xzf dist/sifirdan-zirveye-source.tar.gz -C sifirdan-zirveye
+```
+
 ## Lisanslar
 
 - Proje kodu: MIT (`LICENSE`).
