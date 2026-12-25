@@ -40,6 +40,7 @@ func _ready() -> void:
 	_test_progress_system()
 	_test_quality_system()
 	_test_light_culling()
+	_test_music_system()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -959,6 +960,27 @@ func _test_city_visuals() -> void:
 	visuals.refresh()
 	_check(not visuals._garage_walls.visible, "sıfırlamada görseller geri döndü")
 
+func _test_music_system() -> void:
+	var t0 := Time.get_ticks_msec()
+	var stream: AudioStreamWAV = Music.build_stream()
+	var build_ms := Time.get_ticks_msec() - t0
+	_check(stream != null, "müzik akışı üretildi")
+	_check(stream.data.size() > 100000, "müzik verisi dolu", str(stream.data.size()))
+	_check(stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "müzik döngüye ayarlı")
+	_check(stream.mix_rate == Music.MIX_RATE, "örnekleme hızı doğru", str(stream.mix_rate))
+	_check(build_ms < 3000, "müzik üretimi makul sürede", "%d ms" % build_ms)
+	print("MUSIC | build_ms=%d | bytes=%d" % [build_ms, stream.data.size()])
+
+	Music.set_enabled(true)
+	_check(Music.enabled, "müzik açıldı")
+	Music.set_enabled(false)
+	_check(not Music.enabled and not Music.is_playing(), "müzik kapatıldı")
+	Music.set_enabled(true)
+
+	var data := Music.to_dict()
+	Music.set_enabled(false)
+	Music.from_dict(data)
+	_check(Music.enabled == bool(data["enabled"]), "müzik ayarı geri yüklendi")
 func _test_light_culling() -> void:
 	var culler: LightCuller = _main.light_culler
 	_check(culler != null, "ışık ayıklayıcı sahnede var")

@@ -18,6 +18,7 @@ Bu depo Aşama 1–4'ü ve Aşama 5'in ilk dilimini çalışır durumda içerir:
 | Cephe | Neon şerit, posterler, giriş saksıları, süpürgelik; komşu binalarda vitrin + tente; sokak lambaları |
 | İlerleme | XP/seviye (ödüllü), günlük hedef (müşteri/gelir/ekipman), müşteri serisi bonusu, hepsi kayda dahil |
 | Performans | `LightCuller` uzak ışıkları kapatır (26 → 7 ışık), mesh önbelleği, Ayarlar → Grafik kalitesi (Düşük/Orta/Yüksek) |
+| Ses | Prosedürel ortam müziği (16 sn döngü, Am-F-C-G), Ayarlar → Müzik aç/kapat, kayıtta saklanır |
 | Arayüz | Seviye + XP çubuğu, günlük hedef çubuğu, seri göstergesi, müşteri üstünde antrenman ilerleme çubuğu |
 | Trafik | 5 NPC araç, iki şerit, kırmızı ışıkta bekleme, öndeki araç/oyuncu aracına göre yavaşlama |
 | İç mekân | Tezgâh, raflar, halı, sandalye, bitki, saat/tablo ve binaya özel eşyalar |
@@ -82,7 +83,7 @@ $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose dist/sifirdan-zirvey
 $ANDROID_HOME/build-tools/34.0.0/aapt dump badging dist/sifirdan-zirveye.apk | head -5
 ```
 
-Bu ortamda üretilen APK: `dist/sifirdan-zirveye.apk` (48.296.617 bayt, debug imzalı, `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34). Paket adı `com.sifirdanzirveye.game`, sürüm 0.1.0. `apksigner verify` ve `zipalign -c` kontrolleri geçer.
+Bu ortamda üretilen APK: `dist/sifirdan-zirveye.apk` (48.300.890 bayt, debug imzalı, `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34). Paket adı `com.sifirdanzirveye.game`, sürüm 0.1.0. `apksigner verify` ve `zipalign -c` kontrolleri geçer.
 
 Sürüm (release) derlemesi için `export_presets.cfg` içindeki `keystore/release*` alanlarını kendi anahtarınızla doldurun; **anahtar parolasını depoya koymayın**.
 
@@ -147,7 +148,7 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Sonuç: **543 kontrol, 0 hata** (Aşama 1–4). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **552 kontrol, 0 hata** (Aşama 1–4). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -172,6 +173,7 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spaw
 - Araç fiziği arcade'dir: vites otomatiktir (manuel vites yok), süspansiyon/drift modeli yoktur; hasar görsel deformasyon değil performans kaybıdır.
 - Personel tek tek yönetilmez (antrenör/temizlik görevlisi ikili); bakım onarımı panelden yapılır, çalışan NPC animasyonu yoktur.
 - Kayıt sürümü 2'dir; sürüm 1 kayıtları okunurken eksik alanlar varsayılanla doldurulur.
+- Müzik prosedüreldir ve gerçek cihazda dinlenerek doğrulanmadı; yalnızca akışın geçerliliği ve oynatıcı durumu test edildi.
 - Grafik kalitesi üç ön ayarla (Düşük/Orta/Yüksek) sınırlıdır: gölge mesafesi, sis ve glow değişir; gölge çözünürlüğü ve doku kalitesi ayrı ayarlanmaz. Gerçek cihazda FPS ölçülmedi (`docs/performance.md`).
 - Mobil dokunmatik sürüş ve joystick fiziksel cihazda denenmedi; girişler otomasyon testleriyle doğrulandı.
 
@@ -203,7 +205,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn   # 543 kontrol
+godot --headless --path . res://tests/test_runner.tscn   # 552 kontrol
 godot --path .                                            # oyunu aç
 ```
 

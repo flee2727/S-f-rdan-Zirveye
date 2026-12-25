@@ -20,7 +20,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=543 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=552 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -64,6 +64,7 @@ Kapsam:
 | İlerleme kaydı | `Progress.to_dict()`/`from_dict()` geri yüklemesi, HUD seviye bileşenleri, Türkçe hedef metni |
 | Grafik kalitesi | Düşük/Orta/Yüksek ön ayarlarında gölge-sis-glow durumu, gölge mesafesi, döngü, etiket, kayıt geri yükleme, ayarlar düğmesi |
 | Işık ayıklama | Uzak omni ışıkların kapatılması, yakın ışığın açık kalması, toplam/açık ışık sayısı tutarlılığı |
+| Müzik | Prosedürel akış üretimi (süre < 3 sn, 352.800 bayt veri), döngü bayrağı, örnekleme hızı, aç/kapat, kayıt geri yükleme |
 
 ### Headless uyarısı (bilinen, zararsız)
 

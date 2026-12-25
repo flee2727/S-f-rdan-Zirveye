@@ -26,6 +26,7 @@ PERF | quality=Orta | renderer=gl_compatibility
 | `MeshInstance3D` | 912 | Çoğu statik bina/sokak/dekor parçası |
 | Toplam ışık | 26 | 1 güneş + sokak lambaları + bina içi omni ışıklar |
 | Açık ışık (ayıklama sonrası) | 7 | `LightCuller` 26 m'den uzak omni/spot ışıkları kapatır |
+| Müzik üretimi (tek seferlik) | 171 ms, 352.800 bayt | 16 sn @ 11.025 Hz mono, açılışta bir kez üretilir |
 | Ortalama kare süresi | ~87 ms (≈11,5 FPS) | **Yazılım tabanlı** OpenGL (llvmpipe, xvfb); gerçek GPU değildir |
 
 ## Yorum

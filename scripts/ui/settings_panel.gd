@@ -6,6 +6,7 @@ signal save_pressed
 signal reset_pressed
 signal shadows_toggled(enabled: bool)
 signal quality_pressed
+signal music_toggled(enabled: bool)
 signal fps_toggled(enabled: bool)
 
 var confirm_row: HBoxContainer
@@ -60,6 +61,13 @@ func _build() -> void:
 	fps.add_theme_font_size_override("font_size", 19)
 	fps.toggled.connect(func(v: bool) -> void: fps_toggled.emit(v))
 	box.add_child(fps)
+
+	var music := CheckButton.new()
+	music.text = Loc.t("settings_music")
+	music.button_pressed = Music.enabled
+	music.add_theme_font_size_override("font_size", 19)
+	music.toggled.connect(func(v: bool) -> void: music_toggled.emit(v))
+	box.add_child(music)
 
 	var quality_row := HBoxContainer.new()
 	quality_row.add_theme_constant_override("separation", 12)

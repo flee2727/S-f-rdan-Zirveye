@@ -55,7 +55,7 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] Müşteri yoğunluğu: kapasite, kuyruk sırası, sabırsızlık/kayıp müşteri, kalabalık ayrışması, en yakın ekipman
 - [x] Arayüz: inşaat ve emlak panelleri, sürüş göstergesi, bölge/bina etiketi, kuyruk sayacı
 - [x] Kayıt şeması 2: inşaat, emlak, araç yakıt/hasar
-- [x] Testler: 543 kontrol, 0 hata
+- [x] Testler: 552 kontrol, 0 hata
 
 ### Aşama 4.5 — Görsel ve dünya derinliği (tamamlandı)
 

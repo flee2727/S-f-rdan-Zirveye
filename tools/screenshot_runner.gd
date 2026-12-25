@@ -50,6 +50,8 @@ func _apply_view(view: String) -> void:
 			_main.camera_rig.yaw = -PI * 0.5
 		"quests":
 			Events.quests_requested.emit()
+		"settings":
+			Events.settings_requested.emit()
 		"placement":
 			_main.player.global_position = Vector3(-1.0, 0.05, 1.0)
 			_main.player.rotation.y = PI
