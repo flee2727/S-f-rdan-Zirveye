@@ -41,6 +41,8 @@ signal quest_completed(id: String, reward: int)
 signal day_changed(day: int)
 signal time_changed(day: int, hour: float)
 
+signal quality_changed(level: int)
+
 signal xp_gained(amount: int)
 signal level_up(level: int)
 signal daily_goal_completed(reward: int)

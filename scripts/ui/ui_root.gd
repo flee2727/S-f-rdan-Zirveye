@@ -126,6 +126,15 @@ func _connect_events() -> void:
 	)
 	settings.fps_toggled.connect(func(enabled: bool) -> void: hud.set_fps_visible(enabled))
 
+## Ayarlar panelindeki grafik kalitesi düğmesinin metnini günceller.
+func set_quality_label(text: String) -> void:
+	if settings != null:
+		settings.set_quality_label(text)
+
+func _on_quality_pressed() -> void:
+	Quality.cycle()
+	Events.toast.emit(Loc.tf("toast_quality", {"name": Quality.label()}))
+
 func show_toast(message: String) -> void:
 	if toast_box == null or message.is_empty():
 		return

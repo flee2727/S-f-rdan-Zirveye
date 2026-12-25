@@ -38,6 +38,8 @@ func _ready() -> void:
 	_test_traffic_flow()
 	_test_city_visuals()
 	_test_progress_system()
+	_test_quality_system()
+	_test_light_culling()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -957,6 +959,60 @@ func _test_city_visuals() -> void:
 	visuals.refresh()
 	_check(not visuals._garage_walls.visible, "sıfırlamada görseller geri döndü")
 
+func _test_light_culling() -> void:
+	var culler: LightCuller = _main.light_culler
+	_check(culler != null, "ışık ayıklayıcı sahnede var")
+	var total_lights := 0
+	for n in _main.find_children("*", "OmniLight3D", true, false):
+		total_lights += 1
+	_check(total_lights > 3, "sahnede birden fazla omni ışık var", str(total_lights))
+	_check(culler.active_count() <= total_lights, "açık ışık sayısı toplamı aşmıyor", "%d/%d" % [culler.active_count(), total_lights])
+	_check(culler.active_count() < total_lights, "uzak ışıklar kapatıldı", "%d/%d" % [culler.active_count(), total_lights])
+
+	var probe := Node3D.new()
+	_main.add_child(probe)
+	var near_light := OmniLight3D.new()
+	near_light.position = _main.player.global_position + Vector3(1.0, 0.0, 0.0)
+	probe.add_child(near_light)
+	var far_light := OmniLight3D.new()
+	far_light.position = _main.player.global_position + Vector3(60.0, 0.0, 0.0)
+	probe.add_child(far_light)
+	culler.collect(_main)
+	_check(near_light.visible, "yakın ışık açık")
+	_check(not far_light.visible, "uzak ışık kapalı")
+	probe.queue_free()
+	culler.collect(_main)
+func _test_quality_system() -> void:
+	var sun: DirectionalLight3D = _main.world.sun
+	var env: Environment = _main.world.environment_node.environment
+	_check(sun != null and env != null, "kalite sistemi için ışık/ortam hazır")
+
+	Quality.apply(Quality.Level.LOW)
+	_check(not sun.shadow_enabled, "düşük kalitede gölge kapalı")
+	_check(not env.fog_enabled and not env.glow_enabled, "düşük kalitede sis/glow kapalı")
+
+	Quality.apply(Quality.Level.MEDIUM)
+	_check(sun.shadow_enabled, "orta kalitede gölge açık")
+	_check(env.fog_enabled and not env.glow_enabled, "orta kalitede sis var, glow yok")
+
+	Quality.apply(Quality.Level.HIGH)
+	_check(env.glow_enabled, "yüksek kalitede glow açık")
+	_check(sun.directional_shadow_max_distance > 100.0, "yüksek kalitede gölge mesafesi geniş", str(sun.directional_shadow_max_distance))
+
+	var cycled := Quality.cycle()
+	_check(cycled == Quality.Level.LOW, "kalite döngüsü başa döndü", str(cycled))
+	_check(not Quality.label().is_empty(), "kalite etiketi Türkçe", Quality.label())
+
+	var data := Quality.to_dict()
+	Quality.apply(Quality.Level.HIGH)
+	Quality.from_dict(data)
+	_check(Quality.level == int(data["quality"]), "kalite ayarı geri yüklendi", str(Quality.level))
+
+	var settings: SettingsPanel = _main.ui.settings
+	_check(settings.quality_button != null, "ayarlarda kalite düğmesi var")
+	settings.set_quality_label("Yüksek")
+	_check(settings.quality_button.text == "Yüksek", "kalite düğmesi metni güncellendi")
+	Quality.apply(Quality.Level.MEDIUM)
 func _test_progress_system() -> void:
 	Progress.reset()
 	_check(Progress.level == 1 and Progress.xp == 0, "ilerleme sıfırlandı")

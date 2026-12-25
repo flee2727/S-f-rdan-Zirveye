@@ -5,16 +5,23 @@ extends Control
 signal save_pressed
 signal reset_pressed
 signal shadows_toggled(enabled: bool)
+signal quality_pressed
 signal fps_toggled(enabled: bool)
 
 var confirm_row: HBoxContainer
 var reset_button: Button
+var quality_button: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build()
+
+## Kalite düğmesinin metnini (Düşük/Orta/Yüksek) günceller.
+func set_quality_label(text: String) -> void:
+	if quality_button != null:
+		quality_button.text = text
 
 func _build() -> void:
 	var dim := ColorRect.new()
@@ -54,6 +61,13 @@ func _build() -> void:
 	fps.toggled.connect(func(v: bool) -> void: fps_toggled.emit(v))
 	box.add_child(fps)
 
+	var quality_row := HBoxContainer.new()
+	quality_row.add_theme_constant_override("separation", 12)
+	box.add_child(quality_row)
+	quality_row.add_child(UITheme.make_label(Loc.t("settings_quality"), 19, UITheme.TEXT))
+	quality_button = UITheme.make_button(Quality.label(), 18, false, 200.0)
+	quality_button.pressed.connect(func() -> void: quality_pressed.emit())
+	quality_row.add_child(quality_button)
 	box.add_child(UITheme.make_label(Loc.t("settings_language"), 17, UITheme.TEXT_DIM))
 
 	var help_title := UITheme.make_label(Loc.t("help_title"), 22, UITheme.TEXT)

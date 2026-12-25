@@ -11,6 +11,7 @@ var pedestrian_manager: PedestrianManager
 var traffic_system: TrafficSystem
 var traffic_flow: TrafficFlow
 var construction_visuals: ConstructionVisuals
+var light_culler: LightCuller
 var placement: PlacementController
 var ui: UIRoot
 
@@ -99,6 +100,13 @@ func _build_ui() -> void:
 	ui.player = player
 	ui.sun = world.sun
 	add_child(ui)
+	Quality.bind(world.sun, world.environment_node.environment)
+	ui.set_quality_label(Quality.label())
+	light_culler = LightCuller.new()
+	light_culler.name = "LightCuller"
+	add_child(light_culler)
+	light_culler.player = player
+	light_culler.collect(self)
 	ui.joystick.value_changed.connect(func(v: Vector2) -> void: player.input_vector = v)
 	ui.placement_confirm_pressed.connect(func() -> void: placement.confirm())
 	ui.placement_rotate_pressed.connect(func() -> void: placement.rotate_ghost())

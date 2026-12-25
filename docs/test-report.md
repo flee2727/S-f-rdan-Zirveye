@@ -20,7 +20,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=523 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=543 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -62,6 +62,8 @@ Kapsam:
 | Günlük hedef | 3 gün için hedef türü rotasyonu (müşteri/gelir/ekipman), tamamlanma, ödül ödemesi, tekrar ödememe |
 | Seri (streak) | Müşteriyle artış, bonus oranı, memnun olmayan müşteride sıfırlanma |
 | İlerleme kaydı | `Progress.to_dict()`/`from_dict()` geri yüklemesi, HUD seviye bileşenleri, Türkçe hedef metni |
+| Grafik kalitesi | Düşük/Orta/Yüksek ön ayarlarında gölge-sis-glow durumu, gölge mesafesi, döngü, etiket, kayıt geri yükleme, ayarlar düğmesi |
+| Işık ayıklama | Uzak omni ışıkların kapatılması, yakın ışığın açık kalması, toplam/açık ışık sayısı tutarlılığı |
 
 ### Headless uyarısı (bilinen, zararsız)
 
