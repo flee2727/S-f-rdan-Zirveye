@@ -64,7 +64,7 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] `ConstructionVisuals`: proje bitince dünyada görünür değişim (garaj kapıları + ışık, salon genişletme kütlesi + afiş, yenilenen vitrin)
 - [x] Testler: NPC hareketi, kırmızı ışık, araç mesafesi, geri dönüş, inşaat görselleri, dekorasyon yoğunluğu
 
-### Aşama 5 — Cila ve bağlılık (ilk dilim tamamlandı)
+### Aşama 5 — Cila ve bağlılık (tamamlandı)
 
 - [x] Ortam: ACES tonlama, sis (mesafe + yükseklik), glow, doygunluk/kontrast, saat bazlı güneş rengi-enerjisi ve dönüşü
 - [x] Prosedürel dokular (`asphalt`, `concrete`, `tiles`, `checker`) ve mesh önbelleği (mobil bellek tasarrufu)
@@ -72,7 +72,12 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] `ProgressSystem`: XP/seviye (para + itibar ödülü), günlük hedef (müşteri/gelir/ekipman rotasyonu), müşteri serisi bonusu (en fazla %20), kayıt/geri yükleme
 - [x] HUD: seviye + XP çubuğu, günlük hedef çubuğu, seri göstergesi; müşteri üstünde antrenman ilerleme çubuğu
 - [x] Testler: seviye atlama, günlük hedef türleri/ödeme, seri artışı ve bozulması, kayıt geri yükleme, HUD bileşenleri
-- [ ] Sonraki: iskelet animasyonlu karakterler, müzik/ortam sesi, grafik kalite ayarları (gölge mesafesi, glow), iOS dışa aktarma doğrulaması, bulut yedekleme
+- [x] İç mekân aydınlatması (bina başına iki gölgesiz omni ışık) ve dokulu salon zemini
+- [x] `Quality`: Düşük/Orta/Yüksek ön ayarları (gölge mesafesi 45/85/130 m, sis, glow), Ayarlar'da düğme, kayıtta saklanır
+- [x] `LightCuller`: 26 m'den uzak omni/spot ışıkları kapatır (ölçüm: 26 → 7 açık ışık)
+- [x] `Music`: 16 sn döngülü prosedürel akor pedi, Ayarlar'da aç/kapat, kayıtta saklanır
+- [x] `tools/perf_probe` + `docs/performance.md`: düğüm/mesh/ışık sayısı ve kare süresi ölçümü
+- [ ] Sonraki: iskelet animasyonlu karakterler, ortam ses efektleri, iOS dışa aktarma doğrulaması (macOS gerekir), bulut yedekleme
 
 ## Teknik borç ve riskler
 
@@ -81,8 +86,8 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 | Gerçek cihaz testi | Açık | Ortamda KVM/Android cihaz yok |
 | iOS dışa aktarma | Doğrulanmadı | macOS/Xcode gerekir |
 | Kayıt geçişi | Yok | Şema değişirse `SAVE_VERSION` + `_migrate()` gerekir |
-| Ses | Kısmi | Motor sesi prosedürel; müzik ve ortam sesi yok |
+| Ses | Kısmi | Motor sesi ve müzik prosedürel; ortam/UI ses efektleri yok, gerçek cihazda dinlenerek doğrulanmadı |
 | Araç derinliği | Kısmi | Yakıt/hasar/trafik var; manuel vites ve süspansiyon yok |
-| Şehir ölçeği | Tek cadde | 4 bölge tek şeritte; bölge yükleme (DistrictManager) ve NPC trafik yok |
+| Şehir ölçeği | Tek cadde | 4 bölge tek şeritte; bölge yükleme (DistrictManager) yok |
 | Denge | Kaba | Sayılar `Balance` içinde; oynanış testiyle ayarlanmalı |
 | Yerelleştirme | Yalnızca Türkçe | `Loc` sözlüğü çok dilli yapıya genişletilebilir |

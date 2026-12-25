@@ -21,7 +21,7 @@ Bu depo Aşama 1–4'ü ve Aşama 5'in ilk dilimini çalışır durumda içerir:
 | Ses | Prosedürel ortam müziği (16 sn döngü, Am-F-C-G), Ayarlar → Müzik aç/kapat, kayıtta saklanır |
 | Arayüz | Seviye + XP çubuğu, günlük hedef çubuğu, seri göstergesi, müşteri üstünde antrenman ilerleme çubuğu |
 | Trafik | 5 NPC araç, iki şerit, kırmızı ışıkta bekleme, öndeki araç/oyuncu aracına göre yavaşlama |
-| İç mekân | Tezgâh, raflar, halı, sandalye, bitki, saat/tablo ve binaya özel eşyalar |
+| İç mekân | Tezgâh, raflar, halı, sandalye, bitki, saat/tablo, binaya özel eşyalar ve iki nokta aydınlatma |
 | İnşaat | Proje bitince dünyada görünür değişim: garaj kapıları, salon genişletme kütlesi, yenilenen vitrin |
 
 | Ekran | Dosya |
@@ -34,6 +34,8 @@ Bu depo Aşama 1–4'ü ve Aşama 5'in ilk dilimini çalışır durumda içerir:
 | İşletmeler | `docs/screenshots/businesses.png` |
 | Araç galerisi | `docs/screenshots/vehicles.png` |
 | Sürüş | `docs/screenshots/driving.png` |
+| Ayarlar (kalite + müzik) | `docs/screenshots/settings.png` |
+| Sokak görünümü | `docs/screenshots/street.png` |
 
 ## Neden Godot 4.3?
 
