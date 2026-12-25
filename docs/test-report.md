@@ -1,6 +1,6 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1–4 + 4.5 + 5 ilk dilim: görsel kalite, NPC trafiği, ilerleme/bağlılık sistemleri)
+Son güncelleme: 2026-12-25 (Aşama 1–5 + Aşama 6: iskelet karakterler, ses efektleri, mesh birleştirme, yedekleme, performans ölçümü, iOS doğrulaması)
 
 ## Ortam
 
@@ -20,7 +20,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=552 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=617 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -65,6 +65,11 @@ Kapsam:
 | Grafik kalitesi | Düşük/Orta/Yüksek ön ayarlarında gölge-sis-glow durumu, gölge mesafesi, döngü, etiket, kayıt geri yükleme, ayarlar düğmesi |
 | Işık ayıklama | Uzak omni ışıkların kapatılması, yakın ışığın açık kalması, toplam/açık ışık sayısı tutarlılığı |
 | Müzik | Prosedürel akış üretimi (süre < 3 sn, 352.800 bayt veri), döngü bayrağı, örnekleme hızı, aç/kapat, kayıt geri yükleme |
+| Ses efektleri | 6 prosedürel ses (tıklama, satın alma, seviye, kapı, adım, hata) üretimi ve veri doluluğu, 16 bit biçim, örnekleme hızı, aç/kapat davranışı, 8 eşzamanlı oynatıcı, olay tetikleme hatasızlığı |
+| İskelet rig | 11 kemik ve ebeveyn zinciri, ≥15 gövde parçasının `BoneAttachment3D` ile bağlanması, yürüme/duruş/antrenman pozları arasında kemik dönüşleri, duruşa dönüş, oyuncu ve müşterinin rig kullanması |
+| Mesh birleştirme | İki malzeme grubunun birleşmesi, mesh sayısının azalması, `no_merge` etiketli mesh'in korunması, script'li düğümün (müşteri) mesh'lerinin korunması, birleşik geometrinin AABB yayılımı, dünya/şehir birleştirme istatistikleri |
+| Yedekleme | Yerel yedek yazma ve listeleme, dosya boyutu, yerel yedekten geri yükleme, son 5 yedeğe budama, uç nokta yokken yüklemenin reddi, uç nokta ayarlanınca bulutun açılması, ulaşılamayan uç noktada hata |
+| Performans ölçümü | Ölçüm başlatma/bitirme, kare örneği sayısı, ortalama FPS, p50/p95 kare süresi sıralaması, platform bilgisi, `user://benchmark.json` yazımı |
 
 ### Headless uyarısı (bilinen, zararsız)
 
@@ -95,14 +100,14 @@ Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik
 
 | Kontrol | Sonuç |
 | --- | --- |
-| Dosya | `dist/sifirdan-zirveye.apk`, 48.262.584 bayt (2026-12-25 17:40, Aşama 4 koduyla yeniden derlendi) |
+| Dosya | `dist/sifirdan-zirveye.apk`, 48.322.219 bayt, SHA-256 `66f8b421901cc8f53d7bdc204dda868d037864fb3bcde26bffd9d9a6c3286c87` (2026-12-25 19:16, Aşama 6 koduyla derlendi) |
 | İmza | `apksigner verify` → v1 (JAR), v2 ve v3 şemaları geçerli; imzalayan: `CN=Android Debug` |
 | Hizalama | `zipalign -c -v 4` → başarılı |
 | Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 |
 | SDK | minSdk 21, targetSdk 34, compileSdk 34 |
 | Yerel kod | `arm64-v8a`, `armeabi-v7a` |
 | Etiket | `Sıfırdan Zirveye` |
-| İçerik | APK içinde 44 `.gdc` (kaynak 44 `.gd` ile birebir; `city_builder`, `construction_system`, `real_estate_system`, `traffic_system`, `pedestrian_manager`, `service_zone`, `construction_panel`, `real_estate_panel` dahil doğrulandı), `project.binary`, sahne remap dosyaları |
+| İçerik | APK içinde 57 `.gdc`; kaynak ağacındaki 57 `.gd` dosyasıyla **birebir** eşleşiyor (`diff` temiz, yalnızca `assets/` öneki farkı). `backup_system`, `benchmark`, `sfx`, `humanoid_rig`, `mesh_merger` dahil; `project.binary` ve sahne remap dosyaları mevcut |
 
 Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parameter "m" is null` uyarıları üretir (`servers/rendering/dummy/storage/mesh_storage.h`). Bu, gerçek renderer ile yapılan `xvfb` çalıştırmalarında görülmez (0 hata) ve proje kaynaklı değildir.
 
@@ -116,12 +121,78 @@ Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parame
 - APK 48 MB (debug şablonu her iki mimariyi içerir). Release + tek mimari (`arm64-v8a`) ile belirgin küçülür.
 - Masaüstünde yazılım OpenGL ile ölçüm anlamlı değil; gerçek FPS ölçümü cihaz gerektirir.
 
+## Aşama 6 doğrulamaları
+
+### 1. Yedekleme (gerçek HTTP sunucusuna karşı)
+
+Yerel bir Python HTTP sunucusu (`127.0.0.1:8765`, POST → dosyaya yazar, GET → dosyayı döndürür) ayağa kaldırıldı ve Godot tarafı gerçek `HTTPRequest` ile sınandı:
+
+```bash
+python3 /tmp/backupsrv/srv.py &          # yerel test sunucusu
+godot --headless --path . res://tools/backup_probe.tscn -- --url=http://127.0.0.1:8765/save
+```
+
+Çıktı (tam):
+
+```
+PASS | yerel yedek dosyası yazıldı | user://backups/save_2026-12-25_19-03-53.json
+PASS | yedek listesi dolu | 4
+PASS | yerel yedekten geri yükleme | 4321
+PASS | bulut durumu okunabilir | false
+PASS | bulut yükleme | { "ok": true, "code": 201, "error": "" }
+PASS | bulut indirme | { "ok": true, "code": 200, "error": "" }
+PASS | bulut yedeğinden geri yükleme | 9876
+RESULT | BACKUP_OK | failures=0
+```
+
+Sunucu tarafında oluşan dosya (`/tmp/backupsrv/save.json`, 674 bayt) incelendi: anahtarlar `['clock','construction','game','music','progress','quality','quests','real_estate','saved_at','sfx','staff','version','world']`, `game.money = 9876`. Yani yükleme gerçekten tam kayıt yükünü gönderdi, indirme de oyun durumunu geri yükledi.
+
+### 2. Platform hazırlık denetimi (Android + iOS)
+
+```bash
+godot --headless --path . res://tools/platform_check.tscn
+```
+
+Sonuç: **`SUMMARY | checks=21 failures=0` → `RESULT | PLATFORM_OK`**. Denetlenenler: her iki işleyicinin `gl_compatibility` olması, 1280×720 referans çözünürlük, `canvas_items`/`expand` ölçekleme, `export_presets.cfg` okunabilirliği, Android (paket adı, arm64, tam ekran) ve iOS (paket kimliği, sürüm, asgari iOS 12.0, yatay yönelim) seçenekleri, `scripts/` altında Android'e özel API (`JavaClassWrapper`, JNI) kullanılmaması, dokunmatik girdinin işlenmesi.
+
+### 3. iOS dışa aktarma denemesi (gerçek çıktı)
+
+| Adım | Komut | Sonuç |
+| --- | --- | --- |
+| Ön ayar denemesi | `godot --headless --path . --export-debug "iOS" /tmp/ios_test.ipa` | `ERROR: Cannot export project with preset "iOS" due to configuration errors: App Store Team ID not specified.` |
+| Takım kimliği geçici olarak doldurulunca | aynı komut | `.pck` üretildi, Xcode projesi yazıldı (`/tmp/ios_test.xcodeproj`, `Images.xcassets`, `Launch Screen.storyboard`, `dummy.cpp/h`), ardından: `WARNING: Xcode Build: .ipa can only be built on macOS. Leaving Xcode project without building the package.` |
+
+Yani proje tarafı iOS için **hazır ve Xcode projesi üretilebiliyor**; `.ipa` üretimi ve cihazda çalıştırma için macOS + Xcode + Apple Developer takımı/kod imzalama gerekiyor. Ayrıntı: `docs/ios.md`.
+
+### 4. Performans ölçümü
+
+`tools/perf_probe.tscn` (masaüstü, yazılım OpenGL) — mesh birleştirme sonrası:
+
+```
+MERGE_CITY | kaynak=496 grup=72 kalan=143
+MERGE | kaynak=236 grup=35 kalan=223
+PERF | nodes=1159 meshes=516 lights=26 | avg_frame_ms=92.82 | fps=10.8
+PERF | active_lights=7
+```
+
+Mesh birleştirme öncesi aynı ölçüm `nodes=1380 meshes=912` idi; statik mesh sayısı **%42–44 azaldı**. Kare süresi bu ortamda anlamlı değil (yazılım rasterleştirici, GPU yok).
+
+Oyun içi ölçüm aracı: Ayarlar → **Performans testi** 6 saniye kare süresi toplar, `user://benchmark.json` dosyasına yazar. Test paketindeki 0,7 sn'lik koşu:
+
+```
+BENCHMARK | {"avg_fps":145,"device":"GenericDevice","frames":102,"p50_ms":6.9,"p95_ms":6.9,"platform":"Linux","quality":"Orta","renderer":"gl_compatibility","worst_ms":13.5}
+```
+
+Gerçek cihaz ölçümü için: APK'yı telefona kurun, Ayarlar → FPS Göster (FPS + çizim çağrısı + nesne sayısı) ve Ayarlar → Performans testi'ni çalıştırın; sonuç `adb shell run-as com.sifirdanzirveye.game cat files/benchmark.json` ile alınabilir.
+
 ## Bilinen açıklar
 
 - Trafik akışı (NPC araçlar) yok; yalnızca ışıklar ve yayalar var.
 - Bina içleri tek oda + masa; iç dekorasyon ve ayrı sahne geçişi yok.
 - İnşaat projeleri anında görsel değişiklik üretmiyor (ekonomi/kapasite parametrelerine yansıyor).
-- Ses kısmi: motor sesi prosedürel; müzik/ortam sesi yok. Animasyonlar prosedürel.
+- Ses: motor, müzik ve 6 arayüz/ortam efekti prosedürel olarak üretiliyor; gerçek cihazda kulakla dinlenerek doğrulanmadı, ortam (rüzgâr/kalabalık) katmanı yok.
 - Araç vitesi otomatik; manuel vites, süspansiyon ve görsel hasar modeli yok.
 - Kayıt şeması sürüm 2; sürüm 1 kayıtları eksik alanlarda varsayılanla okunur (otomatik geçiş testi yok).
-- Gerçek Android cihazda çalıştırma ve FPS ölçümü yapılmadı (KVM yok).
+- Gerçek Android cihazda çalıştırma ve FPS ölçümü yapılmadı (KVM/cihaz yok); bunun yerine oyun içi ölçüm aracı ve masaüstü ölçümü sağlandı.
+- iOS: Xcode projesi üretilebiliyor, `.ipa` üretilemiyor (macOS + Xcode + imzalama gerekir).
+- Karakterler kemik hiyerarşisiyle canlandırılıyor ancak vertex skinning yok: parçalar kemiklere ayrı ayrı bağlı (placeholder görünüm).

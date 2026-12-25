@@ -27,8 +27,16 @@ main.gd
 | `Staff` | İşe alınan personel, maaşlar, gelir/yıpranma/itibar etkileri | `staff` |
 | `Business` | İşletme açma koşulları, günlük pasif gelir | `game.unlocked_businesses` |
 | `SaveManager` | JSON kayıt, yedek dosya, otomatik kayıt, dünya anlık görüntüsü | kök |
+| `Quality` | Düşük/Orta/Yüksek grafik ön ayarları (gölge, sis, glow) | `quality` |
+| `Music` | Prosedürel döngülü müzik, aç/kapat | `music` |
+| `Sfx` | Prosedürel ses efektleri (tıklama, satın alma, seviye, kapı, adım, hata), 8 oynatıcı | `sfx` |
+| `Backup` | Sürümlü yerel yedekler + HTTP uç noktasına yükleme/indirme | — (kendi dosyaları) |
+| `Benchmark` | Saha performans ölçümü (p50/p95/ortalama FPS) | `user://benchmark.json` |
 
 Sahne düğümleri (autoload değil): `EquipmentManager`, `CustomerManager`, `VehicleManager`, `PlacementController`, `WorldBuilder`, `PlayerController`, `CameraRig`, `UIRoot`.
+
+Yardımcı sınıflar: `MeshFactory` (mesh/materyal/doku önbelleği), `MeshMerger` (statik geometri birleştirme),
+`HumanoidRig` (iskelet), `WorldLayout`, `PlacementValidator`, `LightCuller`.
 
 `SaveManager`, dünya durumunu sahne tarafından sağlanan `world_snapshot` / `world_restore` çağrılabilirleriyle alır; autoload'lar sahneyi tanımaz.
 
@@ -61,7 +69,22 @@ Yeni içerik eklemek için çoğu durumda yalnızca bu dosya ve `Loc` metinleri 
 
 `Balance.BUSINESSES` içine kayıt ekle. `BusinessPanel` otomatik listeler; günlük gelir `Events.day_changed` üzerinden işlenir.
 
-## Kayıt biçimi (sürüm 1)
+## Karakter iskeleti
+
+`HumanoidRig` bir `Skeleton3D`'dir: 11 kemik (kalça, omurga, baş, 2 kemikli kollar ve bacaklar).
+Gövde parçaları `BoneAttachment3D` ile kemiklere bağlanır (vertex skinning yok — geçici/placeholder).
+API: `build(materials)`, `set_walk(delta, speed)`, `set_idle(delta)`, `set_workout(delta)`.
+Yeni karakter eklemek için rig'i oluşturup aynı API'yi çağırmak yeterlidir; `player.gd`, `customer.gd`,
+`pedestrian.gd` bu deseni kullanır.
+
+## Yedekleme
+
+`Backup.save_local()` geçerli kaydı `user://backups/save_<zaman>.json` olarak yazar ve son 5 dosyayı tutar.
+`Backup.upload(url)` / `Backup.download(url)` HTTP ile tam kaydı taşır; uç nokta
+`ProjectSettings["sifirdan/cloud_backup_url"]` ile veya `Backup.set_endpoint()` ile verilir.
+Uç nokta tanımlı değilse oyun tamamen çevrimdışı çalışır.
+
+## Kayıt biçimi (sürüm 2)
 
 ```json
 {
@@ -106,7 +129,11 @@ Mevcut kod, aşağıdaki modüllerin eklenmesine izin verir; bunlar **henüz uyg
 ## Performans yaklaşımı
 
 - `gl_compatibility` oluşturucu, MSAA kapalı, tek yönlü ışık, 2048 gölge haritası.
-- Tüm materyaller `StandardMaterial3D` ve düz renk; doku yok (APK boyutu ve bellek tasarrufu).
+- Tüm materyaller `StandardMaterial3D`; dokular 64×64 kodla üretilir (harici dosya yok), `MeshFactory` önbelleği paylaşılır.
 - Müşteri sayısı `Balance.MAX_CUSTOMERS` ile sınırlı; müşteri modeli ~8 kutu.
 - Ekipman modelleri 6–14 parça; toplam çizim çağrısı salon içinde ~100–150.
 - Arayüz tek CanvasLayer; paneller açıldığında oyun girdisi kilitlenir (hareket durur).
+- `MeshMerger` statik geometriyi malzemeye göre birleştirir (sahne mesh sayısı 912 → 516–533); script'li
+  düğümler, iskelet parçaları ve `no_merge` etiketli düğümler korunur.
+- `LightCuller` 26 m'den uzak omni/spot ışıkları kapatır (26 → 7 açık ışık).
+- `Benchmark` ile cihazda kare süresi dağılımı ölçülebilir; HUD FPS göstergesi çizim çağrısını da yazar.

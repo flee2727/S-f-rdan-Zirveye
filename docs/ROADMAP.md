@@ -77,16 +77,26 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] `LightCuller`: 26 m'den uzak omni/spot ışıkları kapatır (ölçüm: 26 → 7 açık ışık)
 - [x] `Music`: 16 sn döngülü prosedürel akor pedi, Ayarlar'da aç/kapat, kayıtta saklanır
 - [x] `tools/perf_probe` + `docs/performance.md`: düğüm/mesh/ışık sayısı ve kare süresi ölçümü
-- [ ] Sonraki: iskelet animasyonlu karakterler, ortam ses efektleri, iOS dışa aktarma doğrulaması (macOS gerekir), bulut yedekleme
+### Aşama 6 — Karakter, ses, performans ve yedekleme (tamamlandı, iOS kısmi)
+
+- [x] `HumanoidRig` (`Skeleton3D` + `BoneAttachment3D`): 11 kemik (kalça, omurga, baş, 2 kemikli kol/bacak), `set_walk`/`set_idle`/`set_workout`; oyuncu, müşteri ve yayalar bu rig'i kullanıyor (vertex skinning yok, parçalar kemiklere bağlı — placeholder)
+- [x] `Sfx` autoload: tıklama, satın alma, seviye, kapı, adım, hata sesleri kodla sentezleniyor (harici dosya yok), 8 eşzamanlı oynatıcı, Ayarlar'da "Ses efektleri" anahtarı, kayıtta saklanır
+- [x] `MeshMerger`: statik geometriyi malzemeye göre `SurfaceTool` ile birleştirir; script'li düğümler, iskeletler ve `no_merge` etiketli düğümler korunur; dünya mesh sayısı 912 → 516–533
+- [x] `Benchmark` autoload + Ayarlar → "Performans testi": 6 sn kare süresi örnekleme, p50/p95/ortalama FPS, `user://benchmark.json`; HUD FPS göstergesi çizim çağrısı ve nesne sayısını da yazar
+- [x] `Backup` autoload: sürümlü yerel yedekler (son 5), HTTP uç noktasına yükleme/indirme, Ayarlar'da "Yedek al" ve "Buluta yükle"
+- [x] Salon zemini dokulu karo + süpürgelik, iç aydınlatma güçlendirildi
+- [x] iOS dışa aktarma ön ayarı (`preset.1`), `tools/platform_check` ile 21 kontrol, Xcode projesi üretimi Linux'ta doğrulandı; `.ipa` macOS gerektirdiği için üretilemedi → `docs/ios.md`
+- [x] Testler: 617 kontrol, 0 hata; yedekleme gerçek yerel HTTP sunucusuna karşı doğrulandı (`BACKUP_OK`)
+- [ ] Sonraki: gerçek cihazda FPS/dokunmatik doğrulama, macOS üzerinde `.ipa` üretimi, karakterlere vertex skinning + hazır animasyonlar, ortam ses katmanı (rüzgâr/kalabalık)
 
 ## Teknik borç ve riskler
 
 | Konu | Durum | Not |
 | --- | --- | --- |
-| Gerçek cihaz testi | Açık | Ortamda KVM/Android cihaz yok |
-| iOS dışa aktarma | Doğrulanmadı | macOS/Xcode gerekir |
+| Gerçek cihaz testi | Açık | Ortamda KVM/Android cihaz yok; oyun içi performans testi ve FPS göstergesi cihazda çalıştırılmak üzere hazır |
+| iOS dışa aktarma | Kısmi | Ön ayar + Xcode projesi üretimi doğrulandı; `.ipa` için macOS/Xcode/imzalama gerekir (`docs/ios.md`) |
 | Kayıt geçişi | Yok | Şema değişirse `SAVE_VERSION` + `_migrate()` gerekir |
-| Ses | Kısmi | Motor sesi ve müzik prosedürel; ortam/UI ses efektleri yok, gerçek cihazda dinlenerek doğrulanmadı |
+| Ses | Kısmi | Motor sesi, müzik ve 6 UI/ortam efekti prosedürel; gerçek cihazda dinlenerek doğrulanmadı, sürekli ortam katmanı yok |
 | Araç derinliği | Kısmi | Yakıt/hasar/trafik var; manuel vites ve süspansiyon yok |
 | Şehir ölçeği | Tek cadde | 4 bölge tek şeritte; bölge yükleme (DistrictManager) yok |
 | Denge | Kaba | Sayılar `Balance` içinde; oynanış testiyle ayarlanmalı |

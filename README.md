@@ -7,9 +7,20 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo Aşama 1–4'ü ve Aşama 5'in ilk dilimini çalışır durumda içerir: oynanabilir salon prototipi, bakım/personel/işletme açma, araç alım satımı ve sürüş, şehir bölgeleri + inşaat + emlak + NPC trafiği, ayrıca görsel kalite yükseltmesi (ACES tonlama, sis, glow, prosedürel dokular, gün içi ışık) ile bağlılık sistemleri (seviye/XP, günlük hedef, müşteri serisi). Yol haritası: `docs/ROADMAP.md`.
+Bu depo Aşama 1–6'yı çalışır durumda içerir: oynanabilir salon prototipi, bakım/personel/işletme açma, araç alım satımı ve sürüş, şehir bölgeleri + inşaat + emlak + NPC trafiği, ayrıca görsel kalite yükseltmesi (ACES tonlama, sis, glow, prosedürel dokular, gün içi ışık) ile bağlılık sistemleri (seviye/XP, günlük hedef, müşteri serisi). Yol haritası: `docs/ROADMAP.md`.
 
-## Aşama 5'te eklenenler (bu sürüm)
+## Aşama 6'da eklenenler (bu sürüm)
+
+| Sistem | Ne yapar |
+| --- | --- |
+| İskelet karakterler | `HumanoidRig` (`Skeleton3D`, 11 kemik): oyuncu, müşteri ve yayalar kemik hiyerarşisiyle yürür/antrenman yapar (vertex skinning yok, parçalar kemiklere bağlı) |
+| Ses efektleri | `Sfx` autoload: tıklama, satın alma, seviye, kapı, adım, hata sesleri kodla sentezlenir; Ayarlar → Ses efektleri, kayıtta saklanır |
+| Mesh birleştirme | `MeshMerger`: statik geometri malzemeye göre birleşir, sahne mesh sayısı 912 → 516–533 |
+| Performans ölçümü | HUD FPS + çizim çağrısı + nesne sayısı; Ayarlar → Performans testi (6 sn, p50/p95, `user://benchmark.json`) |
+| Yedekleme | `Backup`: sürümlü yerel yedekler (son 5) + HTTP uç noktasına bulut yükleme/indirme; Ayarlar → Yedek al / Buluta yükle |
+| iOS hazırlığı | iOS dışa aktarma ön ayarı, `tools/platform_check` (21 kontrol), Linux'ta Xcode projesi üretimi doğrulandı; `.ipa` için macOS gerekir → `docs/ios.md` |
+
+## Aşama 5'te eklenenler
 
 | Sistem | Ne yapar |
 | --- | --- |
@@ -34,7 +45,7 @@ Bu depo Aşama 1–4'ü ve Aşama 5'in ilk dilimini çalışır durumda içerir:
 | İşletmeler | `docs/screenshots/businesses.png` |
 | Araç galerisi | `docs/screenshots/vehicles.png` |
 | Sürüş | `docs/screenshots/driving.png` |
-| Ayarlar (kalite + müzik) | `docs/screenshots/settings.png` |
+| Ayarlar (kalite, ses, yedek, performans testi) | `docs/screenshots/settings.png` |
 | Sokak görünümü | `docs/screenshots/street.png` |
 
 ## Neden Godot 4.3?
@@ -45,7 +56,7 @@ Bu depo Aşama 1–4'ü ve Aşama 5'in ilk dilimini çalışır durumda içerir:
 | Android dışa aktarma | Tek komutla imzalı APK üretimi; bu depoda fiilen doğrulandı (bkz. `docs/test-report.md`) |
 | Lisans/maliyet | MIT, ücretsiz, kullanım başına ödeme yok; ticari dağıtım serbest |
 | Ekip/bakım | Sahne + GDScript, veri odaklı denge dosyası; yeni içerik eklemek kod yazmadan mümkün |
-| iOS yolu | Aynı proje iOS dışa aktarma şablonuyla derlenebilir; platforma özel kod yok |
+| iOS yolu | iOS ön ayarı hazır, Xcode projesi üretimi doğrulandı (`docs/ios.md`); `.ipa` için macOS + Xcode + imzalama gerekir |
 | Alternatifler | Unity (lisans/gelir eşiği ve kurulum ağırlığı), Unreal (mobil için ağır), Godot en hafif ve en şeffaf seçenek |
 
 Doğrulanan ortam: Debian 13 (headless), Godot 4.3.stable, Android SDK 34 + build-tools 34.0.0, JDK 17, `xvfb` ile yazılım tabanlı görsel doğrulama. Ortamda `/dev/kvm` bulunmadığı için Android emülatörü çalıştırılamadı; APK gerçek cihazda test edilmedi.
@@ -85,7 +96,7 @@ $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose dist/sifirdan-zirvey
 $ANDROID_HOME/build-tools/34.0.0/aapt dump badging dist/sifirdan-zirveye.apk | head -5
 ```
 
-Bu ortamda üretilen APK: `dist/sifirdan-zirveye.apk` (48.300.890 bayt, debug imzalı, `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34). Paket adı `com.sifirdanzirveye.game`, sürüm 0.1.0. `apksigner verify` ve `zipalign -c` kontrolleri geçer.
+Bu ortamda üretilen APK: `dist/sifirdan-zirveye.apk` (48.322.219 bayt, SHA-256 `66f8b421901cc8f53d7bdc204dda868d037864fb3bcde26bffd9d9a6c3286c87`, debug imzalı, `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34). Paket adı `com.sifirdanzirveye.game`, sürüm 0.1.0. `apksigner verify` ve `zipalign -c` kontrolleri geçer.
 
 Sürüm (release) derlemesi için `export_presets.cfg` içindeki `keystore/release*` alanlarını kendi anahtarınızla doldurun; **anahtar parolasını depoya koymayın**.
 
@@ -138,7 +149,7 @@ scripts/
   ui/              ui_theme, hud, virtual_joystick, shop_panel, salon_panel, business_panel,
                    vehicle_panel, construction_panel, real_estate_panel, quest_panel,
                    settings_panel, placement_bar, ui_root
-tools/             screenshot_runner (görsel doğrulama), perf_probe (performans ölçümü)
+tools/             screenshot_runner (görsel doğrulama), perf_probe (performans), backup_probe (yedekleme), platform_check (Android/iOS hazırlık)
 tests/             test_runner (otomatik test paketi)
 ```
 
@@ -150,7 +161,7 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Sonuç: **552 kontrol, 0 hata** (Aşama 1–4). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç: **617 kontrol, 0 hata** (Aşama 1–6). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -162,7 +173,7 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spaw
 ## Geçici (placeholder) varlıklar
 
 - Tüm 3D modeller kodla üretilir (kutular, silindirler, materyaller). Dışarıdan hazır model/kaplama kullanılmaz.
-- Ses: motor sesi ve para/geri bildirim sesleri kodla sentezlenir (`AudioStreamGenerator`/prosedürel); müzik ve gerçek kayıt yoktur.
+- Ses: motor, müzik ve 6 arayüz/ortam efekti kodla sentezlenir (harici ses dosyası yok); sürekli ortam katmanı ve gerçek cihazda dinleme doğrulaması yoktur.
 - Karakter animasyonu basit prosedürel salınımdır; iskelet animasyonu yoktur.
 - Simge ve açılış görselleri proje içinde üretilmiştir (`assets/`).
 
@@ -207,7 +218,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn   # 552 kontrol
+godot --headless --path . res://tests/test_runner.tscn   # 617 kontrol
 godot --path .                                            # oyunu aç
 ```
 

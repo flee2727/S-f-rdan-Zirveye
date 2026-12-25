@@ -10,6 +10,7 @@ signal music_toggled(enabled: bool)
 signal sfx_toggled(enabled: bool)
 signal backup_pressed
 signal cloud_backup_pressed
+signal benchmark_pressed
 signal fps_toggled(enabled: bool)
 
 var confirm_row: HBoxContainer
@@ -38,10 +39,16 @@ func _build() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var panel := UITheme.make_panel(UITheme.BG, 18)
-	panel.custom_minimum_size = Vector2(760.0, 560.0)
+	panel.custom_minimum_size = Vector2(760.0, 0.0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center.add_child(panel)
-	var box := UITheme.vbox(12)
-	UITheme.margin(panel, 22).add_child(box)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(760.0, 662.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UITheme.margin(panel, 14).add_child(scroll)
+	var box := UITheme.vbox(8)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
 
 	var header := HBoxContainer.new()
 	box.add_child(header)
@@ -79,6 +86,10 @@ func _build() -> void:
 	sfx.toggled.connect(func(v: bool) -> void: sfx_toggled.emit(v))
 	box.add_child(sfx)
 
+	var bench_button := UITheme.make_button(Loc.t("settings_benchmark"), 17, false, 240.0)
+	bench_button.pressed.connect(func() -> void: benchmark_pressed.emit())
+	box.add_child(bench_button)
+
 	var quality_row := HBoxContainer.new()
 	quality_row.add_theme_constant_override("separation", 12)
 	box.add_child(quality_row)
@@ -90,7 +101,7 @@ func _build() -> void:
 
 	var help_title := UITheme.make_label(Loc.t("help_title"), 22, UITheme.TEXT)
 	box.add_child(help_title)
-	var help := UITheme.make_label(Loc.t("help_body"), 16, UITheme.TEXT_DIM)
+	var help := UITheme.make_label(Loc.t("help_body"), 15, UITheme.TEXT_DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(help)
 

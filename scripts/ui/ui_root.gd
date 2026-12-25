@@ -128,6 +128,8 @@ func _connect_events() -> void:
 	settings.sfx_toggled.connect(func(enabled: bool) -> void: Sfx.set_enabled(enabled))
 	settings.backup_pressed.connect(_on_backup_pressed)
 	settings.cloud_backup_pressed.connect(_on_cloud_backup_pressed)
+	settings.benchmark_pressed.connect(_on_benchmark_pressed)
+	Benchmark.finished.connect(_on_benchmark_finished)
 
 ## Ayarlar panelindeki grafik kalitesi düğmesinin metnini günceller.
 func set_quality_label(text: String) -> void:
@@ -204,3 +206,12 @@ func _on_cloud_backup_pressed() -> void:
 		Events.toast.emit(Loc.t("toast_cloud_ok"))
 	else:
 		Events.toast.emit(Loc.tf("toast_cloud_fail", {"name": String(result.get("error", ""))}))
+
+func _on_benchmark_pressed() -> void:
+	if Benchmark.running:
+		return
+	Benchmark.start(6.0)
+	Events.toast.emit(Loc.t("toast_benchmark_running"))
+
+func _on_benchmark_finished(result: Dictionary) -> void:
+	Events.toast.emit(Loc.tf("toast_benchmark_done", {"fps": str(result.get("avg_fps", 0.0)), "ms": str(result.get("p95_ms", 0.0))}))

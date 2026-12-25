@@ -45,6 +45,7 @@ func _ready() -> void:
 	_test_humanoid_rig()
 	_test_mesh_merger()
 	await _test_backup_system()
+	await _test_benchmark_system()
 	await _test_phase4_save_roundtrip()
 	_report()
 
@@ -1263,3 +1264,18 @@ func _test_backup_system() -> void:
 	var unreachable: Dictionary = await Backup.upload()
 	_check(not bool(unreachable.get("ok", true)), "ulaşılamayan uç nokta hata döndürüyor", str(unreachable.get("error", "")))
 	Backup.set_endpoint("")
+
+
+func _test_benchmark_system() -> void:
+	_check(not Benchmark.running, "performans testi başlangıçta kapalı")
+	Benchmark.start(0.7)
+	_check(Benchmark.running, "performans testi başladı")
+	var result: Dictionary = await Benchmark.finished
+	_check(int(result.get("frames", 0)) > 5, "kare örneği toplandı", str(result.get("frames", 0)))
+	_check(float(result.get("avg_fps", 0.0)) > 0.0, "ortalama FPS hesaplandı", str(result.get("avg_fps", 0.0)))
+	_check(float(result.get("p50_ms", 0.0)) > 0.0, "p50 kare süresi hesaplandı", str(result.get("p50_ms", 0.0)))
+	_check(float(result.get("p95_ms", 0.0)) >= float(result.get("p50_ms", 0.0)), "p95 >= p50", str(result.get("p95_ms", 0.0)))
+	_check(String(result.get("platform", "")).length() > 0, "platform bilgisi kaydedildi", str(result.get("platform", "")))
+	_check(FileAccess.file_exists(Benchmark.RESULTS_PATH), "sonuç dosyası yazıldı", Benchmark.RESULTS_PATH)
+	_check(not Benchmark.running, "performans testi bitti")
+	print("BENCHMARK | ", JSON.stringify(result))
