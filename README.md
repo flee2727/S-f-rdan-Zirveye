@@ -17,6 +17,7 @@ Bu depo Aşama 1–6'yı ve Aşama 7'nin ilk dilimini çalışır durumda içeri
 | Derleme betiği | `tools/build_android.sh`: debug ve (isteğe bağlı) release APK üretir, imza ve hizalama doğrulamasını kendisi yapar |
 | Release APK | 45,7 MB, demo anahtarla imzalı, `arm64-v8a` + `armeabi-v7a`; anahtar depoda tutulmaz |
 | Ayarlar düzeni | Panel kaydırılabilir, tüm düğmeler görünür |
+| Oynanış duman testi | `tools/playthrough_probe.tscn`: gerçek sahne, 2 oyun günü hızlandırılmış oynanış, 12 kontrol (müşteri, gelir, görev, kayıt/geri yükleme) |
 
 ## Aşama 6'da eklenenler
 
@@ -165,7 +166,7 @@ scripts/
   ui/              ui_theme, hud, virtual_joystick, shop_panel, salon_panel, business_panel,
                    vehicle_panel, construction_panel, real_estate_panel, quest_panel,
                    settings_panel, placement_bar, ui_root
-tools/             screenshot_runner (görsel doğrulama), perf_probe (performans), backup_probe (yedekleme), platform_check (Android/iOS hazırlık), build_android.sh (APK derleme + doğrulama)
+tools/             screenshot_runner (görsel doğrulama), perf_probe (performans), backup_probe (yedekleme), platform_check (Android/iOS hazırlık), playthrough_probe (uçtan uca oynanış), build_android.sh (APK derleme + doğrulama)
 tests/             test_runner (otomatik test paketi)
 ```
 
@@ -234,7 +235,8 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn   # 627 kontrol
+godot --headless --path . res://tests/test_runner.tscn      # 627 kontrol
+godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol, 2 oyun günü
 godot --path .                                            # oyunu aç
 ```
 

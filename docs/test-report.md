@@ -95,6 +95,42 @@ Not: Testler gerçek sahneyi (`scenes/main.tscn`) örneğe ekleyip gerçek fizik
 | `driving` | Araç içi üçüncü şahıs sürüş kamerası, araç modeli, "İn (E)" düğmesi, satın alma bildirimi |
 | `quests` | Görev paneli |
 
+## Oynanış duman testi (soak)
+
+`tools/playthrough_probe.tscn` gerçek `main.tscn` sahnesini yükler, mevcut kaydı geçici olarak
+kenara alır, temiz bir oyun başlatır ve **hızlandırılmış zamanla 2 oyun günü** çalıştırır.
+
+```bash
+godot --headless --path . res://tools/playthrough_probe.tscn
+```
+
+Son çalıştırma:
+
+```
+PLAY | başlangıç | gün=1 para=4000 hizmet=0
+PASS | ekipman satın alındı (bench)
+PASS | ekipman yerleştirildi
+PASS | hedef gün sayısına ulaşıldı | 1 -> 3 (8694 kare)
+PASS | müşteriler hizmet aldı | 0 -> 57
+PASS | para akışı gerçekleşti | 4000 -> 11071
+PASS | ekipman sayısı arttı | 2
+PASS | en az bir görev tamamlandı | 2
+PASS | ışık ayıklama açık ışık bırakıyor | 6
+PASS | oyun kaydedildi
+PASS | oyun geri yüklendi
+PASS | para geri yüklendi | 11071
+PASS | müşteri sayacı geri yüklendi | 57
+SUMMARY | checks=12 failures=0
+RESULT | PLAYTHROUGH_OK
+```
+
+Bu test oynanabilirliğin uçtan uca kanıtıdır: müşteri üretimi → yürüme → ekipman kullanımı →
+ödeme → gelir → görev ilerlemesi → otomatik kayıt → geri yükleme zinciri gerçek sahnede çalışır.
+
+Gözlem: `Engine.time_scale` 20× yapıldığında müşterilerin yol noktalarına varışı gecikir
+(kare başına ~0,14 sn adım). 8× ve altında akış normaldir; bu bir oyun hatası değil, test
+hızlandırmasının sınırıdır. Oyun normal hızda (1×) bu sorundan etkilenmez.
+
 ## APK doğrulaması
 
 Derleme betiği (tek komut, doğrulama dahil):

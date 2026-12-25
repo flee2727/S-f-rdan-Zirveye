@@ -94,6 +94,7 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] Release APK (45,7 MB, demo anahtar; anahtar depo dışında) ve debug APK (48,3 MB) birlikte üretildi
 - [x] Ayarlar paneli kaydırılabilir yapıldı, tüm düğmeler erişilebilir
 - [x] Testler: 627 kontrol, 0 hata
+- [x] `tools/playthrough_probe`: gerçek sahnede 2 oyun günü uçtan uca oynanış (12 kontrol, 0 hata)
 - [ ] Sonraki: gerçek cihazda FPS/dokunmatik doğrulama, macOS üzerinde `.ipa` üretimi, karakterlere vertex skinning + hazır animasyonlar, gündüz/gece kalabalık ses karışımı, mağaza içi satın alma (Play Billing)
 
 ## Teknik borç ve riskler
