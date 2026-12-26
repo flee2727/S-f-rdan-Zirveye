@@ -3,6 +3,13 @@ import features from './data/features.json';
 import roadmap from './data/roadmap.json';
 import gallery from './data/gallery.json';
 
+const screenshots = import.meta.glob(
+  '../docs/screenshots/{v2-setup,v2-dashboard,management,management_vehicles,street,driving}.png',
+  { eager: true, query: '?url', import: 'default' },
+);
+const screenshotUrl = (item) => screenshots[`../${item.src}`];
+
+
 const STATUS = {
   considering: ['Değerlendiriliyor', 's-considering'],
   planned: ['Planlandı', 's-planned'],
@@ -49,12 +56,13 @@ areaSelect?.addEventListener('change', renderBoard);
 renderBoard();
 
 // Gallery + lightbox
-const grid = document.getElementById('gallery');
+const grid = document.getElementById('gallery-grid');
 const lb = document.getElementById('lightbox');
 let current = 0;
+let lastShot = null;
 if (grid) {
   grid.innerHTML = gallery
-    .map((g, i) => `<figure style="margin:0"><button type="button" class="shot" data-i="${i}" aria-label="${g.alt} - büyüt"><img src="${import.meta.env.BASE_URL}${g.src}" alt="${g.alt}" loading="lazy"><figcaption><span>${g.caption}</span>${g.era === 'previous3d' ? '<span class="tag prev">Önceki 3D sürüm</span>' : ''}</figcaption></button></figure>`)
+    .map((g, i) => `<figure style="margin:0"><button type="button" class="shot" data-i="${i}" aria-label="${g.alt} - büyüt"><img src="${screenshotUrl(g)}" alt="${g.alt}" loading="lazy"><span class="shot-caption"><span>${g.caption}</span>${g.era === 'previous3d' ? '<span class="tag prev">Önceki 3D sürüm</span>' : ''}</span></button></figure>`)
     .join('');
   grid.querySelectorAll('.shot').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.i))));
 }
@@ -62,11 +70,12 @@ if (grid) {
 function show(i) {
   current = (i + gallery.length) % gallery.length;
   const g = gallery[current];
-  lb.querySelector('img').src = `${import.meta.env.BASE_URL}${g.src}`;
+  lb.querySelector('img').src = screenshotUrl(g);
   lb.querySelector('img').alt = g.alt;
   lb.querySelector('.lb-caption').textContent = `${g.caption}${g.era === 'previous3d' ? ' · Önceki 3D sürüm' : ''}`;
 }
 function open(i) {
+  lastShot = document.activeElement;
   show(i);
   lb.classList.add('open');
   lb.setAttribute('aria-hidden', 'false');
@@ -75,6 +84,7 @@ function open(i) {
 function close() {
   lb.classList.remove('open');
   lb.setAttribute('aria-hidden', 'true');
+  lastShot?.focus();
 }
 if (lb) {
   lb.querySelector('.lb-close').addEventListener('click', close);
@@ -100,7 +110,9 @@ if (lb) {
 // Mobile nav
 const toggle = document.querySelector('.nav-toggle');
 const links = document.querySelector('.nav-links');
-toggle?.addEventListener('click', () => {
-  const open = links.classList.toggle('open');
-  toggle.setAttribute('aria-expanded', String(open));
-});
+if (toggle && links) {
+  toggle.addEventListener('click', () => {
+    const open = links.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+}

@@ -1,15 +1,17 @@
 import { defineConfig } from 'vite';
-import { resolve } from 'node:path';
+import { verifyGameAssets } from './tools/vite-game-assets.mjs';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   base: './',
+  plugins: [verifyGameAssets()],
   build: {
     outDir: 'dist/web',
     rollupOptions: {
       input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        features: resolve(import.meta.dirname, 'features.html'),
-        play: resolve(import.meta.dirname, 'play.html'),
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        features: fileURLToPath(new URL('./features.html', import.meta.url)),
+        play: fileURLToPath(new URL('./play.html', import.meta.url)),
       },
     },
   },
