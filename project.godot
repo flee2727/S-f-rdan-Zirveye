@@ -6,12 +6,16 @@ config_version=5
 
 config/name="Sıfırdan Zirveye"
 config/description="Çevrimdışı mobil ticaret ve işletme simülasyonu."
-config/version="2.0.1"
+config/version="2.0.2"
 run/main_scene="res://scenes/mobile.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/icon.png"
 boot_splash/bg_color=Color(0.06, 0.08, 0.11, 1)
 boot_splash/show_image=false
+
+[audio]
+
+default_bus_layout="res://default_bus_layout.tres"
 
 [autoload]
 
