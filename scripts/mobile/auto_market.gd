@@ -3,6 +3,7 @@ extends RefCounted
 const CARS := preload("res://assets/vehicles.png")
 const SEGMENTS := ["Hatchback", "Sedan", "SUV", "Ticari", "Coupé"]
 var ui
+var countdown: Label
 
 func _init(dashboard: Control) -> void:
 	ui = dashboard
@@ -32,24 +33,34 @@ func photo(button: Button, item: Dictionary) -> void:
 	button.get_child(0).offset_top = 105
 
 func brief(parent: Node) -> void:
-	var request := VehicleTrade.daily_request()
-	var done := VehicleTrade.delivered_day == Clock.day
-	var title := "Teslim edildi" if done else "Günün alıcısı"
-	var card = ui.box(parent, title, "", "market")
-	var client = ui.label(card.get_child(0), request.client, 15)
-	client.autowrap_mode = TextServer.AUTOWRAP_OFF
-	client.add_theme_font_override("font", ui.strong)
-	client.add_theme_color_override("font_color", ui.money_tone(1))
-	if done:
-		ui.label(card, "Yeni müşteri yarın gelecek. Normal ilanlar hâlâ açık.", 14)
+	var request := VehicleTrade.current_request()
+	var done := VehicleTrade.customer_served
+	var card = ui.box(parent, "Teslim edildi" if done else "Pazardaki alıcı", "", "market")
+	countdown = ui.label(card, "", 14)
+	update_countdown()
+	if not done:
+		var client = ui.label(card, request.client, 17)
+		client.add_theme_font_override("font", ui.strong)
+		client.add_theme_color_override("font_color", ui.money_tone(1))
+		var needs := ["Her kasa" if request.segment == "" else request.segment]
+		if request.clean:
+			needs.append("temizlenmiş")
+		if request.repair:
+			needs.append("arızasız")
+		ui.label(card, " · ".join(needs), 15)
+		ui.label(card, "Teslimatta piyasanın %%%d üstünde ödeme." % request.bonus, 14)
+	var customer := VehicleTrade.customer_id
+	ui.action(card, "Sıradaki alıcıya geç · " + ui.price(VehicleTrade.CUSTOMER_EXPRESS_COST),
+		func(): return VehicleTrade.call_next_customer(customer),
+		GameState.can_afford(VehicleTrade.CUSTOMER_EXPRESS_COST))
+
+func update_countdown() -> void:
+	if not is_instance_valid(countdown):
 		return
-	var needs := ["Her kasa" if request.segment == "" else request.segment]
-	if request.clean:
-		needs.append("temizlenmiş")
-	if request.repair:
-		needs.append("arızasız")
-	ui.label(card, " · ".join(needs), 15)
-	ui.label(card, "Bugün teslim et, piyasanın %%%d üstüne sat." % request.bonus, 14).add_theme_color_override("font_color", Color("#915000") if Enterprise.light else ui.GOLD)
+	var seconds := ceili(VehicleTrade.customer_remaining)
+	var text := "Sıradaki alıcı  %d:%02d" % [seconds / 60, seconds % 60]
+	if countdown.text != text:
+		countdown.text = text
 
 func margin(parent: Node, amount: int, cost: int) -> void:
 	var net := amount - cost
@@ -58,16 +69,16 @@ func margin(parent: Node, amount: int, cost: int) -> void:
 	result.add_theme_font_override("font", ui.strong)
 
 func delivery(parent: Node, item: Dictionary) -> void:
-	var day := Clock.day
-	if VehicleTrade.delivered_day == day or not VehicleTrade.matches_request(item):
+	var customer := VehicleTrade.customer_id
+	if VehicleTrade.customer_served or not VehicleTrade.matches_request(item):
 		return
-	var request := VehicleTrade.daily_request()
+	var request := VehicleTrade.current_request()
 	var quote := VehicleTrade.delivery_price(item)
 	if quote > 0:
-		ui.label(parent, request.client + " · Bugün teslim", 14)
+		ui.label(parent, request.client + " · Hemen teslim", 14)
 		margin(parent, quote, int(item.expenses))
 		ui.primary(ui.action(parent, "Teslim et  ·  " + ui.price(quote),
-			func(): return VehicleTrade.deliver(item.id, day, quote)), "teal")
+			func(): return VehicleTrade.deliver(item.id, customer, quote)), "teal")
 	else:
 		var missing := []
 		if request.clean and not item.get("detailed", false):

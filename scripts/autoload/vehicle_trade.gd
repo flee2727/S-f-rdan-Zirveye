@@ -13,7 +13,12 @@ var sales_staff := 0
 var deals := 0
 var realized_profit := 0
 var recent_sales: Array = []
-var delivered_day := 0
+const CUSTOMER_INTERVAL := 60.0
+const CUSTOMER_EXPRESS_COST := 250
+
+var customer_id := 1
+var customer_remaining := CUSTOMER_INTERVAL
+var customer_served := false
 
 const REQUESTS := [
 	{"client": "Duru Fotoğraf", "segment": "", "clean": true, "repair": false, "bonus": 2},
@@ -43,7 +48,9 @@ func reset() -> void:
 	deals = 0
 	realized_profit = 0
 	recent_sales.clear()
-	delivered_day = 0
+	customer_id = 1
+	customer_remaining = CUSTOMER_INTERVAL
+	customer_served = false
 	_last_market_day = 0
 	_next_id = 1
 	changed.emit()
@@ -56,7 +63,10 @@ func _on_day_changed(_day: int) -> void:
 		Enterprise.favorites = Enterprise.favorites.filter(func(id): return not find_listing(int(id)).is_empty())
 		if sales_staff > 0:
 			Enterprise._charge(sales_staff * 90, "arac", "Galeri maaşları")
-	_auto_sell_pass()
+		for item in inventory:
+			item.days_held = int(item.get("days_held", 0)) + 1
+	else:
+		_auto_sell_pass()
 
 ## --- Galeri açılışı ve kapasite ---
 
@@ -467,16 +477,39 @@ func try_sell(index: int) -> bool:
 		return false
 	return _complete_sale(index)
 
-func daily_request() -> Dictionary:
-	return REQUESTS[(Clock.day - 1) % REQUESTS.size()]
+func current_request() -> Dictionary:
+	return REQUESTS[(customer_id - 1) % REQUESTS.size()]
+
+func advance_customer_time(seconds: float) -> bool:
+	if not Enterprise.active() or seconds <= 0.0:
+		return false
+	customer_remaining -= seconds
+	if customer_remaining > 0.0:
+		return false
+	_next_customer()
+	_auto_sell_pass()
+	return true
+
+func call_next_customer(expected_customer: int) -> bool:
+	if not Enterprise.active() or expected_customer != customer_id:
+		return false
+	if not GameState.spend(CUSTOMER_EXPRESS_COST, "arac", "Hızlı müşteri çağırma"):
+		return false
+	_next_customer()
+	return true
+
+func _next_customer() -> void:
+	customer_id += 1
+	customer_remaining = CUSTOMER_INTERVAL
+	customer_served = false
 
 func matches_request(item: Dictionary) -> bool:
-	var segment: String = daily_request().segment
+	var segment: String = current_request().segment
 	return segment.is_empty() or Balance.car_data(item.model).segment == segment
 
 func delivery_price(item: Dictionary) -> int:
-	var request := daily_request()
-	if not Enterprise.active() or delivered_day == Clock.day or not matches_request(item):
+	var request := current_request()
+	if not Enterprise.active() or customer_served or not matches_request(item):
 		return 0
 	if request.clean and not item.get("detailed", false):
 		return 0
@@ -484,15 +517,16 @@ func delivery_price(item: Dictionary) -> int:
 		return 0
 	return roundi(fair_value_of(item) * (1.0 + request.bonus / 100.0))
 
-func deliver(id: int, day: int, quoted: int) -> bool:
-	if day != Clock.day or quoted <= 0:
+func deliver(id: int, expected_customer: int, quoted: int) -> bool:
+	if expected_customer != customer_id or quoted <= 0:
 		return false
 	for index in range(inventory.size()):
 		var item: Dictionary = inventory[index]
 		if item.id == id and delivery_price(item) == quoted:
-			delivered_day = Clock.day
+			customer_served = true
+			customer_remaining = CUSTOMER_INTERVAL
 			item.ask = quoted
-			return _complete_sale(index, daily_request().client)
+			return _complete_sale(index, current_request().client)
 	return false
 
 func _complete_sale(index: int, client := "İlan") -> bool:
@@ -518,7 +552,8 @@ func _auto_sell_pass() -> void:
 	var index := inventory.size() - 1
 	while index >= 0:
 		var item: Dictionary = inventory[index]
-		item["days_held"] = int(item.get("days_held", 0)) + 1
+		if not Enterprise.active():
+			item.days_held = int(item.get("days_held", 0)) + 1
 		var ask := int(item.get("ask", 0))
 		var entry_deal := Enterprise.active() and item.has("budget_factor") and ask <= fair_value_of(item)
 		if ask > 0 and (entry_deal or _rng.randf() < minf(0.9, buyer_chance(index) * (0.45 + sales_staff * 0.08))):
@@ -540,7 +575,9 @@ func to_dict() -> Dictionary:
 		"deals": deals,
 		"sales_staff": sales_staff,
 		"realized_profit": realized_profit,
-		"delivered_day": delivered_day,
+		"customer_id": customer_id,
+		"customer_remaining": customer_remaining,
+		"customer_served": customer_served,
 		"recent_sales": recent_sales.duplicate(true),
 		"next_id": _next_id,
 		"last_market_day": _last_market_day,
@@ -560,7 +597,9 @@ func from_dict(data: Dictionary) -> void:
 	sales_staff = clampi(int(data.get("sales_staff", 0)), 0, 3)
 	deals = int(data.get("deals", 0))
 	realized_profit = int(data.get("realized_profit", 0))
-	delivered_day = int(data.get("delivered_day", 0))
+	customer_id = maxi(1, int(data.get("customer_id", Clock.day)))
+	customer_remaining = clampf(float(data.get("customer_remaining", CUSTOMER_INTERVAL)), 0.0, CUSTOMER_INTERVAL)
+	customer_served = bool(data.get("customer_served", int(data.get("delivered_day", 0)) == Clock.day))
 	recent_sales.clear()
 	for sale in data.get("recent_sales", []):
 		if sale is Dictionary and sale.has_all(["day", "car", "client", "price", "cost", "profit"]) and recent_sales.size() < 5:

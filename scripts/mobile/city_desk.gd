@@ -41,7 +41,7 @@ func _next_action() -> void:
 		ui.label(card, "%s · %s üyelik" % [candidate.name, Members.plan_label(String(candidate.plan))], 15)
 		ui.primary(ui.action(card, "Üye kaydet  ·  +" + ui.price(offer_price), func(): return Members.sign_up(0)), "teal")
 	else:
-		ui.label(card, "Salon dolu." if Members.free_capacity() == 0 else "Yeni üyelik başvuruları gün sonunda gelir.", 14)
+		ui.label(card, "Salon dolu." if Members.free_capacity() == 0 else "Açık salona dakikada bir başvuru gelir.", 14)
 	var running: Dictionary = Enterprise.plan.agreement
 	if not running.is_empty() and int(running.due) == Clock.day:
 		var pending: bool = Enterprise.plan.requirements(running).any(func(row): return not row.met)

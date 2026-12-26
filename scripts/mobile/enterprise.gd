@@ -159,6 +159,12 @@ func advance_day() -> bool:
 		GameState.earn(revenue, true, "isletme", String(branch.title))
 		_charge(cost, "isletme", "Şirket gideri")
 		branch.net = revenue - cost
+		branch.last_finances = {"day": day, "income": revenue, "expense": cost}
+		var branch_history: Array = branch.get("cash_history", [])
+		branch_history.append(branch.net)
+		if branch_history.size() > 7:
+			branch_history.pop_front()
+		branch.cash_history = branch_history
 		branch.total = int(branch.total) + int(branch.net)
 	tax_base += pending_income - pending_expense - (arrears - debt_opening)
 	if day % 7 == 0:

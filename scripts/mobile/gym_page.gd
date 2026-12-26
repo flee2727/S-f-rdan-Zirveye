@@ -16,7 +16,7 @@ func render() -> void:
 		"%d / %d alan kullanılıyor" % [Gym.used_slots(), Gym.slots()], _equipment, "tools")
 	var queue := Members.prospects.size()
 	ui.cards.card(ui.body, "gym_sections", "applications", "Üyelik başvuruları",
-		"%d başvuru bekliyor" % queue if queue > 0 else "Yeni başvurular gün sonunda gelir", _applications, "holding")
+		"%d başvuru bekliyor" % queue if queue > 0 else "Açık salona dakikada bir başvuru", _applications, "holding")
 	ui.cards.card(ui.body, "gym_sections", "care", "Salon bakımı",
 		"Temizlik %%%d  ·  Kapasite ve bakım" % Gym.cleanliness, _care, "gym")
 	ui.cards.card(ui.body, "gym_sections", "campaigns", "Reklam kampanyaları",
@@ -117,6 +117,8 @@ func _shop(parent: VBoxContainer) -> void:
 				func(): return Gym.buy_mobile(type)), "tools")
 
 func _applications(parent: VBoxContainer) -> void:
+	ui.action(parent, "Aylık üyelik adayı çağır · " + ui.price(Members.EXPRESS_PROSPECT_COST),
+		Members.invite_prospect, Members.can_add_prospect() and GameState.can_afford(Members.EXPRESS_PROSPECT_COST))
 	if Members.prospects.is_empty():
 		ui.label(parent, "Bekleyen başvuru yok.", 14)
 		return

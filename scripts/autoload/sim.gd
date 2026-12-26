@@ -85,7 +85,7 @@ func _on_day_changed(day: int) -> void:
 		else:
 			GameState.spend(rent, "salon", "Salon kirası")
 
-	var prospects: int = Members.generate_prospects()
+	var prospects: int = Members.prospects.size() if Enterprise.active() else Members.generate_prospects()
 
 	var net: int = GameState.money - _day_money
 	var lines: Array = _day_lines()

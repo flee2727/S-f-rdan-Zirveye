@@ -6,6 +6,9 @@ signal changed()
 
 var list: Array = []
 var prospects: Array = []
+const PROSPECT_INTERVAL := 60.0
+const EXPRESS_PROSPECT_COST := 250
+var prospect_remaining := PROSPECT_INTERVAL
 var monthly_fee := Balance.BASE_MONTHLY_FEE
 var plan_prices: Dictionary = {}
 var marketing := 0
@@ -21,6 +24,7 @@ func reset() -> void:
 	plan_prices.clear()
 	list.clear()
 	prospects.clear()
+	prospect_remaining = PROSPECT_INTERVAL
 	monthly_fee = Balance.BASE_MONTHLY_FEE
 	marketing = 0
 	total_revenue = 0
@@ -136,11 +140,39 @@ func generate_prospects() -> int:
 	changed.emit()
 	return count
 
+func can_add_prospect() -> bool:
+	return Gym.is_open and prospects.size() < mini(8, free_capacity())
+
+func advance_prospect_time(seconds: float) -> bool:
+	if not can_add_prospect():
+		return false
+	prospect_remaining = maxf(0.0, prospect_remaining - seconds)
+	if prospect_remaining > 0.0:
+		return false
+	_add_timed_prospect()
+	return true
+
+func invite_prospect() -> bool:
+	if not can_add_prospect() or not GameState.spend(EXPRESS_PROSPECT_COST, "pazarlama", "Salon üyelik daveti"):
+		return false
+	_add_timed_prospect("aylik")
+	return true
+
+func _add_timed_prospect(plan := "") -> void:
+	var candidate := _make_prospect()
+	if not plan.is_empty():
+		candidate.plan = plan
+	prospects.append(candidate)
+	prospect_remaining = PROSPECT_INTERVAL
+	changed.emit()
+
 func _make_prospect() -> Dictionary:
 	var plans := Balance.plan_ids()
 	var plan_id := String(plans[_rng.randi_range(0, plans.size() - 1)])
+	var id := _next_id
+	_next_id += 1
 	return {
-		"id": _next_id,
+		"id": id,
 		"name": _random_name(),
 		"plan": plan_id,
 		"interest": _rng.randf_range(0.55, 1.0),
@@ -267,6 +299,7 @@ func to_dict() -> Dictionary:
 	return {
 		"list": list.duplicate(true),
 		"prospects": prospects.duplicate(true),
+		"prospect_remaining": prospect_remaining,
 		"monthly_fee": monthly_fee,
 		"plan_prices": plan_prices.duplicate(),
 		"marketing": marketing,
@@ -277,6 +310,7 @@ func to_dict() -> Dictionary:
 
 func from_dict(data: Dictionary) -> void:
 	reset()
+	prospect_remaining = clampf(float(data.get("prospect_remaining", PROSPECT_INTERVAL)), 0.0, PROSPECT_INTERVAL)
 	for member in data.get("list", []):
 		if typeof(member) != TYPE_DICTIONARY:
 			continue

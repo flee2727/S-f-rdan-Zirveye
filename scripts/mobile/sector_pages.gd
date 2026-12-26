@@ -139,8 +139,8 @@ func _vehicle_listing(card: VBoxContainer, item: Dictionary, model: Dictionary) 
 		VehicleTrade.fault_names(item, bool(item.revealed)), int(item.get("service_km", 0))], 14)
 	var left := GameState.money - VehicleTrade.agreed_price(item)
 	ui.label(card, ("Alımdan sonra kasa  " if left >= 0 else "Eksik nakit  ") + ui.price(absi(left)), 15).add_theme_color_override("font_color", ui.money_tone(left))
-	if VehicleTrade.delivered_day != Clock.day and VehicleTrade.matches_request(item):
-		ui.label(card, "Kasa tipi bugünkü talebe uygun.", 14)
+	if not VehicleTrade.customer_served and VehicleTrade.matches_request(item):
+		ui.label(card, "Kasa tipi aktif talebe uygun.", 14)
 	ui.action(card, "Favoriden çıkar" if Enterprise.favorites.has(id) else "Favoriye ekle", func():
 		if Enterprise.favorites.has(id):
 			Enterprise.favorites.erase(id)
@@ -208,8 +208,15 @@ func _land_detail(card: VBoxContainer, id: String, data: Dictionary) -> void:
 		return
 	var idx := Contractor.projects.find(project)
 	ui.art(card, "building", Contractor.progress_ratio(project))
-	ui.label(card, "%s · %s\nBütçe %s · Gerçekleşen sonuç %s" % [Contractor.project_title(project),
-		Contractor.stage_label(project), ui.money(project.cost), ui.money(int(project.revenue) - int(project.cost))])
+	ui.label(card, "%s · %s" % [Contractor.project_title(project), Contractor.stage_label(project)])
+	var finances = ui.row(card)
+	ui.tile(finances, "Bugüne kadarki maliyet", ui.price(project.cost))
+	ui.tile(finances, "Tahsilat", ui.price(project.revenue))
+	if project.has("initial_budget"):
+		var variance := int(project.cost) - int(project.initial_budget)
+		ui.label(card, "Başlangıç bütçesi %s · Ek maliyet %s" % [ui.price(project.initial_budget), ui.price(variance)], 14)
+	if Contractor.is_completed(project):
+		autos.margin(card, int(project.revenue), int(project.cost))
 	if not Contractor.is_completed(project):
 		ui.label(card, "%d / %d gün · %d ekip" % [project.days_done, project.days_total, int(project.get("crews", 1))])
 		ui.action(card, "Ek ekip tut · " + ui.price(2500), func(): return Contractor.add_crew(idx), int(project.get("crews", 1)) < 3)
@@ -223,6 +230,12 @@ func _land_detail(card: VBoxContainer, id: String, data: Dictionary) -> void:
 
 func estates() -> void:
 	var summary = ui.box(ui.body, "Emlak portföyü", "%s  ·  %d mülk  ·  Değer %s" % [City.city_name(), RealEstate.total_owned(), ui.money(RealEstate.portfolio_value())])
+	var stats = ui.row(summary)
+	ui.tile(stats, "Günlük kira", ui.price(RealEstate.daily_rent()))
+	var vacant := 0
+	for id in Balance.property_ids():
+		vacant += RealEstate.count(id) - int(RealEstate.occupied.get(id, 0)) - RealEstate.leases.get(id, []).size()
+	ui.tile(stats, "Boş mülk", str(vacant))
 	ui.art(summary, "building")
 	for id in Balance.property_ids():
 		var spec := Balance.property_data(id)
@@ -286,6 +299,16 @@ func _expansion(expansion: VBoxContainer) -> void:
 func _branch_detail(card: VBoxContainer, i: int, branch: Dictionary) -> void:
 	ui.label(card, "%s · %s\nSermaye %s · Birikimli sonuç %s" % [Balance.city_data(branch.city).name,
 		branch.sector, ui.price(branch.capital), ui.price(branch.total)], 14)
+	var report: Dictionary = branch.get("last_finances", {})
+	if not report.is_empty():
+		var finances = ui.row(card)
+		ui.tile(finances, "%d. gün geliri" % report.day, ui.price(report.income))
+		ui.tile(finances, "Gider", ui.price(report.expense))
+		var recent: Array = branch.get("cash_history", [])
+		var total := 0
+		for daily_net in recent:
+			total += int(daily_net)
+		ui.label(card, "Son %d günün neti  %s" % [recent.size(), ui.price(total)], 14).add_theme_color_override("font_color", ui.money_tone(total))
 	if branch.sector == "Spor salonu":
 		ui.label(card, "%d aktif üye" % branch.members)
 	ui.action(card, "Yönetici işe al · " + ui.price(2400), func(): return Enterprise.hire_manager(i), not branch.manager)

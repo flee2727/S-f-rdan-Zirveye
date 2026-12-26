@@ -45,6 +45,13 @@ func _run() -> void:
 	check(Gym.installed.size() == 2 and GameState.money == City.start_money(), "başlangıç sermayesi ve salon")
 	check(dashboard.find_children("*", "Node3D", true, false).is_empty(), "aktif sahne tamamen 2B")
 	var before_cards := SaveManager.build_payload()
+	var gym_count := Members.prospects.size()
+	var gym_cash := GameState.money
+	check(Members.advance_prospect_time(Members.PROSPECT_INTERVAL) and Members.prospects.size() == gym_count + 1 and Clock.day == 1,
+		"salon başvurusu gün değişmeden gelir")
+	check(Members.invite_prospect() and Members.prospects.back().plan == "aylik" and GameState.money == gym_cash - Members.EXPRESS_PROSPECT_COST,
+		"salon daveti aylık aday ekler ve oyun parası harcar")
+	SaveManager.apply_payload(before_cards)
 	dashboard.tab = 1
 	dashboard.render()
 	await get_tree().process_frame
@@ -84,7 +91,7 @@ func _run() -> void:
 	var car: Dictionary = VehicleTrade.inventory[0]
 	check(VehicleTrade.delivery_price(car) == 0 and VehicleTrade.detail(0), "ilk müşteri temizlik istiyor")
 	var quote := VehicleTrade.delivery_price(car)
-	check(quote > 0 and not VehicleTrade.deliver(car.id, 0, quote) and not VehicleTrade.deliver(car.id, Clock.day, quote + 1), "eski veya değiştirilmiş fiyat geçersiz")
+	check(quote > 0 and not VehicleTrade.deliver(car.id, 0, quote) and not VehicleTrade.deliver(car.id, VehicleTrade.customer_id, quote + 1), "eski veya değiştirilmiş fiyat geçersiz")
 	var prior := Ledger.entries.size()
 	dashboard.render()
 	await get_tree().process_frame
@@ -93,8 +100,16 @@ func _run() -> void:
 	await get_tree().process_frame
 	var receipts := Ledger.entries.slice(prior).filter(func(row): return row.label == "Araç satışı")
 	check(receipts.size() == 1 and receipts[0].amount == quote and VehicleTrade.realized_profit == quote - car.cost - 300, "teslimat tutarı ve temizlik dahil net kâr")
-	check(not VehicleTrade.deliver(car.id, Clock.day, quote) and not VehicleTrade.accept_buyer(0), "ikinci tahsilat engellendi")
+	check(not VehicleTrade.deliver(car.id, VehicleTrade.customer_id, quote) and not VehicleTrade.accept_buyer(0), "ikinci tahsilat engellendi")
 	check(SaveManager.apply_payload(SaveManager.build_payload()) and VehicleTrade.delivery_price(car) == 0 and VehicleTrade.recent_sales.size() == 1, "gün sınırı ve makbuz kayıtta korunuyor")
+	var customer := VehicleTrade.customer_id
+	var cash := GameState.money
+	check(VehicleTrade.call_next_customer(customer) and GameState.money == cash - VehicleTrade.CUSTOMER_EXPRESS_COST, "hızlandırma yalnızca oyun kasasından çekilir")
+	check(not VehicleTrade.call_next_customer(customer), "eski alıcı düğmesi tekrar ücret alamaz")
+	var next_customer := VehicleTrade.customer_id
+	GameState.money = 0
+	check(not VehicleTrade.call_next_customer(next_customer) and VehicleTrade.customer_id == next_customer and GameState.money == 0,
+		"yetersiz bakiyede alıcı değişmez")
 	check(SaveManager.apply_payload(before_cards) and VehicleTrade.recent_sales.is_empty(), "önceki kayıt satış defterini geri alıyor")
 	dashboard.cards.selection.clear()
 	dashboard.tab = 0
@@ -137,15 +152,19 @@ func _run() -> void:
 	check(Enterprise.plan.fulfilled == 1 and Enterprise.plan.last_result.payout == deal.payment, "dokunuş günü kapattı ve anlaşma bir kez ödendi")
 	check(Clock.day == 2 and int(Enterprise.daily_report.day) == 1, "düğme bir tam gün ilerletti")
 	check(not Enterprise.daily_report.is_empty() and Enterprise.daily_report.net == Enterprise.daily_report.income - Enterprise.daily_report.expense, "gün raporu tutarlı")
+	check(not VehicleTrade.inventory[0].has("buyer_offer"), "gün sonu araç teklifi üretmez")
+	VehicleTrade.advance_customer_time(VehicleTrade.customer_remaining - 1.0)
+	check(not VehicleTrade.inventory[0].has("buyer_offer"), "süre dolmadan araç teklifi gelmez")
+	check(VehicleTrade.advance_customer_time(1.0) and Clock.day == 2, "süre dolunca gün değişmeden alıcı gelir")
 	check(VehicleTrade.accept_buyer(0) and VehicleTrade.deals == 1 and VehicleTrade.inventory.is_empty(),
-		"galerisiz ilan ilk kapanışta teklif alıyor ve satış sayılıyor")
+		"galerisiz ilan süre dolunca teklif alıyor ve satış sayılıyor")
 	GameState.money = 1500000
 	check(not VehicleTrade.unlock() and not Business.unlock("oto_galeri"), "sermaye tek başına galeri açmaz")
 	for trade in range(2):
 		var budget_listing: Dictionary = VehicleTrade.listings[0]
 		check(VehicleTrade.buy(int(budget_listing.id)), "bireysel ticaret devam ediyor")
 		VehicleTrade.set_ask(0, roundi(VehicleTrade.suggested_price(0) * 0.90))
-		Enterprise.advance_day()
+		VehicleTrade.advance_customer_time(VehicleTrade.CUSTOMER_INTERVAL)
 		check(VehicleTrade.accept_buyer(0), "galeri öncesi ikinci ve üçüncü alıcı işlemi")
 	var cash_available := GameState.money
 	GameState.money = Balance.GALLERY_OPEN_COST

@@ -44,6 +44,24 @@ func _ready() -> void:
 	Events.toast.connect(_toast)
 	render()
 
+func _process(delta: float) -> void:
+	if not initialized:
+		return
+	var elapsed := minf(delta, 0.25)
+	var car_changed := VehicleTrade.advance_customer_time(elapsed)
+	var gym_changed := Members.advance_prospect_time(elapsed)
+	if car_changed or gym_changed:
+		if (car_changed and tab == 2 and market == 0) or (gym_changed and tab in [0, 1]):
+			save_and_render(true)
+		elif not SaveManager.save_game(false):
+			_toast("Kayıt başarısız: " + SaveManager.last_error)
+	elif tab == 2 and market == 0:
+		pages.autos.update_countdown()
+
+func _notification(what: int) -> void:
+	if initialized and what == NOTIFICATION_APPLICATION_PAUSED:
+		SaveManager.save_game(false)
+
 func _toast(message: String) -> void:
 	if initialized and not message.is_empty() and (activity.is_empty() or activity.back() != message):
 		activity.append(message)

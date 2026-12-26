@@ -169,6 +169,7 @@ func start_project(land_id: String, project_id: String) -> bool:
 	project["days_total"] = int(data.get("days", 10))
 	project["days_done"] = 0
 	project["cost"] = int(project.get("cost", 0)) + cost
+	project["initial_budget"] = project["cost"]
 	Events.contract_started.emit(land_id, project_id)
 	Events.toast.emit("%s inşaatı başladı (%d gün)." % [String(data.get("name", project_id)), int(data.get("days", 10))])
 	changed.emit()
