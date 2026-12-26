@@ -245,6 +245,20 @@ const BUSINESSES := {
 		"daily_income": 6000,
 		"reputation_required": 30.0,
 	},
+	"oto_galeri": {
+		"name": "Oto Galeri",
+		"desc": "İkinci el araç alım satımı. İlan, ekspertiz ve pazarlık burada yapılır.",
+		"cost": 25000,
+		"daily_income": 0,
+		"reputation_required": 0.0,
+	},
+	"muteahhitlik": {
+		"name": "Müteahhitlik Ofisi",
+		"desc": "Arsa alımı, bina projeleri ve daire satışı. Yüksek sermaye ister.",
+		"cost": 40000,
+		"daily_income": 0,
+		"reputation_required": 0.0,
+	},
 	"real_estate": {
 		"name": "Emlak Ofisi",
 		"desc": "Kiralama ve satış gelirleri. En büyük yatırım.",
@@ -606,6 +620,146 @@ const CITIES := {
 	},
 }
 
+## --- Aşama 12: araç ticareti (ilan, ekspertiz, pazarlık, galeri) ---
+
+const CALENDAR_YEAR := 2026
+const GALLERY_OPEN_COST := 25000
+const GALLERY_BASE_SLOTS := 3
+const GALLERY_EXPAND_COST := 18000
+const EXPERTISE_COST := 1200
+const MAX_OFFER_ATTEMPTS := 3
+
+## Özgün marka/model adları (gerçek markalarla ilişkisi yoktur).
+const CAR_MODELS := {
+	"ruzgar": {
+		"brand": "Anadolu", "name": "Anadolu Rüzgar 1.4", "segment": "Hatchback",
+		"base": 62000, "first_year": 2008, "last_year": 2021, "km_year": 16000,
+	},
+	"meltem": {
+		"brand": "Ege", "name": "Ege Meltem 1.5 Dizel", "segment": "Sedan",
+		"base": 78000, "first_year": 2010, "last_year": 2022, "km_year": 18000,
+	},
+	"poyraz": {
+		"brand": "Boğaziçi", "name": "Boğaziçi Poyraz 1.6", "segment": "Sedan",
+		"base": 96000, "first_year": 2012, "last_year": 2023, "km_year": 15000,
+	},
+	"zeytin": {
+		"brand": "Ege", "name": "Ege Zeytin 1.3", "segment": "Hatchback",
+		"base": 48000, "first_year": 2006, "last_year": 2018, "km_year": 14000,
+	},
+	"kervan": {
+		"brand": "Toros", "name": "Toros Kervan 2.0 Panelvan", "segment": "Ticari",
+		"base": 88000, "first_year": 2011, "last_year": 2022, "km_year": 26000,
+	},
+	"yamac": {
+		"brand": "Toros", "name": "Toros Yamaç 4x4", "segment": "SUV",
+		"base": 132000, "first_year": 2013, "last_year": 2023, "km_year": 19000,
+	},
+	"kirac": {
+		"brand": "Karadeniz", "name": "Karadeniz Kıraç 1.6", "segment": "Sedan",
+		"base": 71000, "first_year": 2009, "last_year": 2020, "km_year": 17000,
+	},
+	"derya": {
+		"brand": "Marmara", "name": "Marmara Derya 1.5", "segment": "Hatchback",
+		"base": 84000, "first_year": 2014, "last_year": 2024, "km_year": 13000,
+	},
+}
+
+## Arıza türleri: gizli olanlar yalnız ekspertizde ortaya çıkar.
+const CAR_FAULTS := {
+	"motor": {"name": "Motor", "hidden": true, "cost": 0.160},
+	"vites": {"name": "Şanzıman", "hidden": true, "cost": 0.130},
+	"elektrik": {"name": "Elektrik", "hidden": true, "cost": 0.050},
+	"kaporta": {"name": "Kaporta", "hidden": false, "cost": 0.060},
+	"boya": {"name": "Boya", "hidden": false, "cost": 0.030},
+	"suspansiyon": {"name": "Süspansiyon", "hidden": false, "cost": 0.045},
+}
+
+const SELLER_TYPES := ["Sahibinden", "İkinci el galeri", "Yetkili servis takası", "İhaleden"]
+
+static func car_data(id: String) -> Dictionary:
+	return CAR_MODELS.get(id, {})
+
+static func car_ids() -> Array:
+	return CAR_MODELS.keys()
+
+static func fault_data(id: String) -> Dictionary:
+	return CAR_FAULTS.get(id, {})
+
+static func fault_ids() -> Array:
+	return CAR_FAULTS.keys()
+
+## --- Aşama 12: arsa, bina projeleri ve daireler ---
+
+const CONTRACTOR_OPEN_COST := 40000
+
+const LANDS := {
+	"cesme": {
+		"name": "Çeşme Sokak Arsası", "zone": "Merkez", "area": 320, "price": 55000,
+		"projects": ["apartman_kucuk", "villa"],
+		"desc": "Merkeze yürüme mesafesinde, imarlı köşe arsa.",
+	},
+	"sanayi": {
+		"name": "Sanayi Bölgesi Arsası", "zone": "Sanayi", "area": 640, "price": 78000,
+		"projects": ["apartman_kucuk", "dukkanli_apartman"],
+		"desc": "Geniş cephe, ticari kullanıma uygun.",
+	},
+	"yamac": {
+		"name": "Yamaç Manzara Arsası", "zone": "Yamaç", "area": 480, "price": 96000,
+		"projects": ["villa", "apartman_kucuk"],
+		"desc": "Şehir manzarası yüksek satış değeri getirir.",
+	},
+	"sahil": {
+		"name": "Sahil Arsası", "zone": "Sahil", "area": 760, "price": 148000,
+		"projects": ["dukkanli_apartman", "apartman_buyuk"],
+		"desc": "Turistik bölge; daireler hızlı satılır, kirası yüksektir.",
+	},
+	"istasyon": {
+		"name": "İstasyon Yanı Arsa", "zone": "İstasyon", "area": 520, "price": 88000,
+		"projects": ["apartman_buyuk", "dukkanli_apartman"],
+		"desc": "Ulaşım aksında; kiracı bulmak kolay.",
+	},
+}
+
+const BUILDING_PROJECTS := {
+	"apartman_kucuk": {
+		"name": "Küçük Apartman", "desc": "4 daireli, 3 katlı standart apartman.",
+		"cost": 62000, "days": 12, "units": 4, "unit_value": 34000, "unit_rent": 240,
+		"stages": ["Hazırlık", "Temel", "Yapı", "Tamamlama"],
+	},
+	"dukkanli_apartman": {
+		"name": "Dükkanlı Apartman", "desc": "Zemin dükkan + 5 daire. Kira getirisi yüksek.",
+		"cost": 96000, "days": 16, "units": 5, "unit_value": 30000, "unit_rent": 300,
+		"stages": ["Hazırlık", "Temel", "Yapı", "Tamamlama"],
+	},
+	"apartman_buyuk": {
+		"name": "Büyük Apartman", "desc": "8 daireli, asansörlü bina. Yüksek kâr, uzun süre.",
+		"cost": 158000, "days": 22, "units": 8, "unit_value": 31000, "unit_rent": 280,
+		"stages": ["Hazırlık", "Temel", "Yapı", "Tamamlama"],
+	},
+	"villa": {
+		"name": "İkiz Villa", "desc": "2 müstakil villa. Düşük adet, yüksek birim değeri.",
+		"cost": 84000, "days": 14, "units": 2, "unit_value": 78000, "unit_rent": 520,
+		"stages": ["Hazırlık", "Temel", "Yapı", "Tamamlama"],
+	},
+}
+
+static func land_data(id: String) -> Dictionary:
+	return LANDS.get(id, {})
+
+static func land_ids() -> Array:
+	return LANDS.keys()
+
+static func project_data(id: String) -> Dictionary:
+	return BUILDING_PROJECTS.get(id, {})
+
+static func project_ids() -> Array:
+	return BUILDING_PROJECTS.keys()
+
+static func land_projects(land_id: String) -> Array:
+	return land_data(land_id).get("projects", [])
+
+
 ## --- Aşama 11: imparatorluk sıralaması ---
 ## Net değer eşikleri; `Empire` autoload bu tabloyu kullanarak unvan verir.
 const RANKS := [
@@ -714,6 +868,13 @@ const MARKET_MIN := 0.65
 const MARKET_MAX := 1.55
 const MARKET_SELL_RATIO := 0.62
 const MARKET_HISTORY := 14
+## --- Aşama 12: salon işletmesi (isim, açık/kapalı, temizlik) ---
+
+const CLEAN_BASE_COST := 250
+const CLEAN_COST_PER_POINT := 6.0
+const DIRTY_BASE := 2.0
+const DIRTY_PER_MEMBER := 0.45
+
 const MARKETING_COST := 3000
 const MARKETING_MAX := 5
 const SIM_DAY_SECONDS := 40.0
@@ -748,6 +909,22 @@ static func plan_fee(plan_id: String, monthly_fee: int) -> int:
 ## Aşama 8: yönetim modu görev zinciri (panelden yönetilen salon).
 const MG_QUESTS := [
 	{
+		"id": "mg_salon_adi",
+		"title": "Salona İsim Ver",
+		"desc": "Salon sekmesinden salonuna bir isim ver.",
+		"event": "gym_named",
+		"target": 1,
+		"reward": 300,
+	},
+	{
+		"id": "mg_salon_acil",
+		"title": "Salonu Aç",
+		"desc": "Salonu müşteriye aç; kapalı salon gelir üretmez.",
+		"event": "gym_opened",
+		"target": 1,
+		"reward": 200,
+	},
+	{
 		"id": "mg_ilk_uye",
 		"title": "İlk Üye",
 		"desc": "Potansiyel üyelerden birini kaydet ve aidatı kasaya al.",
@@ -780,6 +957,72 @@ const MG_QUESTS := [
 		"reward": 800,
 	},
 	{
+		"id": "mg_para",
+		"title": "İlk Sermaye",
+		"desc": "Kasada 50.000 ₺ biriktir; araç ticaretine girmek için yeterli.",
+		"event": "money",
+		"target": 50000,
+		"reward": 1200,
+	},
+	{
+		"id": "mg_oto_galeri",
+		"title": "Oto Galeriyi Aç",
+		"desc": "Araç sekmesinden oto galeriyi aç.",
+		"event": "business_unlocked",
+		"business": "oto_galeri",
+		"target": 1,
+		"reward": 1500,
+	},
+	{
+		"id": "mg_ilk_arac",
+		"title": "İlk Aracı Al",
+		"desc": "İlanı incele, pazarlık et ve ilk aracını satın al.",
+		"event": "vehicle_purchased",
+		"target": 1,
+		"reward": 800,
+	},
+	{
+		"id": "mg_ilk_satis",
+		"title": "İlk Aracı Sat",
+		"desc": "Bakımını yap, fiyat belirle ve aracı sat; kâr/zararı gör.",
+		"event": "vehicle_sold",
+		"target": 1,
+		"reward": 1500,
+	},
+	{
+		"id": "mg_muteahhit",
+		"title": "Müteahhitlik Ofisi",
+		"desc": "İnşaat sekmesinden müteahhitlik ofisini aç.",
+		"event": "business_unlocked",
+		"business": "muteahhitlik",
+		"target": 1,
+		"reward": 2000,
+	},
+	{
+		"id": "mg_arsa",
+		"title": "İlk Arsa",
+		"desc": "Satılık arsalardan birini satın al.",
+		"event": "land_bought",
+		"target": 1,
+		"reward": 1200,
+	},
+	{
+		"id": "mg_ilk_bina",
+		"title": "İlk Bina",
+		"desc": "Arsaya proje seç, inşaatı başlat ve binayı tamamla.",
+		"event": "contract_completed",
+		"target": 1,
+		"reward": 2500,
+	},
+	{
+		"id": "mg_ilk_daire",
+		"title": "İlk Daire Satışı",
+		"desc": "Tamamlanan binadan bir daire sat.",
+		"event": "apartment_sold",
+		"target": 1,
+		"reward": 3000,
+	},
+	{
 		"id": "mg_on_uye",
 		"title": "On Üye",
 		"desc": "Toplam 10 üye kaydı yap; düzenli gelir büyüsün.",
@@ -790,8 +1033,9 @@ const MG_QUESTS := [
 	{
 		"id": "mg_sehir",
 		"title": "Şehre Açıl",
-		"desc": "İkinci bir işletme aç ve pasif gelir zincirini başlat.",
+		"desc": "Emlak ofisini aç; şehirdeki üçüncü iş kolun da çalışsın.",
 		"event": "business_unlocked",
+		"business": "real_estate",
 		"target": 1,
 		"reward": 2500,
 	},

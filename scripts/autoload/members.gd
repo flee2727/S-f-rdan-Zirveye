@@ -65,6 +65,9 @@ func satisfaction() -> float:
 	score -= clampf(float(monthly_fee - Balance.BASE_MONTHLY_FEE) / float(Balance.BASE_MONTHLY_FEE), -1.0, 1.5) * 14.0
 	score -= maxf(0.0, occupancy() - 0.8) * 45.0
 	score += float(marketing) * 0.8
+	score -= Gym.cleanliness_penalty()
+	if not Gym.is_open:
+		score -= 30.0
 	return clampf(score, 0.0, 100.0)
 
 func plan_label(plan_id: String) -> String:
@@ -78,7 +81,7 @@ func upgrade_marketing() -> bool:
 	if marketing >= Balance.MARKETING_MAX:
 		Events.toast.emit("Pazarlama zirvede.")
 		return false
-	if not GameState.spend(Balance.MARKETING_COST):
+	if not GameState.spend(Balance.MARKETING_COST, "salon", "Pazarlama"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	marketing += 1
@@ -92,6 +95,9 @@ func marketing_cost() -> int:
 ## Gün başında gelen potansiyel üyeler. İtibar, fiyat, kalite ve pazarlama etkili.
 func generate_prospects() -> int:
 	prospects.clear()
+	if not Gym.is_open:
+		changed.emit()
+		return 0
 	var free := free_capacity()
 	if free <= 0:
 		return 0
@@ -128,7 +134,7 @@ func sign_up(at: int) -> bool:
 	var prospect: Dictionary = prospects[at]
 	var plan_id := String(prospect.get("plan", "aylik"))
 	var fee := Balance.plan_fee(plan_id, monthly_fee)
-	GameState.earn(fee)
+	GameState.earn(fee, true, "salon", "Üyelik aidatı")
 	var days := int(Balance.plan_data(plan_id).get("days", 30))
 	var member := {
 		"id": _next_id,
@@ -176,7 +182,7 @@ func settle(day: int) -> Dictionary:
 	var renewals := 0
 	var churned := 0
 	var sat := satisfaction()
-	if not list.is_empty():
+	if not list.is_empty() and Gym.is_open:
 		var per_member := daily_spend_per_member()
 		for member in list:
 			var spend := int(round(per_member * float(member.get("interest", 1.0))))
@@ -184,7 +190,7 @@ func settle(day: int) -> Dictionary:
 			member["visits"] = int(member.get("visits", 0)) + 1
 			member["satisfaction"] = sat
 		if income > 0:
-			GameState.earn(income)
+			GameState.earn(income, true, "salon", "Üye günlük harcaması")
 	# Süresi dolan üyeler: memnuniyete göre yenileme veya ayrılık
 	var kept: Array = []
 	for member in list:
@@ -197,7 +203,7 @@ func settle(day: int) -> Dictionary:
 			var plan_id := String(member.get("plan", "aylik"))
 			var fee := Balance.plan_fee(plan_id, monthly_fee)
 			var days := int(Balance.plan_data(plan_id).get("days", 30))
-			GameState.earn(fee)
+			GameState.earn(fee, true, "salon", "Üyelik aidatı")
 			member["end_day"] = day + days
 			member["fee"] = fee
 			member["paid_total"] = int(member.get("paid_total", 0)) + fee

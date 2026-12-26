@@ -18,14 +18,20 @@ ekipmanlar dünyada görünmüyordu).
 ## Komutlar
 
 ```bash
-# Testler (690 kontrol; birleşik şehir + yönetim dahil)
+# Testler (738 kontrol; birleşik şehir + yönetim dahil)
 godot --headless --path . res://tests/test_runner.tscn
 
-# Birleşik sahne sonda testi (58 kontrol)
+# Birleşik sahne sonda testi (65 kontrol; şantiye görseli dahil)
 godot --headless --path . res://tools/city_probe.tscn
 
-# Yönetim modu uçtan uca sonda (49 kontrol)
+# Yönetim modu uçtan uca sonda (57 kontrol)
 godot --headless --path . res://tools/management_probe.tscn
+
+# Aşama 12 sonda testi (112 kontrol; salon kimliği, defter, araç ticareti, müteahhitlik, kayıt)
+godot --headless --path . res://tools/trade_probe.tscn
+
+# Şehir/panel/ticaret arayüz sonda testi (87 kontrol; gerçek düğme tıklamaları)
+godot --headless --path . res://tools/tycoon_probe.tscn
 
 # Oyun içi ekran görüntüsü (xvfb gerekir; --view: street | gym | gym_inside | gym_busy | management)
 xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/kare.png --view=gym_busy --frames=1500
@@ -64,11 +70,13 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/x.pn
 
 - `scripts/autoload/`: `GameState`, `SaveManager`, `Clock`, `Quests`, `Loc`, `Events`, `Balance`,
   `Music`, `Sfx`, `Ambient`, `Construction`, `RealEstate`, `Staff`, `Quality`, `Progress`,
-  `BackupSystem`, `Benchmark`; **Aşama 8:** `Gym` (kurulu ekipman + slotlar), `Members` (üyeler,
-  adaylar, aidat, memnuniyet), `Market` (fiyat endeksi, depo, alım-satım), `Sim` (gün döngüsü, defter).
-- `scripts/ui/management/`: `management_root.gd` (üst çubuk + sekmeler + menü/yardım) ve
-  `mg_panel_base.gd` türevi 7 panel: `mg_members`, `mg_gym`, `mg_market`, `mg_staff`,
-  `mg_business`, `mg_finance`, `mg_quests`.
+  `BackupSystem`, `Benchmark`, `Empire`, `City`, `Campaign`; **Aşama 8:** `Gym` (kurulu ekipman +
+  slotlar + salon kimliği/açık-kapalı/temizlik), `Members` (üyeler, adaylar, aidat, memnuniyet),
+  `Market` (fiyat endeksi, depo, alım-satım), `Sim` (gün döngüsü); **Aşama 12:** `Ledger` (kategorili
+  işlem defteri), `VehicleTrade` (oto galeri), `Contractor` (müteahhitlik).
+- `scripts/ui/management/`: `management_root.gd` (üst çubuk + 10 sekme + menü/yardım) ve
+  `mg_panel_base.gd` türevi paneller: `mg_members`, `mg_gym`, `mg_market`, `mg_staff`,
+  `mg_business`, `mg_vehicles`, `mg_construction`, `mg_campaign`, `mg_finance`, `mg_quests`.
 - `scripts/gameplay/`: `gym_diorama.gd` (3D salon), `PlayerController`, `CameraRig`,
   `EquipmentManager`, `Equipment`, `CustomerManager`, `Customer`, `PlacementController`,
   `Vehicle*`, `Traffic*`, `Pedestrian*` (son ikisi yalnızca eski modda kullanılır).
@@ -93,6 +101,25 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/x.pn
   `MARKET_*`, `MG_QUESTS`. Denge değişince `management_probe` ve `test_runner` yeniden koşmalı.
 - Godot 4.3'te `GDScript` girintisi sekmelidir; `python3 - <<EOF` ile dosya yazarken sekmeler
   bozulabilir — düzenlemeleri dosya düzenleyici aracıyla yapın.
+
+## Aşama 12 kuralları
+
+- Para **sadece** `GameState.earn/spend` üzerinden hareket eder; ikisi de `Ledger`'a kayıt yazar.
+  Yeni gelir/gider eklerken `category` (salon | arac | insaat | emlak | personel | pazarlama |
+  isletme | genel) ve Türkçe `label` verin — gün sonu dökümü ve Finans paneli bunları grupluyor.
+- `Ledger.entries` en fazla `MAX_ENTRIES` (240) kayıt tutar. Sıra bağımlı kod yazmayın:
+  `Sim._day_lines()` gün penceresine (`_lines_from_day`) bakar, indekse değil.
+- Görev ödülleri aynı işlem içinde kasaya girer; testlerde para farkı yerine `Ledger` tutarlarını
+  doğrulayın (`tools/trade_probe.gd` → `_ledger_amount`).
+- `Business.unlock("oto_galeri"/"muteahhitlik")` kilidi açar; `VehicleTrade.is_unlocked()` ve
+  `Contractor.is_unlocked()` bu işletmeye bakar. Galeri paneli ilan yoksa `refresh_listings()` çağırır.
+- Araç ilanları her gün yenilenir → pazarlık edilmiş ama satın alınmamış fiyat o gün geçerlidir.
+- `Contractor` gün sonunda ilerler ve kirayı `GameState.earn(..., "insaat")` ile öder; Sim'in
+  gün sonu işleyicisi en sonda çalıştığı için bu gelir aynı günün dökümünde görünür.
+- Dünya etkileşimi: `main.gd::_open_building_panel()` masaları sekmelere eşler
+  (galeri→`arac`, inşaat→`insaat`, emlak→`isletmeler`, resepsiyon→`uyeler`).
+- `ConstructionVisuals._refresh_contract_site()` şantiyeyi çizer; `Contractor.changed`,
+  `Events.contract_started/completed`, `Events.game_loaded` sinyalleriyle tazelenir.
 
 ## Kurallar / tuzaklar
 

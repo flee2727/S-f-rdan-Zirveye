@@ -21,7 +21,7 @@ func hire(id: String) -> bool:
 		return false
 	var data := Balance.staff_data(id)
 	var cost := int(data.get("hire_cost", 0))
-	if not GameState.spend(cost):
+	if not GameState.spend(cost, "salon", "Personel işe alımı"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	hired.append(id)
@@ -29,6 +29,12 @@ func hire(id: String) -> bool:
 	changed.emit()
 	Events.toast.emit(Loc.tf("toast_staff_hired", {"name": data.get("name", id)}))
 	return true
+
+func size_of_role(id: String) -> int:
+	return 1 if hired.has(id) else 0
+
+func cleaner_count() -> int:
+	return size_of_role("cleaner")
 
 func income_bonus() -> float:
 	var total := 0.0
@@ -68,7 +74,7 @@ func _pay_wages() -> void:
 	var wages := daily_wages()
 	if wages <= 0:
 		return
-	if GameState.spend(wages):
+	if GameState.spend(wages, "salon", "Personel maaşları"):
 		Events.toast.emit(Loc.tf("toast_wages_paid", {"amount": wages}))
 		return
 	var leaving := hired.duplicate()

@@ -100,8 +100,8 @@ func _connect_events() -> void:
 	Events.salon_requested.connect(func() -> void: open_management("ekipman"))
 	Events.businesses_requested.connect(func() -> void: open_management("isletmeler"))
 	Events.vehicles_requested.connect(func() -> void: vehicles_panel.open())
-	Events.construction_requested.connect(func() -> void: construction.open())
-	Events.real_estate_requested.connect(func() -> void: real_estate.open())
+	Events.construction_requested.connect(func() -> void: open_management("insaat"))
+	Events.real_estate_requested.connect(func() -> void: open_management("isletmeler"))
 	Events.quests_requested.connect(func() -> void: open_management("gorevler"))
 	Events.settings_requested.connect(func() -> void: settings.open())
 	Events.placement_started.connect(func(type: String) -> void:

@@ -96,7 +96,7 @@ func _setup_environment() -> void:
 # ---------------------------------------------------------------- zemin / sokak
 
 func _build_ground() -> void:
-	MeshFactory.static_box(self, Vector3(90.0, 0.2, 70.0), Vector3(0.0, -0.1, 8.0), MeshFactory.patterned(C_ASPHALT, "asphalt", 18.0, 0.95))
+	MeshFactory.static_box(self, Vector3(150.0, 0.2, 84.0), Vector3(0.0, -0.1, 4.0), MeshFactory.patterned(C_ASPHALT, "asphalt", 18.0, 0.95))
 	# Salon zemini (görsel katman; çarpışma zemin kutusundan gelir)
 	MeshFactory.plane(self, Vector2(11.7, 9.7), Vector3(0.0, 0.012, 0.0), MeshFactory.patterned(Color(0.11, 0.12, 0.14), "checker", 3.0, 0.85))
 	# Kırmızı kauçuk şerit

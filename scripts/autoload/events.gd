@@ -2,6 +2,17 @@ extends Node
 ## Oyun geneli olay veriyolu. UI, dünya ve modüller birbirini doğrudan tanımadan haberleşir.
 
 signal money_changed(money: int, delta: int)
+signal transaction(amount: int, category: String, label: String, day: int)
+
+## Aşama 12: salon kimliği, araç ticareti ve müteahhitlik
+signal gym_named(name: String)
+signal gym_opened(open_state: bool)
+signal vehicle_listed(id: String)
+signal land_bought(id: String)
+signal contract_started(land_id: String, project_id: String)
+signal contract_completed(project_id: String)
+signal apartment_sold(project_id: String)
+signal apartment_rented(project_id: String)
 signal reputation_changed(value: float)
 signal toast(message: String)
 

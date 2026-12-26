@@ -17,6 +17,7 @@ boot_splash/show_image=false
 
 Events="*res://scripts/autoload/events.gd"
 Loc="*res://scripts/autoload/loc.gd"
+Ledger="*res://scripts/autoload/ledger.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 SaveManager="*res://scripts/autoload/save_manager.gd"
 Quests="*res://scripts/autoload/quest_manager.gd"
@@ -37,6 +38,8 @@ Gym="*res://scripts/autoload/gym.gd"
 City="*res://scripts/autoload/city_system.gd"
 Campaign="*res://scripts/autoload/campaign_system.gd"
 Empire="*res://scripts/autoload/empire_system.gd"
+VehicleTrade="*res://scripts/autoload/vehicle_trade.gd"
+Contractor="*res://scripts/autoload/contractor.gd"
 Members="*res://scripts/autoload/members.gd"
 Sim="*res://scripts/autoload/sim.gd"
 

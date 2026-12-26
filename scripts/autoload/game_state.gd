@@ -33,19 +33,21 @@ func reset_stats() -> void:
 func can_afford(amount: int) -> bool:
 	return money >= amount
 
-func earn(amount: int, count_income: bool = true) -> void:
+func earn(amount: int, count_income: bool = true, category: String = "genel", label: String = "") -> void:
 	if amount == 0:
 		return
 	money += amount
 	if count_income and amount > 0:
 		stats["total_income"] = int(stats.get("total_income", 0)) + amount
 	Events.money_changed.emit(money, amount)
+	Events.transaction.emit(amount, category, label, Clock.day)
 
-func spend(amount: int) -> bool:
+func spend(amount: int, category: String = "genel", label: String = "") -> bool:
 	if amount < 0 or money < amount:
 		return false
 	money -= amount
 	Events.money_changed.emit(money, -amount)
+	Events.transaction.emit(-amount, category, label, Clock.day)
 	return true
 
 func add_reputation(amount: float) -> void:

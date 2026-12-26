@@ -721,16 +721,27 @@ func _test_building_entry() -> void:
 	_main.ui.close_all_panels()
 	_main.player.global_position = WorldLayout.building_desk("galeri") + Vector3(0.0, 0.05, 1.0)
 	_main._on_action_pressed()
-	_check(_main.ui.management != null, "galeri masası yönetim panelini açtı")
+	_check(_main.ui.management != null and String(_main.ui.management.get("_current_tab")) == "arac",
+			"galeri masası araç sekmesini açtı",
+			"-" if _main.ui.management == null else String(_main.ui.management.get("_current_tab")))
 	_main.ui.close_management()
 	_main.ui.close_all_panels()
 	_main.player.global_position = WorldLayout.building_desk("insaat") + Vector3(0.0, 0.05, 1.0)
 	_main._on_action_pressed()
-	_check(_main.ui.construction.is_open(), "inşaat masası inşaat panelini açtı")
+	await get_tree().process_frame
+	_check(_main.ui.management != null and String(_main.ui.management.get("_current_tab")) == "insaat",
+			"inşaat masası inşaat sekmesini açtı",
+			"-" if _main.ui.management == null else String(_main.ui.management.get("_current_tab")))
+	_main.ui.close_management()
 	_main.ui.close_all_panels()
 	_main.player.global_position = WorldLayout.building_desk("emlak") + Vector3(0.0, 0.05, 1.0)
 	_main._on_action_pressed()
-	_check(_main.ui.real_estate.is_open(), "emlak masası emlak panelini açtı")
+	await get_tree().process_frame
+	_check(_main.ui.management != null and String(_main.ui.management.get("_current_tab")) == "isletmeler",
+			"emlak masası işletmeler sekmesini açtı",
+			"-" if _main.ui.management == null else String(_main.ui.management.get("_current_tab")))
+	_main.ui.close_management()
+	_main.ui.close_all_panels()
 	_main.ui.close_all_panels()
 	_main.player.global_position = WorldLayout.building_desk("garaj") + Vector3(0.0, 0.05, 1.0)
 	_main._on_action_pressed()
@@ -1427,7 +1438,7 @@ func _test_management_mode() -> void:
 	_check(Gym.installed.size() == 2, "yönetim: başlangıçta 2 ekipman kurulu")
 	_check(Gym.slots() == Balance.GYM_BASE_SLOTS, "yönetim: slot sayısı", str(Gym.slots()))
 	_check(Quests.chain_id == "management", "yönetim: görev zinciri")
-	_check(String(Quests.current().get("id", "")) == "mg_ilk_uye", "yönetim: ilk görev mg_ilk_uye")
+	_check(String(Quests.current().get("id", "")) == "mg_salon_adi", "yönetim: ilk görev mg_salon_adi")
 
 	var scene := load("res://scenes/management.tscn") as PackedScene
 	_check(scene != null, "yönetim: sahne yüklendi")
@@ -1436,11 +1447,13 @@ func _test_management_mode() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(root._panel != null, "yönetim: panel oluştu")
-	_check(root.TAB_LABELS.size() == 8, "yönetim: 8 sekme", str(root.TAB_LABELS.size()))
+	_check(root.TAB_LABELS.size() == 10, "yönetim: 10 sekme", str(root.TAB_LABELS.size()))
 	var tab_ids: Array = []
 	for spec in root.TAB_LABELS:
 		tab_ids.append(String(spec["id"]))
 	_check(tab_ids.has("kampanya"), "yönetim: kampanya sekmesi", str(tab_ids))
+	_check(tab_ids.has("arac"), "yönetim: araç sekmesi", str(tab_ids))
+	_check(tab_ids.has("insaat"), "yönetim: inşaat sekmesi", str(tab_ids))
 
 	var fee := Balance.plan_fee(String(Members.prospects[0].get("plan", "aylik")), Members.monthly_fee)
 	var before := GameState.money

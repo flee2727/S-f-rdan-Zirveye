@@ -6,6 +6,7 @@ const CHART_DAYS := 14
 func refresh() -> void:
 	clear()
 	_add_career_card()
+	_add_sector_card()
 
 	var totals := _totals(CHART_DAYS)
 	var summary := card("Finans Özeti", "Son %d günün toplamı." % CHART_DAYS)
@@ -30,6 +31,8 @@ func refresh() -> void:
 		kv(detail, "Üye", "%d · Ayrılan %d · Yenilenen %d" % [
 			int(last.get("members", 0)), int(last.get("churned", 0)), int(last.get("renewals", 0)),
 		])
+
+	_add_history_card()
 
 	var history := card("Geçmiş")
 	if Sim.ledger.is_empty():
@@ -57,6 +60,36 @@ func _add_career_card() -> void:
 	kv(career, "Kalan net değer", UITheme.money(Empire.to_next()), UITheme.TEXT_DIM)
 	bar_in(career, Empire.progress() * 100.0, UITheme.ACCENT_SOFT)
 	career.add_child(UITheme.make_label(String(nxt.get("desc", "")), 14, UITheme.TEXT_DIM))
+
+## Sektör bazlı kâr/zarar: işlem geçmişindeki kategorilerden üretilir.
+func _add_sector_card() -> void:
+	var box := card("Sektör Kâr / Zarar", "Son 30 günün işlem geçmişi. Her alım satım buraya yazılır.")
+	var totals := Ledger.totals(30)
+	if totals.is_empty():
+		box.add_child(UITheme.make_label("Henüz işlem yok. Bir gün bitir ya da alım yap.", 15, UITheme.TEXT_DIM))
+		return
+	for key in ["salon", "arac", "insaat", "emlak", "isletme", "gorev", "genel"]:
+		if not totals.has(key):
+			continue
+		var bucket: Dictionary = totals[key]
+		var net := int(bucket.get("net", 0))
+		kv(box, Ledger.category_label(key), ("+" if net >= 0 else "") + UITheme.money(net),
+				UITheme.OK if net >= 0 else UITheme.BAD)
+
+func _add_history_card() -> void:
+	var box := card("İşlem Geçmişi", "En son para hareketleri (kasa ve varlık alımları dahil).")
+	var entries := Ledger.recent(14)
+	if entries.is_empty():
+		box.add_child(UITheme.make_label("Kayıt yok.", 15, UITheme.TEXT_DIM))
+		return
+	for entry in entries:
+		var amount := int(entry.get("amount", 0))
+		var label := String(entry.get("label", ""))
+		if label.is_empty():
+			label = Ledger.category_label(String(entry.get("category", "genel")))
+		kv(box, "Gün %d · %s" % [int(entry.get("day", 0)), label],
+				("+" if amount >= 0 else "") + UITheme.money(amount),
+				UITheme.OK if amount >= 0 else UITheme.BAD)
 
 func _totals(days: int) -> Dictionary:
 	var income := 0

@@ -65,7 +65,7 @@ func buy(type: String) -> bool:
 	if not Balance.is_valid_equipment(type):
 		return false
 	var cost := price_of(type)
-	if not GameState.spend(cost):
+	if not GameState.spend(cost, "salon", "Ekipman alımı"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	stock.append(type)
@@ -94,7 +94,7 @@ func sell_from_stock(at: int) -> bool:
 	var type := String(stock[at])
 	var value := sell_value(type, 100.0)
 	stock.remove_at(at)
-	GameState.earn(value)
+	GameState.earn(value, true, "salon", "Ekipman satışı")
 	Events.toast.emit("Satıldı: %s (+%d ₺)" % [Balance.equipment_data(type).get("name", type), value])
 	changed.emit()
 	return true

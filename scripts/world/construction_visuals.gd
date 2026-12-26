@@ -14,6 +14,9 @@ var _gym_banner: Node3D
 var _storefront: Node3D
 var _storefront_old: Node3D
 var _garage_lights: Array[OmniLight3D] = []
+var _contract_site: Node3D
+var _contract_body: Node3D
+var _contract_sign: Label3D
 
 func setup(p_city: CityBuilder, p_world: WorldBuilder) -> void:
 	city = p_city
@@ -24,6 +27,9 @@ func setup(p_city: CityBuilder, p_world: WorldBuilder) -> void:
 func _ready() -> void:
 	Events.construction_completed.connect(func(_id: String) -> void: refresh())
 	Events.game_loaded.connect(refresh)
+	Events.contract_started.connect(func(_land_id: String, _project_id: String) -> void: refresh())
+	Events.contract_completed.connect(func(_id: String) -> void: refresh())
+	Contractor.changed.connect(refresh)
 
 func _build_nodes() -> void:
 	var garage_rect := WorldLayout.building_rect("garaj")
@@ -103,9 +109,75 @@ func _build_nodes() -> void:
 	MeshFactory.box(_storefront, Vector3(8.6, 0.14, 0.3),
 		Vector3(0.0, 3.05, gym.position.y + gym.size.y + 0.2), MeshFactory.emissive(Color(0.35, 0.7, 1.0), 1.3))
 
+	_build_contract_site()
+
+## Müteahhitlik şantiyesi: arsa üzerinde yükselen bina gövdesi ve aşama tabelası.
+func _build_contract_site() -> void:
+	var site := WorldLayout.CONSTRUCTION_SITE
+	var center := site.position + site.size * 0.5
+	_contract_site = Node3D.new()
+	_contract_site.name = "ContractSite"
+	add_child(_contract_site)
+
+	MeshFactory.box(_contract_site, Vector3(site.size.x, 0.1, site.size.y),
+			Vector3(center.x, 0.05, center.y), MeshFactory.material(Color(0.42, 0.4, 0.36), 1.0))
+	for corner in [
+		Vector2(site.position.x + 0.6, site.position.y + 0.6),
+		Vector2(site.end.x - 0.6, site.position.y + 0.6),
+		Vector2(site.position.x + 0.6, site.end.y - 0.6),
+		Vector2(site.end.x - 0.6, site.end.y - 0.6),
+	]:
+		MeshFactory.box(_contract_site, Vector3(0.14, 4.6, 0.14),
+				Vector3(corner.x, 2.3, corner.y), MeshFactory.material(Color(0.62, 0.45, 0.28), 0.9))
+
+	_contract_body = Node3D.new()
+	_contract_body.name = "ContractBody"
+	_contract_body.position = Vector3(center.x, 0.1, center.y)
+	_contract_site.add_child(_contract_body)
+	var body_size := Vector3(site.size.x - 2.0, 1.0, site.size.y - 2.0)
+	MeshFactory.box(_contract_body, body_size, Vector3(0.0, 0.5, 0.0),
+			MeshFactory.material(Color(0.66, 0.63, 0.58), 0.9))
+	for floor in range(4):
+		for side in [-1.0, 1.0]:
+			MeshFactory.box(_contract_body, Vector3(body_size.x * 0.6, 0.05, 0.06),
+					Vector3(0.0, 0.28 + float(floor) * 0.24, side * (body_size.z * 0.5 + 0.04)),
+					MeshFactory.emissive(Color(0.4, 0.75, 1.0), 0.9))
+
+	_contract_sign = MeshFactory.label3d(_contract_site, "ŞANTİYE",
+			Vector3(center.x, 4.6, site.end.y + 0.7), 56, Color(1.0, 0.8, 0.35), true)
+	_contract_sign.no_depth_test = true
+	_contract_site.visible = false
+
+## Şantiye görünümü: aktif projede bina yükselir, tamamlanınca tabela değişir.
+func _refresh_contract_site() -> void:
+	if _contract_site == null:
+		return
+	var active := Contractor.active_project()
+	var completed := {}
+	for project in Contractor.projects:
+		if Contractor.is_completed(project):
+			completed = project
+	if active.is_empty() and completed.is_empty():
+		_contract_site.visible = false
+		return
+	_contract_site.visible = true
+	if not active.is_empty():
+		var ratio := Contractor.progress_ratio(active)
+		_contract_body.scale = Vector3(1.0, maxf(0.06, ratio) * 4.2, 1.0)
+		if _contract_sign != null:
+			_contract_sign.text = "ŞANTİYE · %s\n%s · %d/%d gün" % [
+				Contractor.project_title(active), Contractor.stage_label(active),
+				int(active.get("days_done", 0)), int(active.get("days_total", 0)),
+			]
+		return
+	_contract_body.scale = Vector3(1.0, 4.2, 1.0)
+	if _contract_sign != null:
+		_contract_sign.text = "BİNA TAMAMLANDI · %s" % Contractor.project_title(completed)
+
 func refresh() -> void:
 	if _garage_walls == null:
 		return
+	_refresh_contract_site()
 	var garage_built := Construction.garage_built()
 	_garage_walls.visible = garage_built
 	_garage_lot.visible = not garage_built

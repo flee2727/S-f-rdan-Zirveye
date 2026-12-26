@@ -31,6 +31,7 @@ func _ready() -> void:
 	await _test_management_overlay()
 	await _test_reception_desk()
 	await _test_day_settle()
+	await _test_contract_site_visual()
 	await _test_save_roundtrip()
 	await _test_closed_hours()
 
@@ -228,9 +229,37 @@ func _test_day_settle() -> void:
 		var labels: Array = []
 		for line in entry.get("lines", []):
 			labels.append(String(line.get("label", "")))
-		_check(labels.has("Kira"), "kira kalemi defterde", str(labels))
+		_check(labels.has("Kira") or labels.has("Salon kirası"), "kira kalemi defterde", str(labels))
 		_check(int(entry.get("net", 0)) == GameState.money - 2500, "net kasa farkıyla uyumlu",
 				"%d / %d" % [int(entry.get("net", 0)), GameState.money - 2500])
+
+
+## Müteahhitlik şantiyesi dünyada görünür olmalı: arsa alınıp proje başlayınca bina yükselir.
+func _test_contract_site_visual() -> void:
+	var visuals: Node = _main.construction_visuals
+	_check(visuals != null, "inşaat görselleri düğümü var")
+	if visuals == null:
+		return
+	_check(visuals._contract_site != null, "şantiye düğümü oluşturuldu")
+	_check(not visuals._contract_site.visible, "şantiye başlangıçta gizli")
+	GameState.money = 400000
+	Contractor.unlocked = true
+	Contractor.buy_land("cesme")
+	Contractor.start_project("cesme", "apartman_kucuk")
+	await get_tree().process_frame
+	_check(visuals._contract_site.visible, "proje başlayınca şantiye göründü")
+	var scale_low: float = float(visuals._contract_body.scale.y)
+	_check(String(visuals._contract_sign.text).contains("ŞANTİYE"), "şantiye tabelası yazıyor",
+		String(visuals._contract_sign.text))
+	var project := Contractor.find_project("cesme")
+	var total := int(project.get("days_total", 1))
+	for i in range(total):
+		Events.day_changed.emit(Clock.day + i + 1)
+	await get_tree().process_frame
+	_check(float(visuals._contract_body.scale.y) > scale_low, "bina ilerlemeyle yükseldi",
+		"%.2f -> %.2f" % [scale_low, float(visuals._contract_body.scale.y)])
+	_check(String(visuals._contract_sign.text).contains("TAMAMLANDI"), "tabela tamamlandı yazıyor",
+		String(visuals._contract_sign.text))
 
 func _test_save_roundtrip() -> void:
 	var count := Gym.installed.size()

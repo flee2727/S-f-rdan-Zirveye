@@ -12,6 +12,7 @@ var paused := false
 var ledger: Array = []
 var _day_money := 0
 var _last_summary: Dictionary = {}
+var _lines_from_day := 1
 
 func _ready() -> void:
 	Events.day_changed.connect(_on_day_changed)
@@ -71,29 +72,26 @@ func end_day() -> void:
 func _on_day_changed(day: int) -> void:
 	if not active:
 		return
-	var lines: Array = []
 	Market.update_prices()
 	Gym.daily_wear()
+	Gym.daily_dirty(Members.active_count())
 
-	var before_members := GameState.money
 	var member_result: Dictionary = Members.settle(day)
-	var member_delta: int = GameState.money - before_members
-	if member_delta != 0:
-		lines.append({"label": "Üye geliri", "amount": member_delta})
 
 	var rent: int = Members.daily_rent()
-	if rent > 0 and GameState.spend(rent):
-		lines.append({"label": "Kira", "amount": -rent})
+	if rent > 0:
+		GameState.spend(rent, "salon", "Salon kirası")
 
 	var prospects: int = Members.generate_prospects()
 
 	var net: int = GameState.money - _day_money
+	var lines: Array = _day_lines()
 	var known := 0
 	for line in lines:
 		known += int(line["amount"])
 	var other: int = net - known
 	if other != 0:
-		lines.append({"label": "Maaş / işletme / yatırım", "amount": other})
+		lines.append({"label": "Diğer hareketler", "amount": other})
 
 	var entry := {
 		"day": day,
@@ -110,10 +108,31 @@ func _on_day_changed(day: int) -> void:
 		ledger.pop_front()
 	_last_summary = entry
 	_day_money = GameState.money
+	_lines_from_day = day
 	day_settled.emit(entry)
 	Events.management_day.emit(day, entry)
 	if day % 5 == 0:
 		SaveManager.save_game(false)
+
+## Günün para hareketlerini işlem geçmişinden etiketlerine göre toplar.
+func _day_lines() -> Array:
+	var grouped: Dictionary = {}
+	var order: Array = []
+	for entry in Ledger.entries:
+		if int(entry.get("day", 0)) < _lines_from_day:
+			continue
+		var key := String(entry.get("label", ""))
+		if key.is_empty():
+			key = Ledger.category_label(String(entry.get("category", "genel")))
+		if not grouped.has(key):
+			grouped[key] = 0
+			order.append(key)
+		grouped[key] = int(grouped[key]) + int(entry.get("amount", 0))
+	var out: Array = []
+	for key in order:
+		if int(grouped[key]) != 0:
+			out.append({"label": String(key), "amount": int(grouped[key])})
+	return out
 
 func total_net(days: int = 30) -> int:
 	var total := 0
@@ -128,6 +147,7 @@ func last_net() -> int:
 	return int(ledger[ledger.size() - 1].get("net", 0))
 
 func reset() -> void:
+	_lines_from_day = Clock.day
 	ledger = []
 	speed = 1.0
 	paused = false
@@ -143,3 +163,4 @@ func from_dict(data: Dictionary) -> void:
 		if typeof(entry) == TYPE_DICTIONARY:
 			ledger.append(entry)
 	speed = float(data.get("speed", 1.0))
+	_lines_from_day = int(data.get("lines_from_day", Clock.day))

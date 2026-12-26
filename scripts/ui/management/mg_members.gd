@@ -10,6 +10,8 @@ func refresh() -> void:
 	var daily_out := Members.projected_daily_cost()
 	var net := daily_in - daily_out
 
+	_add_salon_card()
+
 	var summary := card("Salon Durumu", "Üyeler geldikçe günlük gelir artar; kapasite ve memnuniyet sınırı belirler.")
 	kv(summary, "Aktif üye", "%d / %d" % [active, cap])
 	bar_in(summary, Members.occupancy() * 100.0, UITheme.ACCENT_SOFT)
@@ -83,6 +85,53 @@ func refresh() -> void:
 		cancel.pressed.connect(_cancel.bind(int(member.get("id", 0))))
 		line.add_child(cancel)
 		list_card.add_child(line)
+
+
+## Salon kimliği: isim, açık/kapalı ve temizlik. Kapalı salon gelir üretmez, kirlilik memnuniyeti düşürür.
+func _add_salon_card() -> void:
+	var box := card("Salonunu Yönet", "İsim ver, aç/kapat, temizle. Kirli salon üye kaybettirir.")
+	kv(box, "Salon adı", Gym.gym_name)
+	kv(box, "Durum", "Açık · müşteri geliyor" if Gym.is_open else "Kapalı · gelir yok",
+			UITheme.OK if Gym.is_open else UITheme.BAD)
+	var clean := Gym.cleanliness
+	kv(box, "Temizlik", "%d / 100" % int(round(clean)),
+			UITheme.OK if clean >= 60.0 else (UITheme.ACCENT if clean >= 35.0 else UITheme.BAD))
+	bar_in(box, clean, UITheme.OK if clean >= 60.0 else (UITheme.ACCENT if clean >= 35.0 else UITheme.BAD))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var name_input := LineEdit.new()
+	name_input.text = Gym.gym_name
+	name_input.max_length = 28
+	name_input.placeholder_text = "Salon adı (3-28 karakter)"
+	name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_input.custom_minimum_size = Vector2(0.0, 46.0)
+	name_input.add_theme_font_size_override("font_size", 17)
+	row.add_child(name_input)
+	var rename_button := UITheme.make_button("Adı Kaydet", 16, true)
+	rename_button.custom_minimum_size = Vector2(130.0, 46.0)
+	rename_button.pressed.connect(_rename_salon.bind(name_input))
+	row.add_child(rename_button)
+	var cost := Gym.clean_cost()
+	inline_buttons([
+		{"text": "Salon Kapat" if Gym.is_open else "Salonu Aç", "callback": _toggle_open},
+		{"text": "Temizle" if cost <= 0 else "Temizle (%s)" % UITheme.money(cost),
+			"callback": _clean_salon, "primary": true, "disabled": cost > 0 and not GameState.can_afford(cost)},
+	], box)
+	if not Gym.is_open:
+		note("Salon kapalıyken aidat geliri durur ama kira ve maaşlar işlemeye devam eder.", UITheme.ACCENT)
+
+func _rename_salon(input: LineEdit) -> void:
+	Gym.rename_gym(input.text)
+	refresh()
+
+func _toggle_open() -> void:
+	Gym.set_open_state(not Gym.is_open)
+	refresh()
+
+func _clean_salon() -> void:
+	Gym.clean()
+	refresh()
 
 func _raise_fee() -> void:
 	Members.set_fee(Members.monthly_fee + 250)

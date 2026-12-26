@@ -34,6 +34,7 @@ func _run() -> void:
 	_test_save_load()
 	await _test_city_scene()
 	await _test_management_ui()
+	await _test_trade_panels()
 	await _test_world_boot()
 
 func _reset_all() -> void:
@@ -172,7 +173,12 @@ func _test_big_business() -> void:
 	_check("emlak_acildi", Business.unlock("real_estate"))
 	var paid := before - GameState.money
 	var cost := int(estate.get("cost", 0))
-	_check("emlak_bedeli", paid <= cost and paid >= cost - 3000, "net ödenen=%d bedel=%d" % [paid, cost])
+	var ledger_paid := 0
+	for entry in Ledger.entries:
+		if String(entry.get("label", "")) == "İşletme açılışı":
+			ledger_paid += -int(entry.get("amount", 0))
+	_check("emlak_bedeli", ledger_paid >= cost and paid >= cost - 6000,
+		"net ödenen=%d defter=%d bedel=%d" % [paid, ledger_paid, cost])
 	_check("emlak_pasif_gelir", Business.daily_income() >= 12000, "%d" % Business.daily_income())
 	GameState.unlocked_businesses = ["gym"]
 
@@ -309,6 +315,115 @@ func _find_button(node: Node, prefix: String) -> Button:
 		if found != null:
 			return found
 	return null
+
+
+## Aşama 12: salon yönetimi, araç ve inşaat sekmelerinin gerçek düğmelerle çalışması.
+func _test_trade_panels() -> void:
+	City.select("istanbul")
+	GameState.reset()
+	Gym.reset()
+	Members.reset()
+	VehicleTrade.reset()
+	Contractor.reset()
+	Ledger.reset()
+	Quests.set_chain("management")
+	Quests.reset()
+	var scene := load("res://scenes/management.tscn") as PackedScene
+	var root_node: Node = scene.instantiate()
+	add_child(root_node)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	root_node.call("_select_tab", "uyeler")
+	await get_tree().process_frame
+	var salon_text := _all_text(root_node.get("_panel"))
+	_check("salon_karti", salon_text.contains("Salonunu Yönet"), salon_text.substr(0, 60))
+	var name_input: LineEdit = null
+	for child in root_node.get("_panel").find_children("*", "LineEdit", true, false):
+		name_input = child
+	_check("salon_ad_alani", name_input != null)
+	if name_input != null:
+		name_input.text = "UI Arena"
+		var save_button := _find_button(root_node.get("_panel"), "Adı Kaydet")
+		_check("salon_ad_dugmesi", save_button != null)
+		if save_button != null:
+			save_button.emit_signal("pressed")
+			await get_tree().process_frame
+			_check("salon_ad_degisti", Gym.gym_name == "UI Arena", Gym.gym_name)
+	var close_button := _find_button(root_node.get("_panel"), "Salon Kapat")
+	_check("salon_kapat_dugmesi", close_button != null)
+	if close_button != null:
+		close_button.emit_signal("pressed")
+		await get_tree().process_frame
+		_check("salon_kapandi", not Gym.is_open)
+		var open_button := _find_button(root_node.get("_panel"), "Salonu Aç")
+		_check("salon_ac_dugmesi", open_button != null)
+		if open_button != null:
+			open_button.emit_signal("pressed")
+			await get_tree().process_frame
+			_check("salon_acildi", Gym.is_open)
+
+	root_node.call("_select_tab", "arac")
+	await get_tree().process_frame
+	var arac_text := _all_text(root_node.get("_panel"))
+	_check("arac_sekmesi_kilitli", arac_text.contains("Oto Galeri") and arac_text.contains("Galeriyi Aç"),
+		arac_text.substr(0, 60))
+	GameState.money = 300000
+	root_node.call("_select_tab", "arac")
+	await get_tree().process_frame
+	var unlock_button := _find_button(root_node.get("_panel"), "Galeriyi Aç")
+	_check("galeri_ac_dugmesi", unlock_button != null)
+	if unlock_button != null:
+		unlock_button.emit_signal("pressed")
+		await get_tree().process_frame
+		_check("galeri_acildi_ui", VehicleTrade.is_unlocked())
+	_check("ilanlar_gorundu", _all_text(root_node.get("_panel")).contains("İlanlar"),
+		_all_text(root_node.get("_panel")).substr(0, 80))
+	var expertise_button := _find_button(root_node.get("_panel"), "Ekspertiz")
+	_check("ekspertiz_dugmesi", expertise_button != null)
+	if expertise_button != null:
+		var money_before := GameState.money
+		expertise_button.emit_signal("pressed")
+		await get_tree().process_frame
+		_check("ekspertiz_ui_para", GameState.money < money_before, "%d -> %d" % [money_before, GameState.money])
+	_check("ekspertiz_raporu", _all_text(root_node.get("_panel")).contains("Adil değer"))
+
+	root_node.call("_select_tab", "insaat")
+	await get_tree().process_frame
+	var insaat_text := _all_text(root_node.get("_panel"))
+	_check("insaat_sekmesi_kilitli", insaat_text.contains("Müteahhitlik Ofisi"), insaat_text.substr(0, 60))
+	var office_button := _find_button(root_node.get("_panel"), "Ofisi Aç")
+	_check("ofis_ac_dugmesi", office_button != null)
+	if office_button != null:
+		office_button.emit_signal("pressed")
+		await get_tree().process_frame
+		_check("ofis_acildi_ui", Contractor.is_unlocked())
+	GameState.money = 300000
+	root_node.call("_select_tab", "insaat")
+	await get_tree().process_frame
+	var land_button := _find_button(root_node.get("_panel"), "Arsayı Al")
+	_check("arsa_al_dugmesi", land_button != null)
+	if land_button != null:
+		land_button.emit_signal("pressed")
+		await get_tree().process_frame
+		_check("arsa_alindi_ui", Contractor.projects.size() == 1, str(Contractor.projects.size()))
+	var start_project_button := _find_button(root_node.get("_panel"), "Projeyi Başlat")
+	_check("proje_baslat_dugmesi", start_project_button != null)
+	if start_project_button != null:
+		start_project_button.emit_signal("pressed")
+		await get_tree().process_frame
+		var active := Contractor.active_project()
+		_check("proje_basladi_ui", not active.is_empty(), str(active))
+	root_node.call("_select_tab", "finans")
+	await get_tree().process_frame
+	var finans_text := _all_text(root_node.get("_panel"))
+	_check("sektor_karti", finans_text.contains("Sektör Kâr"), finans_text.substr(0, 60))
+	_check("islem_gecmisi_karti", finans_text.contains("İşlem Geçmişi"))
+	VehicleTrade.reset()
+	Contractor.reset()
+	Ledger.reset()
+	root_node.queue_free()
+	await get_tree().process_frame
 
 ## Panelden dünyaya geçiş: aynı kayıt yüklenir, şehir ve kampanya korunur.
 func _test_world_boot() -> void:

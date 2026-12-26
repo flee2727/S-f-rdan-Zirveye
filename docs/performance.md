@@ -41,7 +41,7 @@ PERF | quality=Orta | renderer=gl_compatibility
 ```
 MERGE_CITY | kaynak=496 grup=72 kalan=143
 MERGE | kaynak=236 grup=35 kalan=223
-PERF | nodes=1039 meshes=453 lights=26 | avg_frame_ms=6.96 | fps=143.6
+PERF | nodes=1186 meshes=563 lights=26 | avg_frame_ms=6.96 | fps=143.7
 PERF | active_lights=7
 PERF | quality=Orta | renderer=gl_compatibility
 ```
@@ -50,6 +50,7 @@ PERF | quality=Orta | renderer=gl_compatibility
 | --- | --- | --- | --- |
 | Sahne düğümü | 1159–1188 | 1039 | Personel NPC'leri ve bakım etiketleri eklendi, yönetim sahnesi artık ayrı yüklenmiyor |
 | `MeshInstance3D` | 516–533 | 453 | Ekipman modelleri tek listeden kuruluyor, kopya mesh üretilmiyor |
+| Aşama 12 | 1186 düğüm / 563 mesh | +147 düğüm / +110 mesh | Şantiye (iskelet, gövde, çit, tabela) ve büyütülmüş zemin; şantiye pasifken `visible=false` olduğu için çizim maliyeti yok, yalnız düğüm belleği artar |
 | Toplam ışık / açık | 26 / 7 | 26 / 7 | Değişmedi |
 | Bakım etiketi maliyeti | — | ekipman başına 1 `Label3D` | Yalnız %60 altı durumda görünür, `_process` 0,5 sn'de bir çalışır |
 

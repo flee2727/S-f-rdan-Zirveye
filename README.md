@@ -7,7 +7,26 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo Aşama 1–11'i çalışır durumda içerir. **Açılış sahnesi artık şehir seçimidir** (`scenes/city_select.tscn`): Türkiye haritasından bir şehir seçilir, her şehrin başlangıç sermayesi, kirası, talebi ve maaş çarpanı farklıdır. Seçimden sonra yönetim paneline (`scenes/management.tscn`) geçilir; `3B'de Gez` düğmesi ya da `Yönetim → Dünyaya Geç` aynı kayıtla yürünebilir şehir modunu (`scenes/main.tscn`) açar. Şehir modunda oyuncu üçüncü şahıs kamerayla yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır; yönetim panelleri oyunun üzerine kaplama olarak açılır (`Yönetim` düğmesi, klavyede `Tab`). Yol haritası: `docs/ROADMAP.md`.
+Bu depo Aşama 1–12'yi çalışır durumda içerir. **Açılış sahnesi artık şehir seçimidir** (`scenes/city_select.tscn`): Türkiye haritasından bir şehir seçilir, her şehrin başlangıç sermayesi, kirası, talebi ve maaş çarpanı farklıdır. Seçimden sonra yönetim paneline (`scenes/management.tscn`) geçilir; `3B'de Gez` düğmesi ya da `Yönetim → Dünyaya Geç` aynı kayıtla yürünebilir şehir modunu (`scenes/main.tscn`) açar. Şehir modunda oyuncu üçüncü şahıs kamerayla yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır; yönetim panelleri oyunun üzerine kaplama olarak açılır (`Yönetim` düğmesi, klavyede `Tab`). Yol haritası: `docs/ROADMAP.md`.
+
+## Aşama 12 — Salon kimliği, araç ticareti, müteahhitlik ve işlem defteri
+
+| Sistem | Ne yapar |
+| --- | --- |
+| Salon kimliği | `Gym.gym_name` / `rename_gym()`: salona ad verilir, ad kayda yazılır ve dünya tabelasında görünür; `is_open` ile salon kapatılıp açılır (kapalıyken müşteri gelmez, üye geliri işlemez), `cleanliness` her gün düşer, `Gym.clean()` para karşılığı temizler (`Balance.CLEAN_COST_PER_POINT`) |
+| İşlem defteri (`Ledger`) | Her gelir/gider kategori + etiket + gün ile kaydedilir (`salon`, `arac`, `insaat`, `emlak`, `personel`, `pazarlama`, `isletme`, …). Gün sonu dökümü ve Finans panelindeki sektör kârı bu defterden üretilir; kayıtta saklanır (en fazla 240 kayıt) |
+| Araç ticareti (`VehicleTrade`) | 14 model (`Balance.CAR_MODELS`, Türkçe adlar), yıl/kilometre/hasar ile ilan üretimi; **ekspertiz** gizli arızaları açar, **pazarlıkta** teklif → ret / karşı teklif / kabul akışı (3 deneme), galeriye alınan araç **bakım** ve **satış** ile kâr/zarar üretir; 4. seviyede ikinci el pazarı büyür |
+| Müteahhitlik (`Contractor`) | Arsa alımı (Çeşme, Sanayi, Sahil, Merkez), proje seçimi (küçük apartman → rezidans), günlük inşaat ilerlemesi, teslim sonrası daireleri **satma** veya **kiraya verme** (günlük kira gün sonunda kasaya girer) |
+| Dünyada şantiye | `ConstructionVisuals` şantiyeyi `WorldLayout.CONSTRUCTION_SITE` üzerinde kurar: iskelet + yükselen bina gövdesi + aşama tabelası ("ŞANTİYE · Küçük Apartman / Yapı · 6/12 gün") ve bitişte "BİNA TAMAMLANDI" |
+| Dünya etkileşimi | Galeri masası → **Araç** sekmesi, inşaat masası → **İnşaat** sekmesi, emlak masası → **İşletme** sekmesi, resepsiyon → **Üyeler** sekmesi (hepsi tek yönetim kaplamasında) |
+| Arayüz | Yönetim kaplaması 10 sekme: Üyeler, Ekipman, Piyasa, Personel, İşletme, **Araç**, **İnşaat**, Kampanya, Finans, Görev. Üyeler sekmesinde "Salonunu Yönet" kartı (ad, aç/kapat, temizlik); Finans sekmesinde "Sektör Kâr" ve "İşlem Geçmişi" kartları |
+| Görev zinciri | `Balance.MG_QUESTS` yeniden yazıldı: salon adı → salonu aç → ilk üye → ilk gün → ekipman → personel → ₺50.000 kasa → oto galeri → ilk araç → ilk araç satışı → müteahhitlik → arsa → ilk bina → ilk daire → on üye → şehre açıl (emlak ofisi) |
+
+| Ekran | Dosya |
+| --- | --- |
+| Oto galeri paneli (stok, envanter değeri, satış kârı) | `docs/screenshots/management_vehicles.png` |
+| Müteahhitlik paneli (yatırım, şantiye aşaması, ilerleme) | `docs/screenshots/management_construction.png` |
+| Dünyada şantiye (vinç, iskelet, yükselen gövde, aşama tabelası) | `docs/screenshots/world_construction_site.png` |
 
 ## Aşama 11 — İmparatorluk sıralaması (net değer ve unvan)
 
@@ -25,7 +44,7 @@ Bu depo Aşama 1–11'i çalışır durumda içerir. **Açılış sahnesi artık
 | Şehir seçimi | `city_system.gd` (autoload) 10 şehir tanımlar (İstanbul, Ankara, İzmir, Bursa, Antalya, Konya, Adana, Gaziantep, Samsun, Trabzon) ve `rent_mult` / `demand_mult` / `wage_mult` / `start_money` çarpanlarını tüm ekonomiye uygular. Harita `city_select.gd` içindeki `TurkeyMap` sınıfında kodla çizilir (dokunmatik seçim, harici görsel yok) |
 | Kampanyalar | `campaign_system.gd`: 4 pazarlama kampanyası para karşılığı başlatılır, gün geçtikçe etkisi azalır; aday akışı ve üye harcamasını çarpar, kayıtla birlikte saklanır |
 | Çok lokasyonlu büyüme | Galeri, inşaat ve emlak işletmeleri büyük para eşikleriyle açılır; her biri günlük pasif gelir üretir (`business_system.gd`, `real_estate.gd`) |
-| Panel düzeni | Yönetim kaplaması 8 sekmelidir: Üyeler, Ekipman, Piyasa, Personel, İşletme (salon genişletme + inşaat projeleri + emlak portföyü), Kampanya, Finans, Görev. Sağ taraf `GridContainer` ile 1152 piksel genişliğe sığacak biçimde yerleştirildi; dünya modunda `İnşaat`/`Emlak` düğmeleri kendi panellerini açar |
+| Panel düzeni | Yönetim kaplaması Aşama 10'da 8 sekmeydi; Aşama 12 ile **Araç** ve **İnşaat** eklenip 10 sekmeye çıktı (bkz. yukarıdaki Aşama 12 tablosu). Sağ taraf `GridContainer` ile 1152 piksel genişliğe sığacak biçimde yerleştirildi; dünya modunda `İnşaat`/`Emlak`/`Galeri` düğmeleri yönetim kaplamasını ilgili sekmeyle açar |
 | Kayıt | Şehir, kampanya ve emlak durumu aynı JSON kaydına yazılır (`save_version` 3); dünya moduna geçişte kayıt korunur |
 
 
@@ -249,7 +268,9 @@ Bu oturumda yayınlanan indirme bağlantısı (sunucu kapanınca erişilemez; ka
 5. Her gün sonunda otomatik hesaplaşma: üye harcaması + aidat gelirleri − kira − maaşlar. **Günü Bitir** ile günü kapat ya da 1×/2×/4× hızla akışı izle.
 6. **Finans** sekmesinde 14 günlük net grafiği ve son günün kalem dökümü; **Görev** sekmesinde 6 adımlı zincir (son adım: şehre açılmak).
 7. **İşletme** sekmesinden galeri, inşaat ve emlak yatırımlarını aç: her biri günlük pasif gelir ve itibar getirir (Aşama 9'da ayrı mekânlar olarak gezilebilir hale gelecek).
-8. Oyun her gün sonunda ve her 5 günde bir otomatik kaydeder; uygulama açılışında kayıt varsa devam eder. **Menü → Yeni Oyun** sıfırlar (onay ister).
+8. **Araç** sekmesinden oto galeriyi aç (₺25.000): gelen ilanları incele, ekspertiz yaptır, pazarlık et, aracı al, bakımını yap ve kârla sat. Araç stoğu ve satış fiyatı kayda yazılır.
+9. **İnşaat** sekmesinden müteahhitlik ofisini aç (₺25.000): arsa al, proje seç, günler geçtikçe şantiyedeki bina yükselir; teslim sonrası daireleri sat ya da kiraya ver (günlük kira gün sonunda kasaya girer).
+10. Oyun her gün sonunda ve her 5 günde bir otomatik kaydeder; uygulama açılışında kayıt varsa devam eder. **Menü → Yeni Oyun** sıfırlar (onay ister).
 
 ## Ekonomi (yönetim modu)
 
@@ -289,9 +310,12 @@ scenes/            management.tscn (varsayılan: yönetim modu), main.tscn (eski
 scripts/
   autoload/        Events, Loc, GameState, SaveManager, Quests, Clock, Staff, Business,
                    Construction, RealEstate, Quality, Progress, BackupSystem, Benchmark,
-                   Gym (kurulu ekipman), Members (üyeler), Market (piyasa), Sim (gün döngüsü)
-  ui/management/   management_root (üst çubuk + sekmeler), mg_panel_base, mg_members, mg_gym,
-                   mg_market, mg_staff, mg_business, mg_finance, mg_quests
+                   Gym (kurulu ekipman + salon kimliği), Members (üyeler), Market (piyasa),
+                   Sim (gün döngüsü), Ledger (işlem defteri), VehicleTrade (oto galeri),
+                   Contractor (müteahhitlik), Empire (net değer/unvan), City, Campaign
+  ui/management/   management_root (üst çubuk + 10 sekme), mg_panel_base, mg_members, mg_gym,
+                   mg_market, mg_staff, mg_business, mg_vehicles, mg_construction,
+                   mg_campaign, mg_finance, mg_quests
   gameplay/        gym_diorama (3D salon); eski mod: equipment, customer, vehicle, traffic, pedestrian
   core/            Balance (ekonomi verisi), WorldLayout (dünya ölçüleri, yollar, binalar)
   player/          player, camera_rig (eski mod)
@@ -308,17 +332,19 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 ## Testler
 
 ```bash
-godot --headless --path . res://tests/test_runner.tscn          # 734 kontrol (birim + sahne)
-godot --headless --path . res://tools/tycoon_probe.tscn          # 63 kontrol (şehir, panel, kampanya, unvan, kayıt)
-godot --headless --path . res://tools/city_probe.tscn            # 58 kontrol (şehir ekonomisi, müşteri akışı)
-godot --headless --path . res://tools/management_probe.tscn       # 50 kontrol (yönetim modu uçtan uca)
+godot --headless --path . res://tests/test_runner.tscn          # 738 kontrol (birim + sahne)
+godot --headless --path . res://tools/trade_probe.tscn           # 112 kontrol (salon kimliği, defter, araç ticareti, müteahhitlik, kayıt)
+godot --headless --path . res://tools/tycoon_probe.tscn          # 87 kontrol (şehir, panel düğmeleri, kampanya, unvan, araç/inşaat sekmeleri, kayıt)
+godot --headless --path . res://tools/city_probe.tscn            # 65 kontrol (şehir ekonomisi, müşteri akışı, şantiye görseli)
+godot --headless --path . res://tools/management_probe.tscn       # 57 kontrol (yönetim modu uçtan uca)
+godot --headless --path . res://tools/platform_check.tscn         # 21 kontrol (Android/platform)
 godot --headless --path . res://tools/playthrough_probe.tscn      # 12 kontrol (3B oynanış + kayıt)
 godot --headless --path . res://tools/balance_probe.tscn          # 7 kontrol (60 günlük denge)
-godot --headless --path . res://tools/platform_check.tscn         # 21 kontrol (Android/platform)
 godot --headless --path . res://tools/backup_probe.tscn           # yedekleme/kurtarma
+godot --headless --path . res://tools/perf_probe.tscn             # kare süresi / düğüm-mesh sayımı
 ```
 
-Sonuç (bu sürüm): **945 kontrol, 0 hata** (`test_runner` 734, `tycoon_probe` 63, `city_probe` 58, `management_probe` 50, `platform_check` 21, `playthrough_probe` 12, `balance_probe` 7) + `backup_probe` BACKUP_OK. Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç (bu sürüm): **1.099 kontrol, 0 hata** (`test_runner` 738, `trade_probe` 112, `tycoon_probe` 87, `city_probe` 65, `management_probe` 57, `platform_check` 21, `playthrough_probe` 12, `balance_probe` 7) + `backup_probe` BACKUP_OK. `perf_probe`: 1186 düğüm / 563 mesh / 26 ışık (7 aktif), ortalama kare 6,96 ms, 143 FPS (headless CPU, `gl_compatibility`). Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -327,7 +353,7 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/spaw
 # view: spawn | interior | street | placement | placement_clear | shop | salon | businesses | vehicles | driving | quests
 
 xvfb-run -a godot --path . res://tools/mg_shot.tscn -- --out=/tmp/mg.png --frames=120
-# --demo (örnek oyun durumu) --tab=uyeler|ekipman|piyasa|personel|isletmeler|finans|gorevler
+# --demo (örnek oyun durumu) --tab=uyeler|ekipman|piyasa|personel|isletmeler|arac|insaat|kampanya|finans|gorevler
 ```
 
 ## Geçici (placeholder) varlıklar
@@ -386,7 +412,7 @@ Kaynak kod iki yerde kalıcıdır:
 ```bash
 git clone https://github.com/flee2727/S-f-rdan-Zirveye.git
 cd S-f-rdan-Zirveye
-godot --headless --path . res://tests/test_runner.tscn      # 690 kontrol
+godot --headless --path . res://tests/test_runner.tscn      # 738 kontrol
 godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol, 2 oyun günü
 godot --path .                                            # oyunu aç
 ```
@@ -409,4 +435,4 @@ tar -xzf dist/sifirdan-zirveye-source.tar.gz -C sifirdan-zirveye
 
 ## Yol haritası
 
-Tamamlanan Aşama 1–4, planlanan Aşama 5 ve teknik borç listesi: `docs/ROADMAP.md`.
+Tamamlanan Aşama 1–12, planlanan sonraki adımlar ve teknik borç listesi: `docs/ROADMAP.md`.

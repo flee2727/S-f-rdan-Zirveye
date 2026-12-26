@@ -44,7 +44,7 @@ func buy(id: String) -> bool:
 				Events.toast.emit(Loc.t("toast_property_unknown"))
 		return false
 	var price := int(Balance.property_data(id).get("price", 0))
-	if not GameState.spend(price):
+	if not GameState.spend(price, "emlak", "Mülk alımı"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	owned[id] = count(id) + 1
@@ -61,7 +61,7 @@ func sell(id: String) -> bool:
 	owned[id] = count(id) - 1
 	if int(owned[id]) <= 0:
 		owned.erase(id)
-	GameState.earn(refund, false)
+	GameState.earn(refund, false, "emlak", "Mülk satışı")
 	Events.property_sold.emit(id)
 	Events.toast.emit(Loc.tf("toast_property_sold", {
 		"name": String(Balance.property_data(id).get("name", id)),
@@ -84,7 +84,7 @@ func portfolio_value() -> int:
 func _on_day_changed(_day: int) -> void:
 	var rent := daily_rent()
 	if rent > 0:
-		GameState.earn(rent)
+		GameState.earn(rent, true, "emlak", "Kira geliri")
 		Events.toast.emit(Loc.tf("toast_rent_income", {"amount": rent}))
 
 func to_dict() -> Dictionary:

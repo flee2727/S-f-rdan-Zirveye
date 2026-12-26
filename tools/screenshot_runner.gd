@@ -57,6 +57,22 @@ func _apply_view(view: String) -> void:
 			car.enter(_main.player)
 			_main.camera_rig.set_target(car, 1.4, 8.0)
 			_main.camera_rig.yaw = -PI * 0.5
+		"site":
+			GameState.earn(300000)
+			Business.unlock("muteahhitlik")
+			Contractor.buy_land("sanayi")
+			Contractor.start_project("sanayi", "apartman_kucuk")
+			for i in range(2):
+				Sim.end_day()
+			var site: Rect2 = WorldLayout.CONSTRUCTION_SITE
+			var center := Vector3(site.position.x + site.size.x * 0.5, 0.05, site.position.y + site.size.y * 0.5)
+			_main.player.global_position = center + Vector3(0.0, 0.05, 7.5)
+			var cam := Camera3D.new()
+			cam.name = "SiteCamera"
+			_main.add_child(cam)
+			cam.global_position = center + Vector3(6.0, 6.0, 12.0)
+			cam.look_at(center + Vector3(0.0, 3.0, 0.0))
+			cam.make_current()
 		"quests":
 			Events.quests_requested.emit()
 		"settings":

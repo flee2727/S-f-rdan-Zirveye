@@ -32,7 +32,7 @@ func unlock(id: String) -> bool:
 				}))
 		return false
 	var data := Balance.business_data(id)
-	if not GameState.spend(int(data.get("cost", 0))):
+	if not GameState.spend(int(data.get("cost", 0)), "isletme", "İşletme açılışı"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	GameState.unlocked_businesses.append(id)
@@ -52,5 +52,5 @@ func unlocked_count() -> int:
 func _on_day_changed(_day: int) -> void:
 	var income := daily_income()
 	if income > 0:
-		GameState.earn(income)
+		GameState.earn(income, true, "isletme", "İşletme günlük geliri")
 		Events.toast.emit(Loc.tf("toast_passive_income", {"amount": income}))

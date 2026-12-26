@@ -1,0 +1,461 @@
+extends Node
+## Araç ticareti (Aşama 12): ilanlar, ekspertiz, pazarlık, galeri envanteri ve satış.
+## Tüm ilanlar çevrimdışı üretilir; gerçek marka/model kullanılmaz.
+
+signal changed()
+signal offer_resolved(listing_id: int, kind: String, amount: int, message: String)
+
+var unlocked := false
+var slots := Balance.GALLERY_BASE_SLOTS
+var listings: Array = []
+var inventory: Array = []
+var deals := 0
+var realized_profit := 0
+
+var _next_id := 1
+var _rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	Events.day_changed.connect(_on_day_changed)
+	_rng.randomize()
+
+func reset() -> void:
+	unlocked = false
+	slots = Balance.GALLERY_BASE_SLOTS
+	listings.clear()
+	inventory.clear()
+	deals = 0
+	realized_profit = 0
+	_next_id = 1
+	changed.emit()
+
+func _on_day_changed(_day: int) -> void:
+	if not is_unlocked():
+		return
+	refresh_listings()
+	_auto_sell_pass()
+
+## --- Galeri açılışı ve kapasite ---
+
+func is_unlocked() -> bool:
+	return unlocked or Business.is_unlocked("oto_galeri")
+
+func can_unlock() -> Dictionary:
+	if unlocked:
+		return {"ok": false, "reason": "already"}
+	if not GameState.can_afford(Balance.GALLERY_OPEN_COST):
+		return {"ok": false, "reason": "money"}
+	return {"ok": true, "reason": ""}
+
+func unlock() -> bool:
+	if unlocked or Business.is_unlocked("oto_galeri"):
+		unlocked = true
+		Events.toast.emit("Oto galeri zaten açık.")
+		return false
+	if not bool(can_unlock()["ok"]):
+		Events.toast.emit(Loc.t("toast_no_money"))
+		return false
+	if not Business.unlock("oto_galeri"):
+		return false
+	unlocked = true
+	refresh_listings()
+	Events.toast.emit("Oto galeri açıldı. İlanları inceleyip araç alıp satabilirsin.")
+	changed.emit()
+	return true
+
+func expand_cost() -> int:
+	return Balance.GALLERY_EXPAND_COST * slots / Balance.GALLERY_BASE_SLOTS
+
+func expand() -> bool:
+	var cost := expand_cost()
+	if not GameState.spend(cost, "arac", "Galeri büyütme"):
+		Events.toast.emit(Loc.t("toast_no_money"))
+		return false
+	slots += 2
+	Events.toast.emit("Galeri büyüdü: %d araçlık yer." % slots)
+	changed.emit()
+	return true
+
+func free_slots() -> int:
+	return maxi(0, slots - inventory.size())
+
+func inventory_value() -> int:
+	var total := 0
+	for item in inventory:
+		total += fair_value_of(item)
+	return total
+
+func inventory_cost() -> int:
+	var total := 0
+	for item in inventory:
+		total += int(item.get("expenses", 0))
+	return total
+
+## --- İlan üretimi ---
+
+func refresh_listings() -> void:
+	listings.clear()
+	var count := _rng.randi_range(3, 5)
+	for i in range(count):
+		listings.append(_make_listing())
+	changed.emit()
+
+func _make_listing() -> Dictionary:
+	var ids := Balance.car_ids()
+	var model_id := String(ids[_rng.randi_range(0, ids.size() - 1)])
+	var model := Balance.car_data(model_id)
+	var year := _rng.randi_range(int(model.get("first_year", 2008)), int(model.get("last_year", 2020)))
+	var age := maxi(Balance.CALENDAR_YEAR - year, 1)
+	var km := int(model.get("km_year", 16000)) * age + _rng.randi_range(-9000, 24000)
+	km = maxi(km, 4000)
+	var condition := clampf(88.0 - float(age) * 2.1 - float(km) / 9000.0 + _rng.randf_range(-5.0, 5.0), 28.0, 97.0)
+	var faults: Array = []
+	for visible in [["kaporta", 0.55], ["boya", 0.5], ["suspansiyon", 0.35]]:
+		if _rng.randf() < float(visible[1]):
+			faults.append(_make_fault(String(visible[0])))
+	for hidden in [["motor", 0.38], ["vites", 0.3], ["elektrik", 0.28]]:
+		if _rng.randf() < float(hidden[1]) + (100.0 - condition) / 400.0:
+			faults.append(_make_fault(String(hidden[0])))
+	var clean := _clean_value(model, year, km, condition)
+	var ask := int(round(float(clean) * _rng.randf_range(1.02, 1.20)))
+	var listing := {
+		"id": _next_id,
+		"model": model_id,
+		"year": year,
+		"km": km,
+		"condition": condition,
+		"faults": faults,
+		"seller": Balance.SELLER_TYPES[_rng.randi_range(0, Balance.SELLER_TYPES.size() - 1)],
+		"patience": _rng.randf_range(0.25, 1.0),
+		"ask": ask,
+		"agreed": 0,
+		"counter": 0,
+		"attempts": 0,
+		"revealed": false,
+		"opened": false,
+		"expertise_paid": 0,
+		"listed_day": Clock.day,
+	}
+	_next_id += 1
+	return listing
+
+func _make_fault(id: String) -> Dictionary:
+	return {
+		"id": id,
+		"severity": _rng.randf_range(0.35, 1.0),
+	}
+
+## --- Değerleme ---
+
+func _clean_value(model: Dictionary, year: int, km: int, condition: float) -> int:
+	var age := maxi(Balance.CALENDAR_YEAR - year, 1)
+	var age_factor := clampf(1.0 - float(age) * 0.048, 0.30, 1.0)
+	var expected_km := float(age * int(model.get("km_year", 16000)))
+	var km_factor := clampf(1.0 - (float(km) - expected_km) / maxf(expected_km, 1.0) * 0.18, 0.70, 1.06)
+	var cond_factor := 0.72 + condition / 100.0 * 0.28
+	return int(round(float(model.get("base", 50000)) * age_factor * km_factor * cond_factor))
+
+func repair_cost_of(vehicle: Dictionary) -> int:
+	var model := Balance.car_data(String(vehicle.get("model", "")))
+	var base := float(model.get("base", 50000))
+	var total := 0.0
+	for fault in vehicle.get("faults", []):
+		var data := Balance.fault_data(String(fault.get("id", "")))
+		total += base * float(data.get("cost", 0.05)) * float(fault.get("severity", 0.5))
+	return int(round(total))
+
+## Onarım görmemiş bir aracın adil piyasa değeri.
+func fair_value_of(vehicle: Dictionary) -> int:
+	var model := Balance.car_data(String(vehicle.get("model", "")))
+	if model.is_empty():
+		return 0
+	var clean := _clean_value(model, int(vehicle.get("year", 2015)), int(vehicle.get("km", 100000)),
+			float(vehicle.get("condition", 70.0)))
+	return maxi(1500, clean - repair_cost_of(vehicle))
+
+func fair_value(listing: Dictionary) -> int:
+	return fair_value_of(listing)
+
+func hidden_faults(listing: Dictionary) -> Array:
+	return _faults_matching(listing, true)
+
+func visible_faults(listing: Dictionary) -> Array:
+	return _faults_matching(listing, false)
+
+func _faults_matching(vehicle: Dictionary, hidden: bool) -> Array:
+	var out: Array = []
+	for fault in vehicle.get("faults", []):
+		var data := Balance.fault_data(String(fault.get("id", "")))
+		if bool(data.get("hidden", false)) == hidden:
+			out.append(fault)
+	return out
+
+func fault_names(vehicle: Dictionary, include_hidden: bool = true) -> String:
+	var names: Array = []
+	for fault in vehicle.get("faults", []):
+		var data := Balance.fault_data(String(fault.get("id", "")))
+		if not include_hidden and bool(data.get("hidden", false)):
+			continue
+		names.append(String(data.get("name", fault.get("id", "?"))))
+	return ", ".join(names)
+
+## --- Ekspertiz ---
+
+func find_listing(id: int) -> Dictionary:
+	for listing in listings:
+		if int(listing["id"]) == id:
+			return listing
+	return {}
+
+func inspect(id: int) -> bool:
+	var listing := find_listing(id)
+	if listing.is_empty():
+		return false
+	listing["opened"] = true
+	changed.emit()
+	return true
+
+func expertise_price() -> int:
+	return Balance.EXPERTISE_COST
+
+func run_expertise(id: int) -> bool:
+	var listing := find_listing(id)
+	if listing.is_empty():
+		return false
+	if bool(listing.get("revealed", false)):
+		Events.toast.emit("Bu araç için ekspertiz yapıldı.")
+		return false
+	if not GameState.spend(Balance.EXPERTISE_COST, "arac", "Ekspertiz ücreti"):
+		Events.toast.emit(Loc.t("toast_no_money"))
+		return false
+	listing["revealed"] = true
+	listing["opened"] = true
+	listing["expertise_paid"] = int(listing.get("expertise_paid", 0)) + Balance.EXPERTISE_COST
+	changed.emit()
+	var report := fault_names(listing)
+	var estimate := repair_cost_of(listing)
+	Events.toast.emit("Ekspertiz: %s · tahmini tamir %s" % [
+		report if not report.is_empty() else "arıza yok", UITheme.money(estimate),
+	])
+	return true
+
+## --- Pazarlık ---
+
+## Satıcının kabul edeceği alt sınır. Ekspertiz yaptırmak pazarlık gücünü artırır.
+func _accept_anchor(listing: Dictionary) -> int:
+	var fair := float(fair_value(listing))
+	var leverage := 0.0
+	if bool(listing.get("revealed", false)):
+		leverage += 0.05
+	leverage += (1.0 - float(listing.get("patience", 0.5))) * 0.05
+	leverage += minf(float(listing.get("attempts", 0)) * 0.01, 0.03)
+	return int(round(fair * clampf(1.06 - leverage, 0.92, 1.06)))
+
+func offer(id: int, amount: int) -> Dictionary:
+	var listing := find_listing(id)
+	if listing.is_empty():
+		return _resolve(id, "reject", 0, "İlan bulunamadı.")
+	if int(listing.get("counter", 0)) > 0:
+		return _resolve(id, "counter", int(listing["counter"]), "Satıcı zaten karşı teklif verdi.")
+	if int(listing.get("attempts", 0)) >= Balance.MAX_OFFER_ATTEMPTS:
+		return _resolve(id, "silent", 0, "Satıcı bu araç için görüşmeyi kapattı.")
+	if amount <= 0:
+		return _resolve(id, "reject", 0, "Teklif geçersiz.")
+	var ask := int(listing.get("ask", 0))
+	listing["attempts"] = int(listing.get("attempts", 0)) + 1
+	if amount >= ask:
+		listing["agreed"] = amount
+		return _resolve(id, "accept", amount, "Satıcı teklifini kabul etti: %s" % UITheme.money(amount))
+	var anchor := _accept_anchor(listing)
+	if amount >= anchor:
+		listing["agreed"] = amount
+		return _resolve(id, "accept", amount, "El sıkıştınız: %s" % UITheme.money(amount))
+	if amount >= int(round(float(anchor) * 0.90)):
+		var counter := int(round(float(anchor) * 1.15))
+		listing["counter"] = counter
+		changed.emit()
+		return _resolve(id, "counter", counter, "Satıcı karşı teklif verdi: %s" % UITheme.money(counter))
+	listing["patience"] = maxf(0.0, float(listing.get("patience", 0.5)) - 0.3)
+	changed.emit()
+	if int(listing.get("attempts", 0)) >= Balance.MAX_OFFER_ATTEMPTS:
+		listings.erase(listing)
+		changed.emit()
+		return _resolve(id, "silent", 0, "Satıcı teklifleri düşük buldu ve ilandan çekildi.")
+	return _resolve(id, "reject", 0, "Teklif çok düşük. Satıcı kabul etmedi.")
+
+func _resolve(id: int, kind: String, amount: int, message: String) -> Dictionary:
+	Events.toast.emit(message)
+	offer_resolved.emit(id, kind, amount, message)
+	return {"kind": kind, "amount": amount, "message": message}
+
+func accept_counter(id: int) -> bool:
+	var listing := find_listing(id)
+	if listing.is_empty():
+		return false
+	var counter := int(listing.get("counter", 0))
+	if counter <= 0:
+		return false
+	listing["agreed"] = counter
+	listing["counter"] = 0
+	changed.emit()
+	Events.toast.emit("Karşı teklif kabul edildi: %s. Aracı satın alabilirsin." % UITheme.money(counter))
+	return true
+
+## --- Satın alma ve galeri ---
+
+func agreed_price(listing: Dictionary) -> int:
+	var agreed := int(listing.get("agreed", 0))
+	return agreed if agreed > 0 else int(listing.get("ask", 0))
+
+func buy(id: int) -> bool:
+	var listing := find_listing(id)
+	if listing.is_empty():
+		return false
+	if inventory.size() >= slots:
+		Events.toast.emit("Galeride yer yok. Araç sat veya galeriyi büyüt.")
+		return false
+	var price := agreed_price(listing)
+	if not GameState.spend(price, "arac", "Araç alımı"):
+		Events.toast.emit(Loc.t("toast_no_money"))
+		return false
+	inventory.append({
+		"id": int(listing["id"]),
+		"model": String(listing["model"]),
+		"year": int(listing["year"]),
+		"km": int(listing["km"]),
+		"condition": float(listing["condition"]),
+		"faults": (listing["faults"] as Array).duplicate(true),
+		"cost": price,
+		"expenses": price + int(listing.get("expertise_paid", 0)),
+		"ask": 0,
+		"days_held": 0,
+		"bought_day": Clock.day,
+	})
+	listings.erase(listing)
+	Events.vehicle_purchased.emit(String(listing["model"]))
+	Events.toast.emit("Araç galeriye girdi: %s · %s" % [vehicle_label(listing), UITheme.money(price)])
+	changed.emit()
+	return true
+
+func vehicle_label(vehicle: Dictionary) -> String:
+	var model := Balance.car_data(String(vehicle.get("model", "")))
+	var name := String(model.get("name", vehicle.get("model", "Araç")))
+	return "%s (%d)" % [name, int(vehicle.get("year", 0))]
+
+func repair_cost(index: int) -> int:
+	if index < 0 or index >= inventory.size():
+		return 0
+	return repair_cost_of(inventory[index])
+
+func repair(index: int) -> bool:
+	if index < 0 or index >= inventory.size():
+		return false
+	var item: Dictionary = inventory[index]
+	var cost := repair_cost_of(item)
+	if cost <= 0:
+		Events.toast.emit("Aracın onarım gerektiren arızası yok.")
+		return false
+	if not GameState.spend(cost, "arac", "Araç bakımı"):
+		Events.toast.emit(Loc.t("toast_no_money"))
+		return false
+	item["faults"] = []
+	item["condition"] = clampf(float(item.get("condition", 70.0)) + 12.0, 0.0, 100.0)
+	item["expenses"] = int(item.get("expenses", 0)) + cost
+	changed.emit()
+	Events.toast.emit("Araç bakımı yapıldı (%s)." % UITheme.money(cost))
+	return true
+
+func suggested_price(index: int) -> int:
+	if index < 0 or index >= inventory.size():
+		return 0
+	return fair_value_of(inventory[index])
+
+func set_ask(index: int, price: int) -> void:
+	if index < 0 or index >= inventory.size():
+		return
+	inventory[index]["ask"] = maxi(0, price)
+	changed.emit()
+
+func buyer_chance(index: int) -> float:
+	if index < 0 or index >= inventory.size():
+		return 0.0
+	var item: Dictionary = inventory[index]
+	var ask := int(item.get("ask", 0))
+	if ask <= 0:
+		return 0.0
+	var fair := maxf(1.0, float(fair_value_of(item)))
+	var ratio := float(ask) / fair
+	return clampf(1.05 - (ratio - 1.0) * 2.4, 0.03, 0.97)
+
+func profit_of(index: int) -> int:
+	if index < 0 or index >= inventory.size():
+		return 0
+	var item: Dictionary = inventory[index]
+	return int(item.get("ask", 0)) - int(item.get("expenses", 0))
+
+func try_sell(index: int) -> bool:
+	if index < 0 or index >= inventory.size():
+		return false
+	var item: Dictionary = inventory[index]
+	var ask := int(item.get("ask", 0))
+	if ask <= 0:
+		Events.toast.emit("Önce satış fiyatı belirle.")
+		return false
+	if _rng.randf() > buyer_chance(index):
+		Events.toast.emit("Bu fiyata alıcı çıkmadı. Fiyatı düşür veya yarın tekrar dene.")
+		changed.emit()
+		return false
+	return _complete_sale(index)
+
+func _complete_sale(index: int) -> bool:
+	var item: Dictionary = inventory[index]
+	var ask := int(item.get("ask", 0))
+	var profit := ask - int(item.get("expenses", 0))
+	GameState.earn(ask, true, "arac", "Araç satışı")
+	inventory.remove_at(index)
+	deals += 1
+	realized_profit += profit
+	Events.vehicle_sold.emit(String(item.get("model", "")))
+	Events.toast.emit("Araç satıldı: %s · %s%s" % [
+		vehicle_label(item), "+" if profit >= 0 else "", UITheme.money(profit),
+	])
+	changed.emit()
+	return true
+
+func _auto_sell_pass() -> void:
+	var index := inventory.size() - 1
+	while index >= 0:
+		var item: Dictionary = inventory[index]
+		item["days_held"] = int(item.get("days_held", 0)) + 1
+		if int(item.get("ask", 0)) > 0 and _rng.randf() < buyer_chance(index) * 0.45:
+			_complete_sale(index)
+		index -= 1
+
+## --- Kayıt ---
+
+func to_dict() -> Dictionary:
+	return {
+		"unlocked": unlocked,
+		"slots": slots,
+		"listings": listings.duplicate(true),
+		"inventory": inventory.duplicate(true),
+		"deals": deals,
+		"realized_profit": realized_profit,
+		"next_id": _next_id,
+	}
+
+func from_dict(data: Dictionary) -> void:
+	unlocked = bool(data.get("unlocked", false)) or GameState.unlocked_businesses.has("oto_galeri")
+	slots = maxi(Balance.GALLERY_BASE_SLOTS, int(data.get("slots", Balance.GALLERY_BASE_SLOTS)))
+	listings.clear()
+	for entry in data.get("listings", []):
+		if entry is Dictionary and Balance.car_data(String(entry.get("model", ""))) != {}:
+			listings.append((entry as Dictionary).duplicate(true))
+	inventory.clear()
+	for entry in data.get("inventory", []):
+		if entry is Dictionary and Balance.car_data(String(entry.get("model", ""))) != {}:
+			inventory.append((entry as Dictionary).duplicate(true))
+	deals = int(data.get("deals", 0))
+	realized_profit = int(data.get("realized_profit", 0))
+	_next_id = int(data.get("next_id", 1))
+	changed.emit()

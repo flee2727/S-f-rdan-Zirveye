@@ -8,6 +8,8 @@ const PANEL_SCRIPTS := {
 	"piyasa": preload("res://scripts/ui/management/mg_market.gd"),
 	"personel": preload("res://scripts/ui/management/mg_staff.gd"),
 	"isletmeler": preload("res://scripts/ui/management/mg_business.gd"),
+	"arac": preload("res://scripts/ui/management/mg_vehicles.gd"),
+	"insaat": preload("res://scripts/ui/management/mg_construction.gd"),
 	"kampanya": preload("res://scripts/ui/management/mg_campaigns.gd"),
 	"finans": preload("res://scripts/ui/management/mg_finance.gd"),
 	"gorevler": preload("res://scripts/ui/management/mg_quests.gd"),
@@ -19,6 +21,8 @@ const TAB_LABELS := [
 	{"id": "piyasa", "label": "Piyasa"},
 	{"id": "personel", "label": "Personel"},
 	{"id": "isletmeler", "label": "İşletme"},
+	{"id": "arac", "label": "Araç"},
+	{"id": "insaat", "label": "İnşaat"},
 	{"id": "kampanya", "label": "Kampanya"},
 	{"id": "finans", "label": "Finans"},
 	{"id": "gorevler", "label": "Görev"},
@@ -41,6 +45,7 @@ var _member_label: Label
 var _rep_label: Label
 var _city_label: Label
 var _rank_label: Label
+var _name_label: Label
 var _time_bar: ProgressBar
 var _log: RichTextLabel
 var _toast: Label
@@ -113,6 +118,7 @@ func _build_top_bar() -> Control:
 	_rep_label = _stat(top, "İtibar", "0")
 	_city_label = _stat(top, "Şehir", "-")
 	_rank_label = _stat(top, "Unvan", "-")
+	_name_label = _stat(top, "Salon", "-")
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
@@ -225,7 +231,7 @@ func _build_right_side() -> Control:
 	side.add_theme_constant_override("separation", 8)
 
 	var tabs := GridContainer.new()
-	tabs.columns = 4
+	tabs.columns = 5
 	tabs.add_theme_constant_override("h_separation", 6)
 	tabs.add_theme_constant_override("v_separation", 6)
 	side.add_child(tabs)
@@ -346,6 +352,8 @@ func _refresh_stats() -> void:
 		_city_label.text = City.city_name()
 	if _rank_label != null:
 		_rank_label.text = Empire.rank_title()
+	if _name_label != null:
+		_name_label.text = "%s%s" % [Gym.gym_name, "" if Gym.is_open else " (kapalı)"]
 
 func _on_money_changed(_money: int, _delta: int) -> void:
 	_refresh_stats()

@@ -64,7 +64,7 @@ func start(id: String) -> bool:
 				Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	var cost := cost_of(id)
-	if not GameState.spend(cost):
+	if not GameState.spend(cost, "salon", "Kampanya bütçesi"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	var data := Balance.campaign_data(id)

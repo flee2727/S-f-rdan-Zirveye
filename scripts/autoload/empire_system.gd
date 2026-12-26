@@ -14,13 +14,17 @@ func _ready() -> void:
 	Events.business_unlocked.connect(func(_id: String) -> void: check_rank())
 	Events.construction_completed.connect(func(_id: String) -> void: check_rank())
 	Events.vehicle_purchased.connect(func(_type: String) -> void: check_rank())
+	Events.vehicle_sold.connect(func(_type: String) -> void: check_rank())
+	Events.land_bought.connect(func(_id: String) -> void: check_rank())
+	Events.contract_completed.connect(func(_id: String) -> void: check_rank())
 
 func reset() -> void:
 	best_rank = 0
 
 ## Kasa dışındaki varlıkların alış değeri (satış değil, portföy büyüklüğü).
 func assets_value() -> int:
-	return property_value() + business_value() + equipment_value() + construction_value() + vehicle_value()
+	return (property_value() + business_value() + equipment_value() + construction_value()
+		+ vehicle_value() + trade_vehicle_value() + contractor_value())
 
 func net_worth() -> int:
 	return GameState.money + assets_value()
@@ -55,6 +59,14 @@ func vehicle_value() -> int:
 		total += int(Balance.vehicle_data(String(id)).get("price", 0))
 	return total
 
+## Oto galerideki araçların adil piyasa değeri.
+func trade_vehicle_value() -> int:
+	return VehicleTrade.inventory_value()
+
+## Tamamlanmış binalarda elde kalan dairelerin değeri.
+func contractor_value() -> int:
+	return Contractor.portfolio_value()
+
 func breakdown() -> Dictionary:
 	return {
 		"kasa": GameState.money,
@@ -62,7 +74,8 @@ func breakdown() -> Dictionary:
 		"isletme": business_value(),
 		"ekipman": equipment_value(),
 		"insaat": construction_value(),
-		"arac": vehicle_value(),
+		"arac": vehicle_value() + trade_vehicle_value(),
+		"bina": contractor_value(),
 	}
 
 func rank_index() -> int:

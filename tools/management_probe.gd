@@ -56,7 +56,12 @@ func _test_initial() -> void:
 	_check("baslangic_aday", not Members.prospects.is_empty(), "aday=%d" % Members.prospects.size())
 	_check("gorev_zinciri", Quests.chain_id == "management", Quests.chain_id)
 	var quest := Quests.current()
-	_check("ilk_gorev", String(quest.get("id", "")) == "mg_ilk_uye", String(quest.get("id", "")))
+	_check("ilk_gorev", String(quest.get("id", "")) == "mg_salon_adi", String(quest.get("id", "")))
+	_check("salon_kapali_baslamaz", Gym.cleanliness > 90.0, "temizlik=%.1f" % Gym.cleanliness)
+	_check("salon_isim_gorevi", Gym.rename_gym("Probe Arena") and Quests.completed.has("mg_salon_adi"),
+		Gym.gym_name)
+	_check("salon_kapatma", Gym.set_open_state(false) and not Gym.is_open)
+	_check("salon_acma", Gym.set_open_state(true) and Gym.is_open and Quests.completed.has("mg_salon_acil"))
 	_check("sim_aktif", Sim.active)
 
 func _test_signup() -> void:
@@ -70,6 +75,8 @@ func _test_signup() -> void:
 	_check("uye_gorevi_tamam", Quests.completed.has("mg_ilk_uye"))
 	var next_quest := Quests.current()
 	_check("gorev_ilerledi", String(next_quest.get("id", "")) == "mg_ilk_gun", String(next_quest.get("id", "")))
+	_check("salon_gorevleri_once", Quests.completed.has("mg_salon_adi") and Quests.completed.has("mg_salon_acil"),
+		str(Quests.completed))
 	_check("gunluk_gelir_var", Members.projected_daily_income() > 0, "%d" % Members.projected_daily_income())
 
 func _test_day() -> void:
@@ -83,7 +90,7 @@ func _test_day() -> void:
 	_check("gun_ozeti", not entry.is_empty() and int(entry.get("day", 0)) == Clock.day)
 	var income := 0
 	for line in entry.get("lines", []):
-		if String(line.get("label", "")) == "Üye geliri":
+		if String(line.get("label", "")) in ["Üye geliri", "Üye günlük harcaması"]:
 			income = int(line.get("amount", 0))
 	_check("uye_harcamasi", income > 0, "gelir=%d" % income)
 	_check("kasa_degisti", GameState.money != money_before)
@@ -119,7 +126,7 @@ func _test_staff() -> void:
 	_check("maas_yuku", Staff.daily_wages() > 0, "%d" % Staff.daily_wages())
 	_check("personel_gorevi_tamam", Quests.completed.has("mg_personel"))
 	var quest := Quests.current()
-	_check("on_uye_gorevi_sirada", String(quest.get("id", "")) == "mg_on_uye", String(quest.get("id", "")))
+	_check("para_gorevi_sirada", String(quest.get("id", "")) == "mg_para", String(quest.get("id", "")))
 
 func _test_slots() -> void:
 	var guard := 0

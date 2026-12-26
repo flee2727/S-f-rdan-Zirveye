@@ -43,7 +43,7 @@ func start(id: String) -> bool:
 		_toast_reason(String(check["reason"]))
 		return false
 	var data := Balance.construction_data(id)
-	if not GameState.spend(int(data.get("cost", 0))):
+	if not GameState.spend(int(data.get("cost", 0)), "insaat", "İnşaat projesi"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	active_id = id
@@ -59,7 +59,7 @@ func cancel() -> bool:
 	if active_id.is_empty():
 		return false
 	var data := Balance.construction_data(active_id)
-	GameState.earn(int(round(float(data.get("cost", 0)) * 0.5)), false)
+	GameState.earn(int(round(float(data.get("cost", 0)) * 0.5)), false, "insaat", "İnşaat iptal iadesi")
 	active_id = ""
 	days_left = 0
 	Events.toast.emit(Loc.t("toast_construction_cancelled"))

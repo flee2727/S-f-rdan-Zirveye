@@ -247,11 +247,11 @@ func _open_building_panel(id: String) -> void:
 		return
 	match id:
 		"insaat":
-			Events.construction_requested.emit()
+			ui.open_management("insaat")
 		"emlak":
-			Events.real_estate_requested.emit()
+			ui.open_management("isletmeler")
 		"galeri":
-			Events.businesses_requested.emit()
+			ui.open_management("arac")
 		"garaj":
 			Events.vehicles_requested.emit()
 

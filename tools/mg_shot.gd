@@ -6,6 +6,7 @@ var _frames := 90
 var _out := "/tmp/mg_shot.png"
 var _tab := ""
 var _demo := false
+var _trade := false
 var _samples: Array = []
 
 func _ready() -> void:
@@ -18,6 +19,8 @@ func _ready() -> void:
 			_tab = arg.substr(6)
 		elif arg == "--demo":
 			_demo = true
+		elif arg == "--trade":
+			_trade = true
 	var scene := load("res://scenes/management.tscn") as PackedScene
 	if scene == null:
 		push_error("management.tscn yuklenemedi")
@@ -37,6 +40,27 @@ func _ready() -> void:
 			Sim.end_day()
 		instance.call("_refresh_all")
 		await get_tree().process_frame
+	if _trade:
+		await get_tree().process_frame
+		print("TRADE | start")
+		GameState.money = 400000
+		VehicleTrade.unlock()
+		VehicleTrade.refresh_listings()
+		print("TRADE | unlocked listings=", VehicleTrade.listings.size())
+		VehicleTrade.run_expertise(int(VehicleTrade.listings[0]["id"]))
+		VehicleTrade.buy(int(VehicleTrade.listings[1]["id"]))
+		print("TRADE | contractor")
+		Contractor.unlock()
+		Contractor.buy_land("cesme")
+		Contractor.start_project("cesme", "apartman_kucuk")
+		print("TRADE | days")
+		for i in range(2):
+			Sim.end_day()
+		print("TRADE | days done")
+		instance.call("_refresh_all")
+		print("TRADE | refreshed")
+		await get_tree().process_frame
+		print("TRADE | frame ok")
 	if not _tab.is_empty() and instance.has_method("_select_tab"):
 		instance.call_deferred("_select_tab", _tab)
 

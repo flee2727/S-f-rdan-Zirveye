@@ -126,6 +126,19 @@ Kabul ölçütü (karşılandı): oyuncu salon önünden bir araca binip sokakta
 - [x] Testler: `test_runner` 690 + `city_probe` 58 + `management_probe` 49 + `balance_probe` 7 + `platform_check` 21 + `playthrough_probe` 12 = **837 kontrol, 0 hata**
 - [ ] Sonraki: salon çalışanları için vardiya/bakım olayları, araç alım-satımının şehir içi galeriyle bütünleşmesi, inşaat ve emlak işletmelerinin dünyada görünür şubeye dönüşmesi, genişleyen şehir (bölge yükleme), gerçek cihazda FPS doğrulaması
 
+### Aşama 12 — Salon kimliği, araç ticareti, müteahhitlik (tamamlandı)
+
+- [x] Salon kimliği: `Gym.gym_name` + `rename_gym()`, `is_open` (kapalıyken müşteri/üye geliri yok), günlük temizlik düşüşü ve ücretli temizlik
+- [x] `Ledger` autoload: kategori + etiket + gün ile işlem defteri; `GameState.earn/spend` imzaları kategori/label alır; gün sonu dökümü ve Finans paneli defterden beslenir
+- [x] Araç ticareti (`VehicleTrade`): 14 Türkçe model, günlük ilan üretimi, ekspertiz, 3 denemeli pazarlık (ret/karşı teklif/kabul), galeriye alım, bakım, satış, gerçekleşen kâr
+- [x] Müteahhitlik (`Contractor`): 4 arsa, 4 proje tipi, günlük inşaat ilerlemesi, teslim sonrası daire satışı ve günlük kira geliri
+- [x] Dünyada şantiye: `ConstructionVisuals` iskelet + yükselen bina + aşama tabelası; tamamlanınca "BİNA TAMAMLANDI"
+- [x] Dünya masaları yönetim kaplamasının doğru sekmesini açar (galeri→araç, inşaat→inşaat, emlak→işletme)
+- [x] Yönetim kaplaması 10 sekme: `uyeler, ekipman, piyasa, personel, isletmeler, arac, insaat, kampanya, finans, gorevler`
+- [x] `MG_QUESTS` zinciri 16 adıma çıktı (salon adı → salonu aç → ilk üye → ilk gün → ekipman → personel → ₺50.000 → oto galeri → ilk araç → ilk satış → müteahhitlik → arsa → ilk bina → ilk daire → on üye → emlak ofisi)
+- [x] Testler: `test_runner` 738 + `trade_probe` 112 + `tycoon_probe` 87 + `city_probe` 65 + `management_probe` 57 + `platform_check` 21 + `playthrough_probe` 12 + `balance_probe` 7 = **1.099 kontrol, 0 hata**
+- [ ] Sonraki: salon çalışanları için vardiya/bakım olayları, ikinci el araç pazarında müşteri talebi simülasyonu, inşaat projelerinde malzeme tedarik zinciri, şehirde bölge yükleme, gerçek cihazda FPS doğrulaması
+
 ## Teknik borç ve riskler
 
 | Konu | Durum | Not |

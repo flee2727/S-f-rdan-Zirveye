@@ -15,6 +15,16 @@ func _ready() -> void:
 	Events.business_unlocked.connect(_on_business_unlocked)
 	Events.member_signed.connect(_on_member_signed)
 	Events.management_day.connect(_on_management_day)
+	Events.gym_named.connect(func(_name: String) -> void: _handle("gym_named"))
+	Events.gym_opened.connect(func(is_open: bool) -> void:
+		if is_open:
+			_handle("gym_opened"))
+	Events.vehicle_purchased.connect(func(_type: String) -> void: _handle("vehicle_purchased"))
+	Events.vehicle_sold.connect(func(_type: String) -> void: _handle("vehicle_sold"))
+	Events.land_bought.connect(func(_id: String) -> void: _handle("land_bought"))
+	Events.contract_completed.connect(func(_id: String) -> void: _handle("contract_completed"))
+	Events.apartment_sold.connect(func(_id: String) -> void: _handle("apartment_sold"))
+	Events.money_changed.connect(func(_money: int, _delta: int) -> void: _check_money())
 
 func chain() -> Array:
 	return Balance.quest_chain(chain_id)
@@ -62,8 +72,8 @@ func _on_equipment_repaired(_type: String) -> void:
 func _on_staff_hired(_id: String) -> void:
 	_handle("staff_hired")
 
-func _on_business_unlocked(_id: String) -> void:
-	_handle("business_unlocked")
+func _on_business_unlocked(id: String) -> void:
+	_handle("business_unlocked", id)
 
 func _on_member_signed(_name: String) -> void:
 	_handle("member_signed")
@@ -71,9 +81,12 @@ func _on_member_signed(_name: String) -> void:
 func _on_management_day(_day: int, _summary: Dictionary) -> void:
 	_handle("management_day")
 
-func _handle(event_name: String) -> void:
+func _handle(event_name: String, extra: String = "") -> void:
 	for quest in chain():
 		if String(quest.get("event", "")) != event_name:
+			continue
+		var wanted := String(quest.get("business", ""))
+		if not wanted.is_empty() and wanted != extra:
 			continue
 		var id := String(quest["id"])
 		if completed.has(id):
@@ -85,13 +98,28 @@ func _handle(event_name: String) -> void:
 		if value >= target:
 			_complete(quest)
 
+## Kasa hedefli görevler: hedefe ulaşınca (tek sefer) tamamlanır.
+func _check_money() -> void:
+	for quest in chain():
+		if String(quest.get("event", "")) != "money":
+			continue
+		var id := String(quest["id"])
+		if completed.has(id):
+			continue
+		var target := int(quest.get("target", 1))
+		if GameState.money < target:
+			continue
+		progress[id] = target
+		Events.quest_progressed.emit(id, target, target)
+		_complete(quest)
+
 func _complete(quest: Dictionary) -> void:
 	var id: String = quest["id"]
 	if completed.has(id):
 		return
 	completed.append(id)
 	var reward := int(quest.get("reward", 0))
-	GameState.earn(reward, false)
+	GameState.earn(reward, false, "gorev", "Görev ödülü")
 	_advance()
 	Events.quest_completed.emit(id, reward)
 	Events.toast.emit(Loc.tf("quest_completed_toast", {"title": quest.get("title", ""), "reward": reward}))

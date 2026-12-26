@@ -13,11 +13,81 @@ const STARTER := [
 var installed: Array = []
 var slots_extra := 0
 
+## Salon kimliği ve işletme durumu (Aşama 12): isim, açık/kapalı, temizlik.
+signal identity_changed()
+const DEFAULT_NAME := "Yıldız Spor Salonu"
+
+var gym_name := DEFAULT_NAME
+var is_open := true
+var cleanliness := 100.0
+
 func reset() -> void:
 	installed.clear()
 	slots_extra = 0
+	gym_name = DEFAULT_NAME
+	is_open = true
+	cleanliness = 100.0
 	starter_set()
 	changed.emit()
+	identity_changed.emit()
+
+## --- Salon işletme durumu ---
+
+func rename_gym(value: String) -> bool:
+	var trimmed := value.strip_edges()
+	if trimmed.length() < 3 or trimmed.length() > 28:
+		Events.toast.emit("Salon adı 3–28 karakter olmalı.")
+		return false
+	if trimmed == gym_name:
+		return false
+	gym_name = trimmed
+	identity_changed.emit()
+	Events.gym_named.emit(gym_name)
+	Events.toast.emit("Salonun yeni adı: %s" % gym_name)
+	return true
+
+func set_open_state(value: bool) -> bool:
+	if value == is_open:
+		return false
+	is_open = value
+	identity_changed.emit()
+	Events.gym_opened.emit(is_open)
+	Events.toast.emit("Salon açıldı. Müşteriler gelebilir." if is_open else "Salon kapatıldı. Üye girişi ve yeni kayıt yok.")
+	return true
+
+func clean_cost() -> int:
+	if cleanliness >= 99.0:
+		return 0
+	return int(round(Balance.CLEAN_BASE_COST + (100.0 - cleanliness) * Balance.CLEAN_COST_PER_POINT))
+
+func clean() -> bool:
+	var cost := clean_cost()
+	if cost <= 0:
+		Events.toast.emit("Salon zaten temiz.")
+		return false
+	if not GameState.spend(cost, "salon", "Temizlik"):
+		Events.toast.emit(Loc.t("toast_no_money"))
+		return false
+	var gained := 55.0 + float(Staff.size_of_role("cleaner")) * 20.0
+	cleanliness = clampf(cleanliness + gained, 0.0, 100.0)
+	changed.emit()
+	identity_changed.emit()
+	Events.toast.emit("Salon temizlendi (%d%%)." % int(round(cleanliness)))
+	return true
+
+func daily_dirty(members: int = 0) -> void:
+	var rate := Balance.DIRTY_BASE + float(members) * Balance.DIRTY_PER_MEMBER
+	rate *= maxf(0.35, 1.0 - float(Staff.size_of_role("cleaner")) * 0.35)
+	var before := cleanliness
+	cleanliness = clampf(cleanliness - rate, 0.0, 100.0)
+	if before >= 30.0 and cleanliness < 30.0:
+		Events.toast.emit("Salon çok kirli. Temizlemezsen üyeler ayrılacak.")
+	changed.emit()
+	identity_changed.emit()
+
+## Temizlik memnuniyete doğrudan etki eder: %100 temizlik tam puan, %0 temizlik -22 puan.
+func cleanliness_penalty() -> float:
+	return (100.0 - cleanliness) / 100.0 * 22.0
 
 func starter_set() -> void:
 	if not installed.is_empty():
@@ -87,7 +157,7 @@ func repair(at: int) -> bool:
 		return false
 	var missing := Balance.CONDITION_MAX - condition
 	var cost := maxi(Balance.REPAIR_MIN_COST, int(round(missing * Balance.REPAIR_COST_PER_POINT)))
-	if not GameState.spend(cost):
+	if not GameState.spend(cost, "salon", "Ekipman onarımı"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	item["condition"] = Balance.CONDITION_MAX
@@ -111,7 +181,7 @@ func sell(at: int) -> bool:
 	var type := String(item["type"])
 	var value := Market.sell_value(type, float(item["condition"]))
 	installed.remove_at(at)
-	GameState.earn(value)
+	GameState.earn(value, true, "salon", "Ekipman satışı")
 	Events.equipment_sold.emit(type)
 	Events.toast.emit("Satıldı: %s (+%d ₺)" % [Balance.equipment_data(type).get("name", type), value])
 	changed.emit()
@@ -238,7 +308,13 @@ func rect_free(rect: Rect2, ignore_index: int) -> bool:
 	return true
 
 func to_dict() -> Dictionary:
-	return {"installed": installed.duplicate(true), "slots_extra": slots_extra}
+	return {
+		"installed": installed.duplicate(true),
+		"slots_extra": slots_extra,
+		"name": gym_name,
+		"open": is_open,
+		"cleanliness": cleanliness,
+	}
 
 func from_dict(data: Dictionary) -> void:
 	installed.clear()
@@ -260,4 +336,9 @@ func from_dict(data: Dictionary) -> void:
 			"rot": float(item.get("rot", 0.0)),
 		})
 	slots_extra = int(data.get("slots_extra", 0))
+	var saved_name := String(data.get("name", DEFAULT_NAME)).strip_edges()
+	gym_name = saved_name if saved_name.length() >= 3 else DEFAULT_NAME
+	is_open = bool(data.get("open", true))
+	cleanliness = clampf(float(data.get("cleanliness", 100.0)), 0.0, 100.0)
 	changed.emit()
+	identity_changed.emit()

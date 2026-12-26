@@ -1,6 +1,36 @@
 # Test raporu
 
-Son güncelleme: 2026-12-26 (Aşama 1–11: şehir seçimi, kampanya, emlak, imparatorluk sıralaması, 945 kontrol)
+Son güncelleme: 2026-12-26 (Aşama 1–12: şehir seçimi, kampanya, emlak, imparatorluk sıralaması, araç ticareti, müteahhitlik; 1.099 kontrol)
+
+## Aşama 12 — Salon kimliği, araç ticareti, müteahhitlik testleri
+
+Yeni test dosyası: `tools/trade_probe.tscn` (112 kontrol) + genişletilen `tools/tycoon_probe.tscn`
+(87 kontrol, gerçek düğme tıklamaları) + `tools/city_probe.tscn` (65 kontrol, şantiye görseli).
+
+```bash
+godot --headless --path . res://tools/trade_probe.tscn     # SUMMARY | checks=112 failures=0 (TRADE_OK)
+godot --headless --path . res://tools/tycoon_probe.tscn    # SUMMARY | checks=87 failures=0 (TYCOON_OK)
+godot --headless --path . res://tools/city_probe.tscn      # SUMMARY | checks=65 failures=0 (CITY_OK)
+godot --headless --path . res://tests/test_runner.tscn     # SUMMARY | checks=738 failures=0 (ALL_TESTS_PASSED)
+```
+
+| Alan | Doğrulanan davranış |
+| --- | --- |
+| Salon kimliği | Varsayılan ad dolu; 2 karakterden kısa ad reddedilir; geçerli ad kayda yazılır; `mg_salon_adi` görevi tamamlanır |
+| Aç/kapat | Kapalıyken yeni aday gelmez, üye harcaması işlemez, memnuniyet düşer; açılınca gelir ve memnuniyet geri gelir; `mg_salon_acil` görevi tamamlanır |
+| Temizlik | Gün geçtikçe düşer, memnuniyeti düşürür, `Gym.clean()` ücreti deftere `Temizlik` etiketiyle yazar, %90 üstüne çıkar, zaten temizken tekrar ücret almaz |
+| İşlem defteri | Kategori bazlı net toplamlar, son kayıt sırası, etiket toplamları (görev ödüllerinden bağımsız para doğrulaması) |
+| Galeri kilidi | Parasız açılmaz; açılışta `İşletme açılışı` gideri tam olarak düşer, `oto_galeri` kilidi ve `mg_oto_galeri` görevi tamamlanır, ilanlar üretilir |
+| İlanlar | Her ilanda geçerli model, modelin ilk üretim yılından küçük olmayan yıl, pozitif fiyat ve adil değer; arıza sınıflandırması (görünür/gizli) tutarlı |
+| Ekspertiz | Ücret tam bir kez düşer, ilan `revealed` olur, ikinci çağrı ücret almaz |
+| Pazarlık | Çok düşük teklif reddedilir ve teklif hakkı tükenir; istenen fiyat kabul edilir ve anlaşılan fiyat kaydedilir; yakın teklif karşı teklif alır, karşı teklif kabul edilince fiyat sabitlenir; pazarlık tek başına para hareketi yaratmaz |
+| Alım / bakım / satış | Araç bedeli deftere düşer, galeriye girer, ilan listeden kalkar, `mg_ilk_arac` tamamlanır; bakım arızaları temizler ve masraf defterini büyütür; satış gerçekleşen kârı ve satış sayacını günceller; envanter değeri imparatorluk net değerine eklenir |
+| Müteahhitlik | Ofis parasız açılmaz, açılınca `muteahhitlik` kilidi ve görevi tamamlanır; arsa bedeli deftere düşer, aynı arsa iki kez alınamaz; inşaat maliyeti düşer, ikinci arsa alınmadan yeni proje başlamaz, gün geçtikçe aşama ilerler ve bina tamamlanır |
+| Daireler | Daire sayısı veriden gelir; satış bedeli kasaya girer ve durum `satildi` olur, ikinci satış reddedilir; kiralanan daire gün sonunda kira getirir; portföy değeri net değere eklenir |
+| Dünyada şantiye | `ConstructionVisuals._contract_site` başlangıçta gizli; proje başlayınca görünür, gövde yükselir, tabela `ŞANTİYE` → `TAMAMLANDI` metnine geçer |
+| Arayüz (gerçek düğmeler) | Üyeler sekmesinde ad alanı + "Adı Kaydet" salonu yeniden adlandırır; "Salon Kapat"/"Salonu Aç" durumu değiştirir; Araç sekmesinde "Galeriyi Aç" ve "Ekspertiz" düğmeleri çalışır ve rapor görünür; İnşaat sekmesinde "Ofisi Aç", "Arsayı Al", "Projeyi Başlat" düğmeleri gerçek durumu değiştirir; Finans sekmesinde "Sektör Kâr" ve "İşlem Geçmişi" kartları çizilir |
+| Kayıt | Salon adı, galeri kilidi, araç envanteri ve satış fiyatı, arsa sahipliği, inşaat ilerlemesi ve işlem geçmişi kayıttan geri gelir |
+| Dünya masaları | Galeri masası → `arac` sekmesi, inşaat masası → `insaat` sekmesi, emlak masası → `isletmeler` sekmesi (`test_runner`) |
 
 ## Aşama 11 — İmparatorluk sıralaması testleri
 
@@ -200,7 +230,7 @@ Komut:
 godot --headless --path . res://tests/test_runner.tscn
 ```
 
-Son sonuç: **`SUMMARY | checks=657 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
+Son sonuç: **`SUMMARY | checks=738 failures=0` → `RESULT | ALL_TESTS_PASSED`** (çıkış kodu 0).
 
 Kapsam:
 
@@ -227,9 +257,10 @@ Kapsam:
 | Zaman | Gün ilerlemesi, gün başı sıfırlama, kapanış saatinde kapalı, sabah açık |
 | Aşama 4 veri | 4 bölge ve sınır geçişleri, inşaat/mülk fiyat-süre-kira-limit alanları, vites eşikleri, yakıt maliyeti, mülk satış değeri |
 | Şehir dünyası | `CityBuilder` düğümü, 2 trafik ışığı, ≥2 servis alanı, 4 girilebilir bina (rect/masa/merkez eşleşmesi), salonun bina sayılmaması, yaya ve trafik sistemi bağlantısı |
-| Bina girişi | Galeri kapısından yürüyerek içeri girme, HUD'da bina adı, masa düğmesiyle 4 panelin (işletme/inşaat/emlak/araç) açılması |
+| Bina girişi | Galeri kapısından yürüyerek içeri girme, HUD'da bina adı, masaların yönetim kaplamasını doğru sekmeyle açması (galeri→araç, inşaat→inşaat, emlak→işletme) |
 | İnşaat | Proje başlatma, tek aktif proje kuralı, gün sayacı, bedel düşümü, gün geçişiyle tamamlanma, gelir çarpanı (+%5), kapasite bonusu (+2), garajın park kapasitesini artırması |
 | Emlak | Alım ve bedel, geçersiz tür reddi, günlük kira geliri, portföy limiti, %80 satış geliri |
+| Yönetim sekmeleri | 10 sekme (`uyeler, ekipman, piyasa, personel, isletmeler, arac, insaat, kampanya, finans, gorevler`) kayıtlı ve ilk görev `mg_salon_adi` |
 | Araç derinliği | Dolu depo/hasarsız teslim, vites göstergesi (N→ileri), motor ses düğümü ve frekansı, sürüşte yakıt tüketimi, yakıtsız aracın sürilemez olması, yakıt doldurma ücreti, hasar ve tamir ücreti, çarpışma hasarı |
 | Trafik | Kırmızı ışıkta geçiş cezası, hız limiti cezası, limit altında ceza yok, ışık durum değişimi |
 | Yayalar | Araç çarpmasının algılanması, ceza veya itibar kaybı, araçta hasar |
@@ -326,22 +357,23 @@ KEYSTORE_PATH=~/sifirdan.keystore KEYSTORE_ALIAS=sifirdan KEYSTORE_PASSWORD=*** 
 | Kontrol | Debug APK | Release APK |
 | --- | --- | --- |
 | Dosya | `dist/sifirdan-zirveye.apk` | `dist/sifirdan-zirveye-release.apk` |
-| Boyut | 48.322.386 bayt | 45.692.801 bayt |
-| SHA-256 | her derlemede değişir (imza zaman damgası) — `sha256sum` ile bakın | aynı |
+| Boyut | 48.507.467 bayt | 45.877.882 bayt |
+| SHA-256 | `04d88f92d39d42dfa8a9d9ddda98e5488425d5cc250d884b68c10f5dc4a88820` (Aşama 12 derlemesi) | `eace6f5902b76edc78aff9a87402dab3548446e5e28d24e82090914c65eea02d` |
 | İmza | `CN=Android Debug` (v1+v2+v3) | `CN=Sifirdan Zirveye Demo` (v1+v2+v3), demo anahtarı |
 | Hizalama | `zipalign -c -v 4` başarılı | `zipalign -c -v 4` başarılı |
 | Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 | aynı |
 | SDK | minSdk 21, targetSdk 34, compileSdk 34 | aynı |
 | Yerel kod | `arm64-v8a`, `armeabi-v7a` | aynı |
 | Etiket | `Sıfırdan Zirveye` | aynı |
-| İçerik | 58 `.gdc` = kaynaktaki 58 `.gd` (birebir) | 58 `.gdc` |
+| İçerik | 83 `.gdc` = kaynaktaki 83 `.gd` (birebir; `ledger`, `vehicle_trade`, `contractor`, `mg_vehicles`, `mg_construction` dahil) | 83 `.gdc` |
 
 Notlar:
 
 - SHA-256 değerleri her derlemede değişir (APK içine zaman damgası/imza bloğu girer); aynı komutla yeniden üretildiğinde içerik aynıdır.
 - Release anahtarı depoda **tutulmaz**; `demo123456` parolalı demo keystore depo dışında (`/workspace/keys/sifirdan-demo.keystore`) üretilip yalnızca derleme sırasında kullanıldı. Play Store'a yükleme için kendi anahtarınızı üretin:
   `keytool -genkeypair -keystore ~/sifirdan.keystore -alias sifirdan -keyalg RSA -keysize 2048 -validity 10000`
-- Debug APK `48,3 MB`, release `45,7 MB`; fark büyük ölçüde debug şablonunun hata ayıklama katmanından gelir.
+- Debug APK `48,5 MB`, release `45,9 MB`; fark büyük ölçüde debug şablonunun hata ayıklama katmanından gelir.
+- İndirme: `http://<host>:12001/sifirdan-zirveye-release.apk` (yerel statik sunucu `dist/` klasörünü servis eder).
 
 Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parameter "m" is null` uyarıları üretir (`servers/rendering/dummy/storage/mesh_storage.h`). Bu, gerçek renderer ile yapılan `xvfb` çalıştırmalarında görülmez (0 hata) ve proje kaynaklı değildir.
 
