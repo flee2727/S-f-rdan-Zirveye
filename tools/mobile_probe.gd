@@ -44,6 +44,36 @@ func _run() -> void:
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "oyunun ana ses kanalı kapalı")
 	check(Gym.installed.size() == 2 and GameState.money == City.start_money(), "başlangıç sermayesi ve salon")
 	check(dashboard.find_children("*", "Node3D", true, false).is_empty(), "aktif sahne tamamen 2B")
+	var before_cards := SaveManager.build_payload()
+	dashboard.tab = 1
+	dashboard.render()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(dashboard.body.find_children("*", "OptionButton", true, false).is_empty(), "salonda açılır menü yok")
+	check(_button(dashboard, "Fiyatı kaydet") == null and _button(dashboard, "Antrenör") == null, "paket ve personel ayrıntıları kapalı başlıyor")
+	_press(dashboard, "3 Aylık")
+	check(dashboard.cards.selection.get("gym_plans") == "uc_aylik" and _button(dashboard, "Fiyatı kaydet") != null, "üç aylık kart kendi düzenleyicisini açıyor")
+	_press(dashboard, "Yıllık")
+	await get_tree().process_frame
+	check(not _button(dashboard, "3 Aylık").button_pressed and _button(dashboard, "Yıllık").button_pressed, "aynı anda yalnız seçilen paket açık")
+	var inputs: Array[Node] = dashboard.body.find_children("*", "LineEdit", true, false)
+	check(inputs.size() == 1 and inputs[0].text == str(Members.price_for("yillik")), "yıllık editör mevcut fiyatı gösteriyor")
+	if not inputs.is_empty():
+		inputs[0].text = "14500"
+		_press(dashboard, "Fiyatı kaydet")
+	await get_tree().process_frame
+	check(Members.price_for("yillik") == 14500 and Members.price_for("uc_aylik") == Balance.plan_fee("uc_aylik", Members.monthly_fee),
+		"yıllık fiyat değişikliği diğer pakete dokunmuyor")
+	_press(dashboard, "Personel")
+	check(_button(dashboard, "Antrenör") != null and _button(dashboard, "Ekipman satın al") == null, "personel kartı yalnız kendi ayrıntısını açıyor")
+	_press(dashboard, "Ekipman")
+	await get_tree().process_frame
+	check(_button(dashboard, "Antrenör") == null and _button(dashboard, "Ekipman satın al") != null, "başka bölüme geçince personel ayrıntıları kapanıyor")
+	check(SaveManager.apply_payload(before_cards), "kart testleri sonrası başlangıç kaydı geri yükleniyor")
+	dashboard.cards.selection.clear()
+	dashboard.tab = 0
+	dashboard.render()
+	await get_tree().process_frame
 	var plan = Enterprise.plan
 	var deal: Dictionary = plan.offers()[0]
 	var before := GameState.money

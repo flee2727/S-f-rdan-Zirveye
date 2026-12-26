@@ -1,96 +1,17 @@
 extends RefCounted
 
 const SHOWROOM := preload("res://assets/showroom.webp")
-const GYM_FRONT := preload("res://assets/district.webp")
+const GymPage := preload("res://scripts/mobile/gym_page.gd")
 
 var ui
+var gym_page: RefCounted
 
 func _init(dashboard: Control) -> void:
 	ui = dashboard
+	gym_page = GymPage.new(dashboard)
 
 func gym() -> void:
-	var summary = ui.box(ui.body, Gym.gym_name, "", "gym")
-	var membership = ui.row(summary)
-	ui.chip(membership, "%d / %d Üye" % [Members.active_count(), Members.capacity()], "", true)
-	ui.chip(membership, "İtibar %d" % GameState.reputation, "", false)
-	ui.chip(membership, "Memnuniyet %%%d" % Members.satisfaction(), "", false)
-	var operation = ui.row(summary)
-	ui.chip(operation, "Temizlik %%%d" % Gym.cleanliness, "", false)
-	ui.chip(operation, "Tahmini hasılat %s" % ui.price(Members.projected_daily_income()), "cash", true)
-	var photo: Panel = ui.artwork(summary, GYM_FRONT, 144)
-	var sign: Label = ui.label(photo, Gym.gym_name, 11)
-	sign.autowrap_mode = TextServer.AUTOWRAP_OFF
-	sign.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sign.add_theme_font_override("font", ui.strong)
-	sign.add_theme_color_override("font_color", Color("#b9fff2"))
-	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign.anchor_left = 0.33
-	sign.anchor_right = 0.72
-	sign.anchor_top = 0.13
-	sign.anchor_bottom = 0.25
-	ui.primary(ui.action(summary, "Temizlik yap  ·  " + ui.price(Gym.clean_cost()), Gym.clean, Gym.clean_cost() > 0), "teal")
-	ui.primary(ui.action(summary, "Ekipman alanını artır  ·  " + ui.price(3000), func():
-		if not GameState.spend(3000, "salon", "Kapasite yatırımı"):
-			return false
-		Gym.add_slot(2)
-		return true))
-	var plans = ui.box(ui.body, "Üyelik paketleri", "", "cash")
-	var plan_cards = ui.row(plans)
-	for id in Balance.plan_ids():
-		ui.tile(plan_cards, Members.plan_label(id), ui.price(Members.price_for(id)), Color.TRANSPARENT, id != "aylik")
-	var fee_line = ui.row(plans)
-	var fee_title: Label = ui.label(fee_line, "Temel aidat", 13)
-	fee_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	fee_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var fee = ui.amount(fee_line, "Temel aidat", Members.monthly_fee)
-	fee.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ui.primary(ui.action(plans, "Temel aidatı güncelle", func(): Members.set_fee(fee.text.to_int())), "teal")
-	var plan_row = ui.row(plans)
-	var per_plan := OptionButton.new()
-	per_plan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for id in Balance.plan_ids():
-		per_plan.add_item(Members.plan_label(id))
-	plan_row.add_child(per_plan)
-	var price_input = ui.amount(plan_row, "Paket ücreti", 0)
-	price_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ui.action(plans, "Paket fiyatını uygula (0 = varsayılan)", func():
-		return Members.set_plan_price(Balance.plan_ids()[per_plan.selected], price_input.text.to_int()))
-	var leads = ui.box(ui.body, "Üyelik başvuruları", "Yeni adaylar gün sonunda gelir.")
-	for index in range(Members.prospects.size()):
-		var lead: Dictionary = Members.prospects[index]
-		ui.action(leads, "%s · %s · Kaydet" % [lead.name, Members.plan_label(lead.plan)], func():
-			return Members.sign_up(index), Members.free_capacity() > 0)
-	var equipment = ui.box(ui.body, "Ekipman", "%d / %d alan kullanılıyor" % [Gym.used_slots(), Gym.slots()])
-	for i in range(Gym.installed.size()):
-		var item: Dictionary = Gym.installed[i]
-		ui.label(equipment, "%s · Kondisyon %d%%" % [Balance.equipment_data(item.type).name, item.condition])
-		ui.action(equipment, "Bakım · " + ui.money(Gym.repair_cost(i)), func(): return Gym.repair(i), Gym.repair_cost(i) > 0)
-		ui.action(equipment, "Ekipmanı sat", func(): return Gym.sell(i))
-	var picker := OptionButton.new()
-	var types := Balance.EQUIPMENT.keys()
-	for type in types:
-		picker.add_item("%s · %s" % [Balance.equipment_data(type).name, ui.money(Market.price_of(type))])
-	equipment.add_child(picker)
-	ui.action(equipment, "Satın al ve kur", func(): return Gym.buy_mobile(types[picker.selected]))
-	for i in range(Market.stock.size()):
-		var item_name := String(Balance.equipment_data(Market.stock[i]).name)
-		ui.action(equipment, "Depodan sat · " + item_name, func(): return Market.sell_from_stock(i))
-	var staff = ui.box(ui.body, "Personel", "Günlük maaş toplamı " + ui.money(Staff.daily_wages()))
-	for id in Balance.staff_ids():
-		var data := Balance.staff_data(id)
-		ui.label(staff, "%s  ·  %d çalışan" % [data.name, Staff.size_of_role(id)])
-		ui.action(staff, "İşe al", func(): return Staff.hire(id))
-		if Staff.is_hired(id):
-			ui.label(staff, "Taban ve prim: %s/gün (şehir katsayısı hariç)" % ui.money(Staff.wage_of(id)))
-			var bonus = ui.amount(staff, "Günlük prim", int(Staff.bonuses.get(id, 0)))
-			ui.action(staff, "Primi güncelle", func(): return Staff.set_bonus(id, bonus.text.to_int()))
-			ui.action(staff, "İşten çıkar", func(): return Staff.dismiss(id))
-	var ads = ui.box(ui.body, "Reklam kampanyaları")
-	for id in Balance.campaign_ids():
-		ui.action(ads, "%s · %s" % [Campaign.label(id), ("%d gün kaldı" % Campaign.days_left(id)) if Campaign.is_active(id) else ui.money(Campaign.cost_of(id))],
-			func(): return Campaign.start(id), not Campaign.is_active(id))
+	gym_page.render()
 
 func market_page() -> void:
 	var bar = ui.box(ui.body, "")
@@ -125,29 +46,13 @@ func vehicles() -> void:
 		ui.label(locked, "Galeriyi açarak ilanları incele ve araç ticaretine başla.", 13).add_theme_color_override("font_color", ui.muted())
 		return
 	ui.label(summary, "Stok %d / %d  ·  Gerçekleşen kâr %s" % [VehicleTrade.inventory.size(), VehicleTrade.slots, ui.money(VehicleTrade.realized_profit)])
-	ui.action(summary, "Kapasiteyi artır  ·  " + ui.money(VehicleTrade.expand_cost()), VehicleTrade.expand)
-	ui.action(summary, "Satış danışmanı  ·  %s (%d)" % [ui.price(3500), VehicleTrade.sales_staff], VehicleTrade.hire_salesperson, VehicleTrade.sales_staff < 3)
-	var filters = ui.box(ui.body, "İlan filtreleri")
-	var segment_picker := OptionButton.new()
-	var segments := ["", "Hatchback", "Sedan", "SUV", "Ticari", "Coupé"]
-	for value in segments:
-		segment_picker.add_item("Tüm kasalar" if value.is_empty() else value)
-	filters.add_child(segment_picker)
-	segment_picker.select(maxi(0, segments.find(ui.segment)))
-	segment_picker.item_selected.connect(func(i: int):
-		ui.segment = segments[i]
-		ui.render(true))
-	var sorting := OptionButton.new()
-	for value in ["Yeni ilanlar", "En düşük fiyat", "En düşük kilometre"]:
-		sorting.add_item(value)
-	filters.add_child(sorting)
-	sorting.select(ui.sort_mode)
-	sorting.item_selected.connect(func(i: int):
-		ui.sort_mode = i
-		ui.render(true))
-	ui.btn(filters, "Tüm ilanları göster" if ui.favorites_only else "Yalnız favorileri göster", func():
-		ui.favorites_only = not ui.favorites_only
-		ui.render(true))
+	ui.cards.card(ui.body, "dealership", "manage", "Galeri yönetimi",
+		"%d / %d araç · %d danışman" % [VehicleTrade.inventory.size(), VehicleTrade.slots, VehicleTrade.sales_staff],
+		func(detail: VBoxContainer):
+			ui.action(detail, "Kapasiteyi artır  ·  " + ui.price(VehicleTrade.expand_cost()), VehicleTrade.expand)
+			ui.action(detail, "Satış danışmanı al  ·  " + ui.price(3500), VehicleTrade.hire_salesperson, VehicleTrade.sales_staff < 3), "holding")
+	ui.cards.card(ui.body, "dealership", "filters", "İlan filtreleri",
+		("Favoriler" if ui.favorites_only else "Tüm ilanlar") + (" · " + ui.segment if ui.segment != "" else ""), _vehicle_filters, "market")
 	var listings := VehicleTrade.listings.duplicate()
 	if ui.sort_mode == 1:
 		listings.sort_custom(func(a, b): return VehicleTrade.agreed_price(a) < VehicleTrade.agreed_price(b))
@@ -160,43 +65,80 @@ func vehicles() -> void:
 		if (ui.favorites_only and not Enterprise.favorites.has(id)) or (ui.segment != "" and model.segment != ui.segment):
 			continue
 		visible += 1
-		var card = ui.box(ui.body, VehicleTrade.vehicle_label(item), "%d km · %s · %s\nKondisyon %d%% · %s\nPiyasa %s · Satıcı %s\nHasar: %s\nSon bakım: %d km" % [
-			item.km, model.get("fuel", "Benzin"), model.get("gear", "Manuel"), item.condition, item.seller,
-			ui.money(VehicleTrade.fair_value(item)), ui.money(VehicleTrade.agreed_price(item)),
-			VehicleTrade.fault_names(item, bool(item.revealed)), int(item.get("service_km", 0))])
-		ui.art(card, "car", 1.0, model.segment)
-		ui.action(card, "Favoriden çıkar" if Enterprise.favorites.has(id) else "Favoriye ekle", func():
-			if Enterprise.favorites.has(id):
-				Enterprise.favorites.erase(id)
-			else:
-				Enterprise.favorites.append(id))
-		ui.action(card, "Ekspertiz  ·  " + ui.money(VehicleTrade.expertise_price()), func(): return VehicleTrade.run_expertise(id), not item.revealed)
-		var bid = ui.amount(card, "Teklif", int(item.ask))
-		ui.action(card, "Satıcıya teklif gönder", func(): return VehicleTrade.offer(id, bid.text.to_int()).kind != "reject")
-		if int(item.counter) > 0:
-			ui.action(card, "Karşı teklifi kabul et · " + ui.money(item.counter), func(): return VehicleTrade.accept_counter(id))
-		ui.action(card, "Satın al  ·  " + ui.money(VehicleTrade.agreed_price(item)), func(): return VehicleTrade.buy(id), VehicleTrade.free_slots() > 0)
+		var price := VehicleTrade.agreed_price(item)
+		ui.cards.card(ui.body, "vehicle_listing", str(id), VehicleTrade.vehicle_label(item),
+			"%d km  ·  %s" % [item.km, ui.price(price)],
+			func(detail: VBoxContainer): _vehicle_listing(detail, item, model), "car")
 	if visible == 0:
 		ui.label(ui.body, "Bu filtrelere uyan ilan yok.")
-	for i in range(VehicleTrade.inventory.size()):
-		var item: Dictionary = VehicleTrade.inventory[i]
-		var card = ui.box(ui.body, VehicleTrade.vehicle_label(item), "Stok · Maliyet %s · Piyasa %s\n%d gündür galeride" % [
-			ui.money(item.expenses), ui.money(VehicleTrade.fair_value_of(item)), item.days_held])
-		ui.action(card, "Onarım ve bakım · " + ui.money(VehicleTrade.repair_cost(i)), func(): return VehicleTrade.repair(i), VehicleTrade.repair_cost(i) > 0)
-		ui.action(card, "Temizle  ·  " + ui.price(300), func(): return VehicleTrade.detail(i), not bool(item.get("detailed", false)))
-		var ask = ui.amount(card, "Satış fiyatı", int(item.ask) if int(item.ask) > 0 else VehicleTrade.suggested_price(i))
-		ui.action(card, "Satış ilanı yayınla / güncelle", func():
-			if ask.text.to_int() <= 0:
-				return false
-			VehicleTrade.set_ask(i, ask.text.to_int())
-			return true)
-		if int(item.ask) > 0:
-			ui.label(card, "İlan fiyatı %s  ·  Hedef kâr %s" % [ui.money(item.ask), ui.money(VehicleTrade.profit_of(i))])
-		var offer := int(item.get("buyer_offer", 0))
-		if offer > 0:
-			ui.action(card, "Alıcı teklifini kabul et  ·  " + ui.money(offer), func(): return VehicleTrade.accept_buyer(i))
-			var counter = ui.amount(card, "Karşı teklif", int(item.ask))
-			ui.action(card, "Alıcıya karşı teklif ver", func(): return VehicleTrade.counter_buyer(i, counter.text.to_int()))
+	if not VehicleTrade.inventory.is_empty():
+		var stock = ui.box(ui.body, "Galerideki araçlar", "", "car")
+		for index in range(VehicleTrade.inventory.size()):
+			var item: Dictionary = VehicleTrade.inventory[index]
+			ui.cards.card(stock, "vehicle_stock", str(item.id), VehicleTrade.vehicle_label(item),
+				"Toplam maliyet %s" % ui.price(int(item.expenses)),
+				func(detail: VBoxContainer): _vehicle_stock(detail, index, item), "car")
+
+func _vehicle_filters(filters: VBoxContainer) -> void:
+	var segment_picker := OptionButton.new()
+	segment_picker.custom_minimum_size.y = 42
+	var segments := ["", "Hatchback", "Sedan", "SUV", "Ticari", "Coupé"]
+	for value in segments:
+		segment_picker.add_item("Tüm kasalar" if value.is_empty() else value)
+	filters.add_child(segment_picker)
+	segment_picker.select(maxi(0, segments.find(ui.segment)))
+	segment_picker.item_selected.connect(func(i: int):
+		ui.segment = segments[i]
+		ui.render(true))
+	var sorting := OptionButton.new()
+	sorting.custom_minimum_size.y = 42
+	for value in ["Yeni ilanlar", "En düşük fiyat", "En düşük kilometre"]:
+		sorting.add_item(value)
+	filters.add_child(sorting)
+	sorting.select(ui.sort_mode)
+	sorting.item_selected.connect(func(i: int):
+		ui.sort_mode = i
+		ui.render(true))
+	ui.btn(filters, "Tüm ilanları göster" if ui.favorites_only else "Yalnız favorileri göster", func():
+		ui.favorites_only = not ui.favorites_only
+		ui.render(true))
+
+func _vehicle_listing(card: VBoxContainer, item: Dictionary, model: Dictionary) -> void:
+	var id := int(item.id)
+	ui.label(card, "%s · %s\nKondisyon %d%% · %s\nPiyasa %s · Satıcı %s\nHasar: %s\nSon bakım: %d km" % [
+		model.get("fuel", "Benzin"), model.get("gear", "Manuel"), item.condition, item.seller,
+		ui.price(VehicleTrade.fair_value(item)), ui.price(VehicleTrade.agreed_price(item)),
+		VehicleTrade.fault_names(item, bool(item.revealed)), int(item.get("service_km", 0))], 14)
+	ui.art(card, "car", 1.0, model.segment)
+	ui.action(card, "Favoriden çıkar" if Enterprise.favorites.has(id) else "Favoriye ekle", func():
+		if Enterprise.favorites.has(id):
+			Enterprise.favorites.erase(id)
+		else:
+			Enterprise.favorites.append(id))
+	ui.action(card, "Ekspertiz  ·  " + ui.price(VehicleTrade.expertise_price()), func(): return VehicleTrade.run_expertise(id), not item.revealed)
+	var bid = ui.amount(card, "Teklif", int(item.ask))
+	ui.action(card, "Satıcıya teklif gönder", func(): return VehicleTrade.offer(id, bid.text.to_int()).kind != "reject")
+	if int(item.counter) > 0:
+		ui.action(card, "Karşı teklifi kabul et · " + ui.price(item.counter), func(): return VehicleTrade.accept_counter(id))
+	ui.primary(ui.action(card, "Satın al  ·  " + ui.price(VehicleTrade.agreed_price(item)), func(): return VehicleTrade.buy(id), VehicleTrade.free_slots() > 0))
+
+func _vehicle_stock(card: VBoxContainer, index: int, item: Dictionary) -> void:
+	ui.label(card, "Piyasa %s · %d gündür galeride" % [ui.price(VehicleTrade.fair_value_of(item)), item.days_held], 14)
+	ui.action(card, "Onarım ve bakım · " + ui.price(VehicleTrade.repair_cost(index)), func(): return VehicleTrade.repair(index), VehicleTrade.repair_cost(index) > 0)
+	ui.action(card, "Temizle  ·  " + ui.price(300), func(): return VehicleTrade.detail(index), not bool(item.get("detailed", false)))
+	var ask = ui.amount(card, "Satış fiyatı", int(item.ask) if int(item.ask) > 0 else VehicleTrade.suggested_price(index))
+	ui.action(card, "Satış ilanı yayınla / güncelle", func():
+		if ask.text.to_int() <= 0:
+			return false
+		VehicleTrade.set_ask(index, ask.text.to_int())
+		return true)
+	if int(item.ask) > 0:
+		ui.label(card, "İlan fiyatı %s  ·  Hedef kâr %s" % [ui.price(item.ask), ui.price(VehicleTrade.profit_of(index))])
+	var offer := int(item.get("buyer_offer", 0))
+	if offer > 0:
+		ui.action(card, "Alıcı teklifini kabul et  ·  " + ui.price(offer), func(): return VehicleTrade.accept_buyer(index))
+		var counter = ui.amount(card, "Karşı teklif", int(item.ask))
+		ui.action(card, "Alıcıya karşı teklif ver", func(): return VehicleTrade.counter_buyer(index, counter.text.to_int()))
 
 func _gallery_feature(parent: Node, icon: String, title: String) -> void:
 	var panel := PanelContainer.new()
@@ -223,48 +165,58 @@ func construction() -> void:
 		return
 	for id in Balance.land_ids():
 		var data := Balance.land_data(id)
-		var card = ui.box(ui.body, data.name, "%s · %s · %d m²\n%s" % [City.city_name(), data.zone, data.area, data.desc])
-		if not Contractor.land_owned(id):
-			ui.art(card, "land")
-			ui.action(card, "Arsayı al  ·  " + ui.money(data.price), func(): return Contractor.buy_land(id))
-			continue
 		var project := Contractor.find_project(id)
-		if String(project.project_id).is_empty():
-			for project_id in Balance.land_projects(id):
-				var spec := Balance.project_data(project_id)
-				ui.action(card, "%s · %s" % [spec.name, ui.money(Contractor.project_price(project_id))],
-					func(): return Contractor.start_project(id, project_id))
-			continue
-		var idx := Contractor.projects.find(project)
-		ui.art(card, "building", Contractor.progress_ratio(project))
-		ui.label(card, "%s · %s\nBütçe %s · Gerçekleşen sonuç %s" % [Contractor.project_title(project),
-			Contractor.stage_label(project), ui.money(project.cost), ui.money(int(project.revenue) - int(project.cost))])
-		if not Contractor.is_completed(project):
-			ui.label(card, "%d / %d gün · %d ekip" % [project.days_done, project.days_total, int(project.get("crews", 1))])
-			ui.action(card, "Ek ekip tut · " + ui.price(2500), func(): return Contractor.add_crew(idx), int(project.get("crews", 1)) < 3)
-		var units := Contractor.units_of(idx)
-		for i in range(units.size()):
-			var unit: Dictionary = units[i]
-			ui.label(card, "Birim %d · %s" % [unit.no, Contractor.unit_status_label(unit.status)])
-			if unit.status == "sahip":
-				ui.action(card, "Sat  ·  " + ui.money(unit.value), func(): return Contractor.sell_unit(idx, i))
-				ui.action(card, "Kirala  ·  " + ui.money(unit.rent) + "/gün", func(): return Contractor.rent_unit(idx, i))
+		var state := "Satılık" if project.is_empty() else Contractor.stage_label(project)
+		ui.cards.card(ui.body, "construction", id, data.name, "%s · %d m² · %s" % [data.zone, data.area, state],
+			func(detail: VBoxContainer): _land_detail(detail, id, data), "build")
+
+func _land_detail(card: VBoxContainer, id: String, data: Dictionary) -> void:
+	ui.label(card, "%s · %s" % [City.city_name(), data.desc], 14)
+	if not Contractor.land_owned(id):
+		ui.art(card, "land")
+		ui.action(card, "Arsayı al  ·  " + ui.money(data.price), func(): return Contractor.buy_land(id))
+		return
+	var project := Contractor.find_project(id)
+	if String(project.project_id).is_empty():
+		for project_id in Balance.land_projects(id):
+			var spec := Balance.project_data(project_id)
+			ui.action(card, "%s · %s" % [spec.name, ui.money(Contractor.project_price(project_id))],
+				func(): return Contractor.start_project(id, project_id))
+		return
+	var idx := Contractor.projects.find(project)
+	ui.art(card, "building", Contractor.progress_ratio(project))
+	ui.label(card, "%s · %s\nBütçe %s · Gerçekleşen sonuç %s" % [Contractor.project_title(project),
+		Contractor.stage_label(project), ui.money(project.cost), ui.money(int(project.revenue) - int(project.cost))])
+	if not Contractor.is_completed(project):
+		ui.label(card, "%d / %d gün · %d ekip" % [project.days_done, project.days_total, int(project.get("crews", 1))])
+		ui.action(card, "Ek ekip tut · " + ui.price(2500), func(): return Contractor.add_crew(idx), int(project.get("crews", 1)) < 3)
+	var units := Contractor.units_of(idx)
+	for i in range(units.size()):
+		var unit: Dictionary = units[i]
+		ui.label(card, "Birim %d · %s" % [unit.no, Contractor.unit_status_label(unit.status)])
+		if unit.status == "sahip":
+			ui.action(card, "Sat  ·  " + ui.money(unit.value), func(): return Contractor.sell_unit(idx, i))
+			ui.action(card, "Kirala  ·  " + ui.money(unit.rent) + "/gün", func(): return Contractor.rent_unit(idx, i))
 
 func estates() -> void:
 	var summary = ui.box(ui.body, "Emlak portföyü", "%s  ·  %d mülk  ·  Değer %s" % [City.city_name(), RealEstate.total_owned(), ui.money(RealEstate.portfolio_value())])
 	ui.art(summary, "building")
 	for id in Balance.property_ids():
 		var spec := Balance.property_data(id)
-		var card = ui.box(ui.body, spec.name, "%s\n%d mülk · Tavsiye edilen kira %s/gün" % [spec.desc, RealEstate.count(id), ui.money(spec.rent)])
-		ui.action(card, "Satın al  ·  " + ui.money(RealEstate.price_of(id)), func(): return RealEstate.buy(id))
-		if RealEstate.count(id) > 0:
-			ui.label(card, RealEstate.lease_status(id))
-			var rent = ui.amount(card, "Günlük kira", RealEstate.ask_rent(id))
-			ui.action(card, "Kira ilanı ver", func(): return RealEstate.list_rent(id, rent.text.to_int()))
-			ui.action(card, "Tadilat  ·  " + ui.money(RealEstate.renovation_cost(id)), func(): return RealEstate.renovate(id))
-			if id == "dukkan":
-				ui.action(card, "Kendi dükkânında salon aç  ·  " + ui.price(6000), RealEstate.open_gym)
-			ui.action(card, "Bir mülk sat  ·  " + ui.money(RealEstate.resale_of(id)), func(): return RealEstate.sell(id))
+		ui.cards.card(ui.body, "estates", id, spec.name, "%d mülk · %s" % [RealEstate.count(id), ui.price(RealEstate.price_of(id))],
+			func(detail: VBoxContainer): _estate_detail(detail, id, spec), "holding")
+
+func _estate_detail(card: VBoxContainer, id: String, spec: Dictionary) -> void:
+	ui.label(card, "%s\nTavsiye edilen kira %s/gün" % [spec.desc, ui.price(spec.rent)], 14)
+	ui.action(card, "Satın al  ·  " + ui.money(RealEstate.price_of(id)), func(): return RealEstate.buy(id))
+	if RealEstate.count(id) > 0:
+		ui.label(card, RealEstate.lease_status(id))
+		var rent = ui.amount(card, "Günlük kira", RealEstate.ask_rent(id))
+		ui.action(card, "Kira ilanı ver", func(): return RealEstate.list_rent(id, rent.text.to_int()))
+		ui.action(card, "Tadilat  ·  " + ui.money(RealEstate.renovation_cost(id)), func(): return RealEstate.renovate(id))
+		if id == "dukkan":
+			ui.action(card, "Kendi dükkânında salon aç  ·  " + ui.price(6000), RealEstate.open_gym)
+		ui.action(card, "Bir mülk sat  ·  " + ui.money(RealEstate.resale_of(id)), func(): return RealEstate.sell(id))
 
 func holding() -> void:
 	var overview = ui.box(ui.body, Enterprise.company, "%s  ·  %s" % [Enterprise.player, Empire.rank_title()], "holding")
@@ -287,7 +239,14 @@ func holding() -> void:
 	ranks.sort_custom(func(a, b): return int(a.value) > int(b.value))
 	for i in range(ranks.size()):
 		_rank_line(overview, i + 1, ranks[i].name, int(ranks[i].value))
-	var expansion = ui.box(ui.body, "Yeni pazarlara açıl", "", "globe")
+	ui.cards.card(ui.body, "holding", "expand", "Yeni pazarlara açıl", "Şube aç, şirket kur veya devral", _expansion, "globe")
+	for i in range(Enterprise.branches.size()):
+		var branch: Dictionary = Enterprise.branches[i]
+		ui.cards.card(ui.body, "holding", "branch_%d" % i, String(branch.title),
+			"%s · Günlük net %s" % [Balance.city_data(branch.city).name, ui.price(branch.net)],
+			func(detail: VBoxContainer): _branch_detail(detail, i, branch), "holding")
+
+func _expansion(expansion: VBoxContainer) -> void:
 	var cities := OptionButton.new()
 	var ids := Balance.city_ids()
 	for id in ids:
@@ -300,18 +259,17 @@ func holding() -> void:
 		return Enterprise.open_company("Hizmet", ids[cities.selected], 22000, name.text))
 	ui.action(expansion, "Kurgusal şirketi devral · " + ui.price(32000), func():
 		return Enterprise.open_company("Ticaret", ids[cities.selected], 32000, "Mavi Hat Ticaret"))
-	for i in range(Enterprise.branches.size()):
-		var branch: Dictionary = Enterprise.branches[i]
-		var card = ui.box(ui.body, branch.title, "%s · %s\nSermaye %s · Günlük net %s\nBirikimli sonuç %s" % [
-			Balance.city_data(branch.city).name, branch.sector, ui.money(branch.capital),
-			ui.money(branch.net), ui.money(branch.total)])
-		if branch.sector == "Spor salonu":
-			ui.label(card, "%d aktif üye" % branch.members)
-		ui.action(card, "Yönetici işe al · " + ui.price(2400), func(): return Enterprise.hire_manager(i), not branch.manager)
-		var funding = ui.amount(card, "Aktarım tutarı", 1000)
-		ui.action(card, "Şirkete sermaye aktar", func(): return Enterprise.transfer(i, funding.text.to_int()))
-		ui.action(card, "Ana kasaya sermaye çek", func(): return Enterprise.transfer(i, -funding.text.to_int()))
-		ui.action(card, "Şirketi sat", func(): return Enterprise.sell_company(i))
+
+func _branch_detail(card: VBoxContainer, i: int, branch: Dictionary) -> void:
+	ui.label(card, "%s · %s\nSermaye %s · Birikimli sonuç %s" % [Balance.city_data(branch.city).name,
+		branch.sector, ui.price(branch.capital), ui.price(branch.total)], 14)
+	if branch.sector == "Spor salonu":
+		ui.label(card, "%d aktif üye" % branch.members)
+	ui.action(card, "Yönetici işe al · " + ui.price(2400), func(): return Enterprise.hire_manager(i), not branch.manager)
+	var funding = ui.amount(card, "Aktarım tutarı", 1000)
+	ui.action(card, "Şirkete sermaye aktar", func(): return Enterprise.transfer(i, funding.text.to_int()))
+	ui.action(card, "Ana kasaya sermaye çek", func(): return Enterprise.transfer(i, -funding.text.to_int()))
+	ui.action(card, "Şirketi sat", func(): return Enterprise.sell_company(i))
 
 func _rank_line(parent: Node, place: int, name: String, value: int) -> void:
 	var mine := name == Enterprise.company

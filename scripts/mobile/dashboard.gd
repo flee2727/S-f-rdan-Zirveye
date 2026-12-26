@@ -3,6 +3,7 @@ extends Control
 const CityDesk = preload("res://scripts/mobile/city_desk.gd")
 const Pages = preload("res://scripts/mobile/sector_pages.gd")
 const Visual = preload("res://scripts/mobile/visual.gd")
+const DisclosureCards = preload("res://scripts/mobile/disclosure_cards.gd")
 const TouchScroll = preload("res://scripts/mobile/touch_scroll.gd")
 const WebTextInput = preload("res://scripts/mobile/web_text_input.gd")
 const Glyph = preload("res://scripts/mobile/dashboard_glyph.gd")
@@ -28,6 +29,7 @@ var segment := ""
 var pages: RefCounted
 var transition: Tween
 var setup := SetupScreen.new()
+var cards := DisclosureCards.new(self)
 var activity: Array[String] = []
 var activity_unread := false
 var bell: Button
@@ -97,6 +99,8 @@ func _colors() -> void:
 	style.set_color("font_placeholder_color", "LineEdit", muted())
 	style.set_color("caret_color", "LineEdit", Color("#146f69") if Enterprise.light else ACCENT)
 	style.set_stylebox("panel", "PopupMenu", framed(panel_tone(), _outline()))
+	style.set_font_size("font_size", "PopupMenu", 17)
+	style.set_constant("v_separation", "PopupMenu", 9)
 	for kind in ["Button", "OptionButton", "LineEdit"]:
 		style.set_stylebox("normal", kind, framed(surface, _outline(), 9))
 		style.set_stylebox("hover", kind, framed(surface.lerp(ACCENT, 0.09), _outline(), 9))
@@ -231,6 +235,7 @@ func render(keep_scroll := false) -> void:
 		if child is CanvasItem or child is Window:
 			child.hide()
 		child.queue_free()
+	cards.begin_render()
 	_colors()
 	if initialized:
 		var bg := ColorRect.new()
@@ -481,6 +486,7 @@ func _launch() -> void:
 	Sim.start()
 	Sim.paused = true
 	initialized = true
+	cards.selection.clear()
 	tab = 0
 	save_and_render()
 
