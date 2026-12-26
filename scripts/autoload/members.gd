@@ -85,8 +85,11 @@ func plan_label(plan_id: String) -> String:
 func price_for(id: String) -> int:
 	return int(plan_prices.get(id, Balance.plan_fee(id, monthly_fee)))
 
+func max_plan_price(id: String) -> int:
+	return maxi(10000, Balance.plan_fee(id, Balance.FEE_MAX))
+
 func set_plan_price(id: String, value: int) -> bool:
-	if not Balance.plan_ids().has(id) or value < 0 or value > 10000:
+	if not Balance.plan_ids().has(id) or value < 0 or value > max_plan_price(id):
 		return false
 	if value == 0:
 		plan_prices.erase(id)
