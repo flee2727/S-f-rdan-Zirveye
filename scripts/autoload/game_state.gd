@@ -31,10 +31,10 @@ func reset_stats() -> void:
 	}
 
 func can_afford(amount: int) -> bool:
-	return money >= amount
+	return amount >= 0 and money >= amount
 
 func earn(amount: int, count_income: bool = true, category: String = "genel", label: String = "") -> void:
-	if amount == 0:
+	if amount <= 0:
 		return
 	money += amount
 	if count_income and amount > 0:
@@ -79,7 +79,7 @@ func to_dict() -> Dictionary:
 	}
 
 func from_dict(data: Dictionary) -> void:
-	money = int(data.get("money", City.start_money()))
+	money = maxi(0, int(data.get("money", City.start_money())))
 	reputation = float(data.get("reputation", Balance.START_REPUTATION))
 	pending_equipment = String(data.get("pending_equipment", ""))
 	var loaded_stats: Dictionary = data.get("stats", {})

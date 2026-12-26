@@ -1,13 +1,19 @@
-# Sıfırdan Zirveye
+# Sıfırdan Zirveye 2.0
 
-Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan, üçüncü şahıs, gerçek 3D, çevrimdışı ve Türkçe bir iş/yaşam simülasyonu.
+Godot 4.3 ile geliştirilen, dikey ekranlı, Türkçe ve çevrimdışı işletme simülasyonu. Türkiye haritasından şehir seç, bir spor salonuyla başla ve şirketler grubunu büyüt. Ekonomik işlemlerde yalnızca kurgusal oyun parası kullanılır.
 
-- Motor: **Godot 4.3** (`gl_compatibility` / OpenGL uyumluluk oluşturucusu)
-- Hedef: **Android öncelikli**, mimari iOS'a taşınabilir (Godot tek kod tabanıyla iOS dışa aktarımı destekler)
-- Dil: tüm arayüz ve içerik **Türkçe**
-- Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
+`scenes/mobile.tscn` ana sahnedir. Özet, Salon, Piyasa ve Holding ekranları 2B arayüzü oluşturur. Gün yalnızca oyuncu ilerlettiğinde kapanır. Kayıt sürümü 4, önceki kayıtları okuyabilir. V3 kayıt ilk açılışta şehir ve işletme verilerini koruyarak mobil arayüze taşınır.
 
-Bu depo Aşama 1–12'yi çalışır durumda içerir. **Açılış sahnesi artık şehir seçimidir** (`scenes/city_select.tscn`): Türkiye haritasından bir şehir seçilir, her şehrin başlangıç sermayesi, kirası, talebi ve maaş çarpanı farklıdır. Seçimden sonra yönetim paneline (`scenes/management.tscn`) geçilir; `3B'de Gez` düğmesi ya da `Yönetim → Dünyaya Geç` aynı kayıtla yürünebilir şehir modunu (`scenes/main.tscn`) açar. Şehir modunda oyuncu üçüncü şahıs kamerayla yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır; yönetim panelleri oyunun üzerine kaplama olarak açılır (`Yönetim` düğmesi, klavyede `Tab`). Yol haritası: `docs/ROADMAP.md`.
+```bash
+godot --headless --path . --import
+godot --path .
+bash tools/run_tests.sh
+GODOT_BIN=godot bash tools/build_android.sh
+```
+
+Android dışa aktarımı için Godot 4.3 şablonları, Android SDK ve JDK yollarını Godot editör ayarlarında tanımla. Debug imzası yerel Android debug anahtarını kullanır. Önceden yüklenmiş APK’ya güncelleme için aynı imza anahtarı gerekir.
+
+Aşağıdaki Aşama 1–12 bölümleri önceki 3B sürümün geliştirme geçmişidir. O sahneler geriye dönük testler için depoda bulunur.
 
 ## Aşama 12 — Salon kimliği, araç ticareti, müteahhitlik ve işlem defteri
 

@@ -19,6 +19,7 @@ SUITES=(
 	"tools/city_probe"
 	"tools/management_probe"
 	"tools/platform_check"
+	"tools/mobile_probe"
 	"tools/playthrough_probe"
 	"tools/balance_probe"
 	"tools/perf_probe"

@@ -80,7 +80,10 @@ func _on_day_changed(day: int) -> void:
 
 	var rent: int = Members.daily_rent()
 	if rent > 0:
-		GameState.spend(rent, "salon", "Salon kirası")
+		if Enterprise.active():
+			Enterprise._charge(rent, "salon", "Salon kirası")
+		else:
+			GameState.spend(rent, "salon", "Salon kirası")
 
 	var prospects: int = Members.generate_prospects()
 
@@ -111,7 +114,7 @@ func _on_day_changed(day: int) -> void:
 	_lines_from_day = day
 	day_settled.emit(entry)
 	Events.management_day.emit(day, entry)
-	if day % 5 == 0:
+	if day % 5 == 0 and not Enterprise.active():
 		SaveManager.save_game(false)
 
 ## Günün para hareketlerini işlem geçmişinden etiketlerine göre toplar.

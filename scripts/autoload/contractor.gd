@@ -1,6 +1,6 @@
 extends Node
 ## Müteahhitlik (Aşama 12): arsa alımı, bina projesi, aşamalı inşaat, daire satışı/kiralaması.
-## Tek seferde bir aktif şantiye yürür; tamamlanan binaların daireleri ayrı yönetilir.
+## Bağımsız şantiyeler kendi bütçe ve ekipleriyle ilerler; tamamlanan binaların daireleri ayrı yönetilir.
 
 signal changed()
 
@@ -27,13 +27,25 @@ func _on_day_changed(_day: int) -> void:
 	for project in projects:
 		if int(project.get("days_done", 0)) >= int(project.get("days_total", 1)):
 			continue
-		project["days_done"] = int(project["days_done"]) + 1
+		if Enterprise.active() and (_day + int(project.id) * 3) % 9 == 0:
+			var overrun := maxi(1, roundi(0.005 * int(project.cost) * Enterprise.materials()))
+			if GameState.spend(overrun, "insaat", "Şantiye ek maliyeti"):
+				project.cost = int(project.cost) + overrun
+			continue
+		project["days_done"] = mini(int(project.days_total), int(project.days_done) + int(project.get("crews", 1)))
 		changed_any = true
 		if int(project["days_done"]) >= int(project["days_total"]):
 			Events.contract_completed.emit(String(project.get("project_id", "")))
 			Events.toast.emit("%s tamamlandı. Daireleri satabilir veya kiraya verebilirsin." % project_title(project))
 	if changed_any:
 		changed.emit()
+	if Enterprise.active():
+		for project in projects:
+			if not is_completed(project):
+				continue
+			for unit in project.get("units", []):
+				if unit.status == "kiralik":
+					project.revenue = int(project.revenue) + int(unit.rent)
 	var rent := daily_rent_income()
 	if rent > 0:
 		GameState.earn(rent, true, "insaat", "Daire kirası")
@@ -145,11 +157,11 @@ func start_project(land_id: String, project_id: String) -> bool:
 	if not Balance.land_projects(land_id).has(project_id):
 		Events.toast.emit("Bu proje bu arsaya uygun değil.")
 		return false
-	if not active_project().is_empty():
+	if not Enterprise.active() and not active_project().is_empty():
 		Events.toast.emit("Aynı anda tek şantiye yürütebilirsin.")
 		return false
 	var data := Balance.project_data(project_id)
-	var cost := int(data.get("cost", 0))
+	var cost := project_price(project_id)
 	if not GameState.spend(cost, "insaat", "İnşaat maliyeti"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
@@ -179,7 +191,9 @@ func stage_label(project: Dictionary) -> String:
 	var data := Balance.project_data(String(project.get("project_id", "")))
 	var stages: Array = data.get("stages", [])
 	if stages.is_empty():
-		return "Beklemede"
+		stages = ["Hazırlık", "Temel", "Yapı", "Tamamlama"]
+	if is_completed(project):
+		return "Tamamlandı"
 	return String(stages[stage_index(project)])
 
 func progress_ratio(project: Dictionary) -> float:
@@ -330,3 +344,18 @@ func from_dict(data: Dictionary) -> void:
 		projects.append((entry as Dictionary).duplicate(true))
 	_next_id = int(data.get("next_id", projects.size() + 1))
 	changed.emit()
+
+func project_price(id: String) -> int:
+	var base := int(Balance.project_data(id).get("cost", 0))
+	return roundi(base * (0.35 + 0.65 * Enterprise.materials())) if Enterprise.active() else base
+
+func add_crew(index: int) -> bool:
+	var project := project_of(index)
+	if project.is_empty() or String(project.project_id).is_empty() or is_completed(project):
+		return false
+	var crews := int(project.get("crews", 1))
+	if crews >= 3 or not GameState.spend(2500, "insaat", "Şantiye ekibi"):
+		return false
+	project.crews = crews + 1
+	project.cost = int(project.cost) + 2500
+	return true

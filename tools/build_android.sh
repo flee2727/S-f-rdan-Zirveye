@@ -58,19 +58,21 @@ verify_apk() {
 	fi
 	echo "-- $(basename "$apk"): $(stat -c%s "$apk") bayt, sha256=$(sha256sum "$apk" | cut -d' ' -f1)"
 	if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/apksigner" ]; then
-		"$BUILD_TOOLS/apksigner" verify "$apk" && echo "   imza: geçerli"
-		"$BUILD_TOOLS/zipalign" -c -v 4 "$apk" > /dev/null 2>&1 && echo "   hizalama: geçerli"
+		"$BUILD_TOOLS/apksigner" verify "$apk" || return 1
+		echo "   imza: geçerli"
+		"$BUILD_TOOLS/zipalign" -c -v 4 "$apk" > /dev/null 2>&1 || return 1
+		echo "   hizalama: geçerli"
 	fi
 }
 
+"$GODOT_BIN" --headless --path . --import || exit 1
 status=0
-ensure_import || status=1
 build_debug || status=1
-verify_apk "$DIST/sifirdan-zirveye.apk"
+verify_apk "$DIST/sifirdan-zirveye.apk" || status=1
 
 if [ "${1:-}" = "--release" ]; then
 	build_release || status=1
-	verify_apk "$DIST/sifirdan-zirveye-release.apk"
+	verify_apk "$DIST/sifirdan-zirveye-release.apk" || status=1
 fi
 
 exit $status

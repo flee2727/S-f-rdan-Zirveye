@@ -1,13 +1,13 @@
 ; Engine configuration file.
-; Sıfırdan Zirveye - üçüncü şahıs 3D iş ve yaşam simülasyonu (Aşama 1)
+; Sıfırdan Zirveye 2.0 · dikey işletme simülasyonu
 config_version=5
 
 [application]
 
 config/name="Sıfırdan Zirveye"
-config/description="Küçük bir spor salonundan şehir imparatorluğuna uzanan üçüncü şahıs 3D iş ve yaşam simülasyonu. Çevrimdışı, Türkçe."
-config/version="0.1.0"
-run/main_scene="res://scenes/city_select.tscn"
+config/description="Çevrimdışı mobil ticaret ve işletme simülasyonu."
+config/version="2.0.0"
+run/main_scene="res://scenes/mobile.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/icon.png"
 boot_splash/bg_color=Color(0.06, 0.08, 0.11, 1)
@@ -42,16 +42,17 @@ VehicleTrade="*res://scripts/autoload/vehicle_trade.gd"
 Contractor="*res://scripts/autoload/contractor.gd"
 Members="*res://scripts/autoload/members.gd"
 Sim="*res://scripts/autoload/sim.gd"
+Enterprise="*res://scripts/mobile/enterprise.gd"
 
 [display]
 
-window/size/viewport_width=1280
-window/size/viewport_height=720
-window/size/window_width_override=1280
-window/size/window_height_override=720
+window/size/viewport_width=420
+window/size/viewport_height=840
+window/size/window_width_override=420
+window/size/window_height_override=840
 window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
-window/handheld/orientation=0
+window/stretch/aspect="keep_width"
+window/handheld/orientation=1
 window/energy_saving/keep_screen_on=true
 
 [input]

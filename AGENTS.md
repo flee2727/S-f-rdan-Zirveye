@@ -1,13 +1,8 @@
-# AGENTS.md — Sıfırdan Zirveye
+# AGENTS.md — Sıfırdan Zirveye 2.0
 
-Godot 4.3 (GDScript) 3D iş/yaşam simülasyonu. Tüm arayüz Türkçe. Hedef: Android (`gl_compatibility`),
-ileride iOS. Çevrimdışı, otomatik kayıt.
+Godot 4.3 (GDScript), dikey 2B ve Türkçe. Ana sahne `scenes/mobile.tscn`. Mobil arayüz `scripts/mobile/` altında, mevcut ekonomi servisleri `scripts/autoload/` altında. V3 kayıtları koru. Yeni mobil ekonomi ve ekran davranışını `tools/mobile_probe.tscn` ile doğrula.
 
-**Varsayılan sahne `scenes/main.tscn` (Aşama 9 birleşik şehir modu).** Oyuncu üçüncü şahıs kamerayla
-şehirde yürür, salona girer, müşteriler gelir ve ekipmanlarda çalışır. Yönetim ekranları ayrı sahne
-değil, aynı oyunun üzerine açılan kaplamadır: `ui.open_management(tab)` / `ui.close_management()`,
-`Yönetim` düğmesi veya `Tab`; kaplama açıkken `ui.is_blocking()` true ve HUD + joystick gizlenir.
-`scenes/management.tscn` (Aşama 8 bağımsız yönetim sahnesi + 3D diyorama) test araçları için korunur.
+Aşağıdaki notlar geriye dönük 3B sahneler ve testler için de geçerlidir.
 
 Ekipman verisinin tek doğruluk kaynağı `Gym.installed` (`type`, `pos`, `rot`, `condition`).
 3B `EquipmentManager` (`scripts/gameplay/equipment_manager.gd`) `Gym.changed` sinyalini dinler ve

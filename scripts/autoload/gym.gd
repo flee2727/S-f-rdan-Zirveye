@@ -342,3 +342,15 @@ func from_dict(data: Dictionary) -> void:
 	cleanliness = clampf(float(data.get("cleanliness", 100.0)), 0.0, 100.0)
 	changed.emit()
 	identity_changed.emit()
+
+## 2B salonda yerleşim hesabı yapılmaz; ekipman kapasiteyi kullanır.
+func buy_mobile(type: String) -> bool:
+	if not Balance.is_valid_equipment(type) or free_slots() <= 0:
+		return false
+	if not GameState.spend(Market.price_of(type), "salon", "Ekipman alımı"):
+		return false
+	installed.append({"type": type, "condition": Balance.CONDITION_MAX, "pos": [0.0, 0.0], "rot": 0.0})
+	GameState.register_equipment_bought()
+	GameState.register_equipment_placed()
+	changed.emit()
+	return true

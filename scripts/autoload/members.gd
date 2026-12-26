@@ -7,6 +7,7 @@ signal changed()
 var list: Array = []
 var prospects: Array = []
 var monthly_fee := Balance.BASE_MONTHLY_FEE
+var plan_prices: Dictionary = {}
 var marketing := 0
 var total_revenue := 0
 var total_churned := 0
@@ -17,6 +18,7 @@ func _ready() -> void:
 	_rng.seed = 424242
 
 func reset() -> void:
+	plan_prices.clear()
 	list.clear()
 	prospects.clear()
 	monthly_fee = Balance.BASE_MONTHLY_FEE
@@ -60,6 +62,13 @@ func daily_rent() -> int:
 
 func satisfaction() -> float:
 	var score := Balance.MEMBER_SATISFACTION_START
+	if Enterprise.active() and not list.is_empty():
+		var premium := 0.0
+		for member in list:
+			var id := String(member.plan)
+			var base_price := maxi(1, Balance.plan_fee(id, monthly_fee))
+			premium += clampf(float(price_for(id)) / base_price - 1.0, -0.4, 2.0)
+		score -= premium * 12.0 / list.size()
 	score += Gym.quality_score() * 18.0
 	score += float(Staff.hired.size()) * 4.0
 	score -= clampf(float(monthly_fee - Balance.BASE_MONTHLY_FEE) / float(Balance.BASE_MONTHLY_FEE), -1.0, 1.5) * 14.0
@@ -72,6 +81,18 @@ func satisfaction() -> float:
 
 func plan_label(plan_id: String) -> String:
 	return String(Balance.plan_data(plan_id).get("name", plan_id))
+
+func price_for(id: String) -> int:
+	return int(plan_prices.get(id, Balance.plan_fee(id, monthly_fee)))
+
+func set_plan_price(id: String, value: int) -> bool:
+	if not Balance.plan_ids().has(id) or value < 0 or value > 10000:
+		return false
+	if value == 0:
+		plan_prices.erase(id)
+	else:
+		plan_prices[id] = value
+	return true
 
 func set_fee(value: int) -> void:
 	monthly_fee = clampi(value, Balance.FEE_MIN, Balance.FEE_MAX)
@@ -104,6 +125,8 @@ func generate_prospects() -> int:
 	var price_factor := clampf(float(Balance.BASE_MONTHLY_FEE) / float(maxi(monthly_fee, 1)), 0.35, 1.4)
 	var base := 1.0 + GameState.reputation * 0.05 + float(marketing) * 0.55 + Gym.quality_score() * 2.2
 	var demand := City.demand_mult() * (1.0 + Campaign.demand_bonus())
+	if Enterprise.active():
+		demand *= Enterprise.demand_cycle()
 	var count := int(clampf(round(base * price_factor * demand), 0.0, float(mini(free, 8))))
 	for i in range(count):
 		prospects.append(_make_prospect())
@@ -133,7 +156,7 @@ func sign_up(at: int) -> bool:
 		return false
 	var prospect: Dictionary = prospects[at]
 	var plan_id := String(prospect.get("plan", "aylik"))
-	var fee := Balance.plan_fee(plan_id, monthly_fee)
+	var fee := price_for(plan_id)
 	GameState.earn(fee, true, "salon", "Üyelik aidatı")
 	var days := int(Balance.plan_data(plan_id).get("days", 30))
 	var member := {
@@ -201,7 +224,7 @@ func settle(day: int) -> Dictionary:
 		var renew_chance := clampf(sat / 100.0, 0.05, 0.98)
 		if _rng.randf() <= renew_chance:
 			var plan_id := String(member.get("plan", "aylik"))
-			var fee := Balance.plan_fee(plan_id, monthly_fee)
+			var fee := price_for(plan_id)
 			var days := int(Balance.plan_data(plan_id).get("days", 30))
 			GameState.earn(fee, true, "salon", "Üyelik aidatı")
 			member["end_day"] = day + days
@@ -242,6 +265,7 @@ func to_dict() -> Dictionary:
 		"list": list.duplicate(true),
 		"prospects": prospects.duplicate(true),
 		"monthly_fee": monthly_fee,
+		"plan_prices": plan_prices.duplicate(),
 		"marketing": marketing,
 		"total_revenue": total_revenue,
 		"total_churned": total_churned,
@@ -277,6 +301,7 @@ func from_dict(data: Dictionary) -> void:
 			"interest": float(prospect.get("interest", 1.0)),
 		})
 	monthly_fee = int(data.get("monthly_fee", Balance.BASE_MONTHLY_FEE))
+	plan_prices = data.get("plan_prices", {}).duplicate()
 	marketing = int(data.get("marketing", 0))
 	total_revenue = int(data.get("total_revenue", 0))
 	total_churned = int(data.get("total_churned", 0))

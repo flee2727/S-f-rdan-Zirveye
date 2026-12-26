@@ -5,12 +5,14 @@ extends Node
 signal changed()
 
 var hired: Array = []
+var bonuses: Dictionary = {}
 
 func _ready() -> void:
 	Events.day_changed.connect(_on_day_changed)
 
 func reset() -> void:
 	hired = []
+	bonuses.clear()
 	changed.emit()
 
 func is_hired(id: String) -> bool:
@@ -54,10 +56,19 @@ func reputation_bonus() -> float:
 		total += float(Balance.staff_data(String(id)).get("reputation_bonus", 0.0))
 	return total
 
+func wage_of(id: String) -> int:
+	return int(Balance.staff_data(id).get("daily_wage", 0)) + int(bonuses.get(id, 0))
+
+func set_bonus(id: String, value: int) -> bool:
+	if not is_hired(id) or value < 0 or value > 500:
+		return false
+	bonuses[id] = value
+	return true
+
 func daily_wages() -> int:
 	var total := 0
 	for id in hired:
-		total += int(Balance.staff_data(String(id)).get("daily_wage", 0))
+		total += wage_of(String(id))
 	return int(round(float(total) * City.wage_mult()))
 
 func auto_repair_per_day() -> float:
@@ -88,6 +99,10 @@ func _auto_repair() -> void:
 	var amount := auto_repair_per_day()
 	if amount <= 0.0:
 		return
+	if Enterprise.active():
+		for i in range(Gym.installed.size()):
+			Gym.set_condition(i, Gym.condition_at(i) + amount)
+		return
 	var repaired := 0
 	for node in get_tree().get_nodes_in_group("equipment"):
 		if node is Equipment and not node.is_ghost and node.condition < Balance.CONDITION_MAX:
@@ -97,12 +112,21 @@ func _auto_repair() -> void:
 		Events.toast.emit(Loc.tf("toast_auto_repair", {"count": repaired}))
 
 func to_dict() -> Dictionary:
-	return {"hired": hired.duplicate()}
+	return {"hired": hired.duplicate(), "bonuses": bonuses.duplicate()}
 
 func from_dict(data: Dictionary) -> void:
 	hired = []
+	bonuses = data.get("bonuses", {}).duplicate()
 	for id in data.get("hired", []):
 		var key := String(id)
 		if Balance.STAFF.has(key):
 			hired.append(key)
 	changed.emit()
+
+func dismiss(id: String) -> bool:
+	if not hired.has(id):
+		return false
+	hired.erase(id)
+	bonuses.erase(id)
+	changed.emit()
+	return true

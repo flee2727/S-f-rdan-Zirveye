@@ -678,10 +678,31 @@ const CAR_FAULTS := {
 const SELLER_TYPES := ["Sahibinden", "İkinci el galeri", "Yetkili servis takası", "İhaleden"]
 
 static func car_data(id: String) -> Dictionary:
-	return CAR_MODELS.get(id, {})
+	if CAR_MODELS.has(id):
+		return CAR_MODELS[id]
+	var entries := id.split("_")
+	if entries.size() != 3 or entries[0] != "seri" or not entries[1].is_valid_int() or not entries[2].is_valid_int():
+		return {}
+	var family := entries[1].to_int()
+	var series := entries[2].to_int()
+	if family < 0 or family >= 10 or series < 0 or series >= 5:
+		return {}
+	var brands := ["Anadolu", "Ege", "Boğaziçi", "Toros", "Karadeniz", "Marmara", "Pera", "Ilgaz", "Dicle", "Sedir"]
+	var names := ["Çınar", "Kumru", "Meriç", "Rota", "Şafak", "Işık", "Kanyon", "Gölge", "Bulut", "Atlas"]
+	var trims := ["S1", "L2", "X3", "K4", "GT5"]
+	return {"name": "%s %s %s" % [brands[family], names[family], trims[series]],
+		"segment": ["Hatchback", "Sedan", "SUV", "Ticari", "Coupé"][series],
+		"fuel": ["Benzin", "Hibrit", "Dizel", "Dizel", "Elektrik"][series],
+		"gear": ["Manuel", "Otomatik", "Otomatik", "Manuel", "Otomatik"][series],
+		"base": 40000 + family * 5200 + series * 17000, "first_year": 2009 + series * 2,
+		"last_year": 2019 + series + family % 3, "km_year": 12000 + series * 2200}
 
 static func car_ids() -> Array:
-	return CAR_MODELS.keys()
+	var ids := CAR_MODELS.keys()
+	for family in range(10):
+		for series in range(5):
+			ids.append("seri_%d_%d" % [family, series])
+	return ids
 
 static func fault_data(id: String) -> Dictionary:
 	return CAR_FAULTS.get(id, {})
@@ -722,6 +743,9 @@ const LANDS := {
 }
 
 const BUILDING_PROJECTS := {
+	"rezidans": {"name": "Rezidans", "cost": 205000, "days": 25, "units": 8, "unit_value": 53000, "unit_rent": 490},
+	"ofis": {"name": "Ofis Binası", "cost": 118000, "days": 17, "units": 5, "unit_value": 52000, "unit_rent": 390},
+	"is_merkezi": {"name": "İş Merkezi", "cost": 192000, "days": 23, "units": 7, "unit_value": 53000, "unit_rent": 480},
 	"apartman_kucuk": {
 		"name": "Küçük Apartman", "desc": "4 daireli, 3 katlı standart apartman.",
 		"cost": 62000, "days": 12, "units": 4, "unit_value": 34000, "unit_rent": 240,
@@ -757,7 +781,12 @@ static func project_ids() -> Array:
 	return BUILDING_PROJECTS.keys()
 
 static func land_projects(land_id: String) -> Array:
-	return land_data(land_id).get("projects", [])
+	var result: Array = land_data(land_id).get("projects", []).duplicate()
+	match land_id:
+		"sahil": result.append("rezidans")
+		"istasyon": result.append("ofis")
+		"sanayi": result.append("is_merkezi")
+	return result
 
 
 ## --- Aşama 11: imparatorluk sıralaması ---

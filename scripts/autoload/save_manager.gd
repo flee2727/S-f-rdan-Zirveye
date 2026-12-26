@@ -2,7 +2,7 @@ extends Node
 ## Çevrimdışı kayıt/geri yükleme. JSON dosyası + yedek kopya, otomatik kayıt zamanlayıcısı.
 ## Dünya verisi (ekipmanlar, oyuncu, işletmeler) main.gd tarafından Callable ile bağlanır.
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const DEFAULT_PATH := "user://savegame.json"
 const BACKUP_PATH := "user://savegame.bak.json"
 
@@ -11,6 +11,7 @@ var backup_path := BACKUP_PATH
 var autosave_enabled := true
 var world_snapshot: Callable = Callable()
 var world_restore: Callable = Callable()
+var preserved_world: Dictionary = {}
 var last_error := ""
 var last_save_unix := 0
 
@@ -25,7 +26,7 @@ func _process(delta: float) -> void:
 		save_game(false)
 
 func build_payload() -> Dictionary:
-	var world: Dictionary = {}
+	var world := preserved_world.duplicate(true)
 	if world_snapshot.is_valid():
 		world = world_snapshot.call()
 	return {
@@ -53,6 +54,7 @@ func build_payload() -> Dictionary:
 		"vehicle_trade": VehicleTrade.to_dict(),
 		"contractor": Contractor.to_dict(),
 		"world": world,
+		"enterprise": Enterprise.to_dict(),
 	}
 
 func has_save(path: String = "") -> bool:
@@ -84,8 +86,6 @@ func save_to(path: String, payload: Dictionary) -> bool:
 	file.close()
 	var abs_tmp := ProjectSettings.globalize_path(tmp_path)
 	var abs_target := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(abs_target)
 	var rename_err := DirAccess.rename_absolute(abs_tmp, abs_target)
 	if rename_err != OK:
 		last_error = "kayıt taşınamadı (%s)" % error_string(rename_err)
@@ -146,8 +146,10 @@ func apply_payload(payload: Dictionary) -> bool:
 	Ledger.from_dict(payload.get("ledger", {}))
 	VehicleTrade.from_dict(payload.get("vehicle_trade", {}))
 	Contractor.from_dict(payload.get("contractor", {}))
+	Enterprise.from_dict(payload.get("enterprise", {}))
+	preserved_world = payload.get("world", {}).duplicate(true)
 	if world_restore.is_valid():
-		world_restore.call(payload.get("world", {}))
+		world_restore.call(preserved_world.duplicate(true))
 	Events.game_loaded.emit()
 	return true
 

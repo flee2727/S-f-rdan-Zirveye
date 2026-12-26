@@ -9,6 +9,7 @@ var unlocked := false
 var slots := Balance.GALLERY_BASE_SLOTS
 var listings: Array = []
 var inventory: Array = []
+var sales_staff := 0
 var deals := 0
 var realized_profit := 0
 
@@ -24,6 +25,7 @@ func reset() -> void:
 	slots = Balance.GALLERY_BASE_SLOTS
 	listings.clear()
 	inventory.clear()
+	sales_staff = 0
 	deals = 0
 	realized_profit = 0
 	_next_id = 1
@@ -33,6 +35,10 @@ func _on_day_changed(_day: int) -> void:
 	if not is_unlocked():
 		return
 	refresh_listings()
+	if Enterprise.active():
+		Enterprise.favorites = Enterprise.favorites.filter(func(id): return not find_listing(int(id)).is_empty())
+		if sales_staff > 0:
+			Enterprise._charge(sales_staff * 90, "arac", "Galeri maaşları")
 	_auto_sell_pass()
 
 ## --- Galeri açılışı ve kapasite ---
@@ -94,7 +100,10 @@ func inventory_cost() -> int:
 ## --- İlan üretimi ---
 
 func refresh_listings() -> void:
-	listings.clear()
+	if Enterprise.active():
+		listings = listings.filter(func(item): return Clock.day - int(item.listed_day) < 3)
+	else:
+		listings.clear()
 	var count := _rng.randi_range(3, 5)
 	for i in range(count):
 		listings.append(_make_listing())
@@ -122,6 +131,7 @@ func _make_listing() -> Dictionary:
 		"id": _next_id,
 		"model": model_id,
 		"year": year,
+		"service_km": maxi(0, km - _rng.randi_range(1200, 18500)),
 		"km": km,
 		"condition": condition,
 		"faults": faults,
@@ -153,7 +163,7 @@ func _clean_value(model: Dictionary, year: int, km: int, condition: float) -> in
 	var expected_km := float(age * int(model.get("km_year", 16000)))
 	var km_factor := clampf(1.0 - (float(km) - expected_km) / maxf(expected_km, 1.0) * 0.18, 0.70, 1.06)
 	var cond_factor := 0.72 + condition / 100.0 * 0.28
-	return int(round(float(model.get("base", 50000)) * age_factor * km_factor * cond_factor))
+	return int(round(float(model.get("base", 50000)) * (Enterprise.car_index() if Enterprise.active() else 1.0) * age_factor * km_factor * cond_factor))
 
 func repair_cost_of(vehicle: Dictionary) -> int:
 	var model := Balance.car_data(String(vehicle.get("model", "")))
@@ -171,7 +181,7 @@ func fair_value_of(vehicle: Dictionary) -> int:
 		return 0
 	var clean := _clean_value(model, int(vehicle.get("year", 2015)), int(vehicle.get("km", 100000)),
 			float(vehicle.get("condition", 70.0)))
-	return maxi(1500, clean - repair_cost_of(vehicle))
+	return maxi(1500, clean - repair_cost_of(vehicle) + (500 if bool(vehicle.get("detailed", false)) else 0))
 
 func fair_value(listing: Dictionary) -> int:
 	return fair_value_of(listing)
@@ -309,7 +319,7 @@ func agreed_price(listing: Dictionary) -> int:
 
 func buy(id: int) -> bool:
 	var listing := find_listing(id)
-	if listing.is_empty():
+	if listing.is_empty() or not is_unlocked():
 		return false
 	if inventory.size() >= slots:
 		Events.toast.emit("Galeride yer yok. Araç sat veya galeriyi büyüt.")
@@ -374,6 +384,7 @@ func set_ask(index: int, price: int) -> void:
 	if index < 0 or index >= inventory.size():
 		return
 	inventory[index]["ask"] = maxi(0, price)
+	inventory[index].erase("buyer_offer")
 	changed.emit()
 
 func buyer_chance(index: int) -> float:
@@ -427,8 +438,12 @@ func _auto_sell_pass() -> void:
 	while index >= 0:
 		var item: Dictionary = inventory[index]
 		item["days_held"] = int(item.get("days_held", 0)) + 1
-		if int(item.get("ask", 0)) > 0 and _rng.randf() < buyer_chance(index) * 0.45:
-			_complete_sale(index)
+		if int(item.get("ask", 0)) > 0 and _rng.randf() < minf(0.9, buyer_chance(index) * (0.45 + sales_staff * 0.08)):
+			if Enterprise.active():
+				if int(item.get("buyer_offer", 0)) <= 0:
+					item.buyer_offer = maxi(1, mini(int(item.ask), roundi(fair_value_of(item) * _rng.randf_range(0.78, 1.06))))
+			else:
+				_complete_sale(index)
 		index -= 1
 
 ## --- Kayıt ---
@@ -440,6 +455,7 @@ func to_dict() -> Dictionary:
 		"listings": listings.duplicate(true),
 		"inventory": inventory.duplicate(true),
 		"deals": deals,
+		"sales_staff": sales_staff,
 		"realized_profit": realized_profit,
 		"next_id": _next_id,
 	}
@@ -455,7 +471,42 @@ func from_dict(data: Dictionary) -> void:
 	for entry in data.get("inventory", []):
 		if entry is Dictionary and Balance.car_data(String(entry.get("model", ""))) != {}:
 			inventory.append((entry as Dictionary).duplicate(true))
+	sales_staff = clampi(int(data.get("sales_staff", 0)), 0, 3)
 	deals = int(data.get("deals", 0))
 	realized_profit = int(data.get("realized_profit", 0))
 	_next_id = int(data.get("next_id", 1))
 	changed.emit()
+
+func hire_salesperson() -> bool:
+	if not is_unlocked() or sales_staff >= 3 or not GameState.spend(3500, "arac", "Galeri işe alımı"):
+		return false
+	sales_staff += 1
+	return true
+
+func detail(index: int) -> bool:
+	var item: Dictionary = inventory[index]
+	if bool(item.get("detailed", false)) or not GameState.spend(300, "arac", "Araç temizliği"):
+		return false
+	item.detailed = true
+	item.expenses = int(item.expenses) + 300
+	return true
+
+func accept_buyer(index: int) -> bool:
+	var item: Dictionary = inventory[index]
+	var amount := int(item.get("buyer_offer", 0))
+	if amount <= 0:
+		return false
+	item.ask = amount
+	return _complete_sale(index)
+
+func counter_buyer(index: int, amount: int) -> bool:
+	var item: Dictionary = inventory[index]
+	var prior := int(item.get("buyer_offer", 0))
+	if prior <= 0 or amount <= prior:
+		return false
+	if amount <= roundi(prior * 1.08) and amount <= fair_value_of(item):
+		item.buyer_offer = amount
+		return accept_buyer(index)
+	item.erase("buyer_offer")
+	Events.toast.emit("Alıcı karşı teklifi reddetti.")
+	return false
