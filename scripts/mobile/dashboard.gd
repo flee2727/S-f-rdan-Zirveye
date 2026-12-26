@@ -2,7 +2,7 @@ extends Control
 
 const Pages = preload("res://scripts/mobile/sector_pages.gd")
 const Visual = preload("res://scripts/mobile/visual.gd")
-const CityMap = preload("res://scripts/ui/city_select.gd")
+const SetupScreen = preload("res://scripts/mobile/setup_screen.gd")
 const TABS := ["Özet", "Salon", "Piyasa", "Holding"]
 
 var tab := 0
@@ -21,6 +21,7 @@ var sort_mode := 0
 var segment := ""
 var pages: RefCounted
 var transition: Tween
+var setup := SetupScreen.new()
 
 func _ready() -> void:
 	Clock.running = false
@@ -32,6 +33,7 @@ func _ready() -> void:
 func _toast(message: String) -> void:
 	if is_instance_valid(status):
 		status.text = message
+		status.visible = initialized or not message.is_empty()
 
 func _style(color: Color, radius: int = 12) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -76,11 +78,14 @@ func render(keep_scroll := false) -> void:
 		remove_child(child)
 		child.queue_free()
 	_colors()
-	var bg := ColorRect.new()
-	bg.color = Color("#eaf1ee") if Enterprise.light else Color("#141a1a")
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if initialized:
+		var bg := ColorRect.new()
+		bg.color = Color("#eaf1ee") if Enterprise.light else Color("#141a1a")
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	else:
+		setup.background(self)
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE)
@@ -89,15 +94,19 @@ func render(keep_scroll := false) -> void:
 	shell = VBoxContainer.new()
 	shell.add_theme_constant_override("separation", 9)
 	margin.add_child(shell)
-	var header := row(shell)
-	var brand := label(header, "Sıfırdan Zirveye", 23)
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if initialized:
+		var header := row(shell)
+		var brand := label(header, "Sıfırdan Zirveye", 23)
+		brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn(header, "☀" if not Enterprise.light else "☾", func():
 			Enterprise.light = not Enterprise.light
 			save_and_render(true))
+	else:
+		setup.heading(shell, _continue_game, SaveManager.has_save() or SaveManager.has_save(SaveManager.backup_path))
 	scroller = ScrollContainer.new()
 	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if not initialized:
+		scroller.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_child(scroller)
 	body = VBoxContainer.new()
@@ -107,7 +116,8 @@ func render(keep_scroll := false) -> void:
 	status = label(shell, message, 13)
 	status.max_lines_visible = 2
 	if not initialized:
-		_onboarding()
+		status.visible = not message.is_empty()
+		setup.build(self)
 	else:
 		var nav := row(shell)
 		for i in range(TABS.size()):
@@ -210,48 +220,17 @@ func save_and_render(keep_scroll := false) -> void:
 		_toast("Kayıt başarısız: " + SaveManager.last_error)
 	render(keep_scroll)
 
-func _onboarding() -> void:
-	var intro := box(body, "Şirketini kur", "Türkiye'de küçük bir spor salonuyla başla.")
-	player_field = field(intro, "Oyuncu adı")
-	company_field = field(intro, "Şirket adı")
-	var location := box(body, "Başlangıç şehri")
-	var map := CityMap.TurkeyMap.new()
-	map.custom_minimum_size.y = 225
-	map.selected_city = city
-	location.add_child(map)
-	city_picker = OptionButton.new()
-	city_picker.custom_minimum_size.y = 46
-	location.add_child(city_picker)
-	var ids := Balance.city_ids()
-	for id in ids:
-		city_picker.add_item(String(Balance.city_data(id).name))
-	city_picker.select(ids.find(city))
-	var details := label(location, "")
-	var update := func(id: String):
-		city = id
-		var data := Balance.city_data(id)
-		details.text = "%s\nSermaye %s\nKira ×%.2f  ·  Maaş ×%.2f  ·  Talep ×%.2f" % [
-			data.desc, money(data.start_money), data.rent_mult, data.wage_mult, data.demand_mult]
-		map.selected_city = city
-		map.queue_redraw()
-		city_picker.select(ids.find(city))
-	update.call(city)
-	map.city_picked.connect(update)
-	city_picker.item_selected.connect(func(index: int): update.call(ids[index]))
-	var existing := SaveManager.has_save() or SaveManager.has_save(SaveManager.backup_path)
-	if existing:
-		primary(btn(body, "Kaldığın yerden devam et", _continue_game))
-	btn(body, "Yeni oyun başlat", func():
-		if not existing:
-			_start_game()
-			return
-		var dialog := ConfirmationDialog.new()
-		dialog.dialog_text = "Yeni oyun mevcut kaydın yerine geçecek."
-		dialog.ok_button_text = "Yeni oyun başlat"
-		dialog.cancel_button_text = "Vazgeç"
-		add_child(dialog)
-		dialog.confirmed.connect(_start_game)
-		dialog.popup_centered(Vector2i(300, 130)))
+func _request_new_game() -> void:
+	if not SaveManager.has_save() and not SaveManager.has_save(SaveManager.backup_path):
+		_start_game()
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.dialog_text = "Yeni oyun mevcut kaydın yerine geçecek."
+	dialog.ok_button_text = "Yeni oyun başlat"
+	dialog.cancel_button_text = "Vazgeç"
+	add_child(dialog)
+	dialog.confirmed.connect(_start_game)
+	dialog.popup_centered(Vector2i(300, 130))
 
 func _start_game() -> void:
 	if not Enterprise.new_game(player_field.text, company_field.text, city):

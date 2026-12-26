@@ -19,6 +19,21 @@ func _run() -> void:
 	var dashboard = load("res://scenes/mobile.tscn").instantiate()
 	add_child(dashboard)
 	await get_tree().process_frame
+	await get_tree().process_frame
+	_press(dashboard, "Yeni oyun başlat")
+	check(not dashboard.initialized and dashboard.status.visible, "boş giriş formu uyarı veriyor")
+	var map = dashboard.find_child("SetupMap", true, false)
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.position = map.pin_position("izmir")
+	tap.pressed = true
+	map._gui_input(tap)
+	tap.pressed = false
+	map._gui_input(tap)
+	check(dashboard.city == "izmir" and dashboard.city_picker.get_item_text(dashboard.city_picker.selected) == "İzmir",
+		"harita pini ve şehir menüsü eşleşiyor")
+	dashboard.city_picker.item_selected.emit(1)
+	check(dashboard.city == "ankara" and map.selected_city == "ankara", "şehir menüsü harita seçimini güncelliyor")
 	dashboard.player_field.text = "Deniz"
 	dashboard.company_field.text = "Yeşil Vadi"
 	dashboard.city_picker.item_selected.emit(2)
