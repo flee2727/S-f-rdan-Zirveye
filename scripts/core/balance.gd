@@ -606,6 +606,39 @@ const CITIES := {
 	},
 }
 
+## --- Aşama 11: imparatorluk sıralaması ---
+## Net değer eşikleri; `Empire` autoload bu tabloyu kullanarak unvan verir.
+const RANKS := [
+	{"id": "mahalle", "title": "Mahalle Salonu", "min": 0,
+		"desc": "Tek odalı salon, birkaç ekipman. Her şey senin el emeğin."},
+	{"id": "semt", "title": "Semt Salonu", "min": 60000,
+		"desc": "Düzenli üye, çalışan ve bakımı yapılan ekipman."},
+	{"id": "sehir", "title": "Şehir Salonu", "min": 150000,
+		"desc": "Şehirde adı bilinen, kampanyalarla büyüyen bir salon."},
+	{"id": "zincir", "title": "Zincir Sahibi", "min": 400000,
+		"desc": "Galeri ve inşaat işleri açıldı, portföy büyüyor."},
+	{"id": "muteahhit", "title": "Müteahhit", "min": 900000,
+		"desc": "Şehirde bina diken, emlak portföyünü yöneten iş insanı."},
+	{"id": "zirve", "title": "Zirve", "min": 2000000,
+		"desc": "Şehrin en büyük spor ve gayrimenkul imparatorluğu."},
+]
+
+static func rank_ids() -> Array:
+	return RANKS.map(func(r: Dictionary) -> String: return String(r.get("id", "")))
+
+static func rank_data(index: int) -> Dictionary:
+	if index < 0 or index >= RANKS.size():
+		return {}
+	return RANKS[index]
+
+## Net değere karşılık gelen unvan indeksi (0 tabanlı).
+static func rank_index_for(net: int) -> int:
+	var idx := 0
+	for i in RANKS.size():
+		if net >= int(RANKS[i].get("min", 0)):
+			idx = i
+	return idx
+
 ## --- Aşama 10: kampanyalar ---
 ## `demand` aday akışına ek oran, `spend` üye günlük harcama çarpanı.
 const CAMPAIGNS := {

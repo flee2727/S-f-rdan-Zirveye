@@ -113,6 +113,14 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/x.pn
   (3) `~/.android/debug.keystore` — `export_presets.cfg` mutlak yol bekler. JDK 21 ile derleme
   doğrulandı (Godot 4.3 JDK 17 istese de apksigner zinciri 21'de çalışıyor).
 
+- Aşama 11: `Empire` autoload net değeri türetir (kasa + `RealEstate.portfolio_value()`
+  + işletme maliyetleri + `Gym.installed` ekipman fiyatları + tamamlanan inşaat + garaj araçları).
+  Unvan eşikleri `Balance.RANKS`; kayıtta yalnız `empire.best_rank` tutulur.
+- Panel bloğu eklerken `str_replace` ile tab girintisi kaybolabilir; yeni blokları
+  `python3` + `"\t"` sabitiyle yazıp `sed -n '..' | cat -A` ile doğrula.
+- APK üretimi: `GODOT_BIN=... BUILD_TOOLS=... KEYSTORE_PATH=... KEYSTORE_ALIAS=... KEYSTORE_PASSWORD=... ./tools/build_android.sh --release`
+  (betik keystore alanlarını geçici yazar, sonra `export_presets.cfg`'yi geri kopyalar).
+
 ## Belgeler
 
 `README.md`, `docs/test-report.md`, `docs/architecture.md`, `docs/ROADMAP.md`,

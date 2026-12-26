@@ -7,7 +7,16 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo Aşama 1–10'u çalışır durumda içerir. **Açılış sahnesi artık şehir seçimidir** (`scenes/city_select.tscn`): Türkiye haritasından bir şehir seçilir, her şehrin başlangıç sermayesi, kirası, talebi ve maaş çarpanı farklıdır. Seçimden sonra yönetim paneline (`scenes/management.tscn`) geçilir; `3B'de Gez` düğmesi ya da `Yönetim → Dünyaya Geç` aynı kayıtla yürünebilir şehir modunu (`scenes/main.tscn`) açar. Şehir modunda oyuncu üçüncü şahıs kamerayla yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır; yönetim panelleri oyunun üzerine kaplama olarak açılır (`Yönetim` düğmesi, klavyede `Tab`). Yol haritası: `docs/ROADMAP.md`.
+Bu depo Aşama 1–11'i çalışır durumda içerir. **Açılış sahnesi artık şehir seçimidir** (`scenes/city_select.tscn`): Türkiye haritasından bir şehir seçilir, her şehrin başlangıç sermayesi, kirası, talebi ve maaş çarpanı farklıdır. Seçimden sonra yönetim paneline (`scenes/management.tscn`) geçilir; `3B'de Gez` düğmesi ya da `Yönetim → Dünyaya Geç` aynı kayıtla yürünebilir şehir modunu (`scenes/main.tscn`) açar. Şehir modunda oyuncu üçüncü şahıs kamerayla yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır; yönetim panelleri oyunun üzerine kaplama olarak açılır (`Yönetim` düğmesi, klavyede `Tab`). Yol haritası: `docs/ROADMAP.md`.
+
+## Aşama 11 — İmparatorluk sıralaması (net değer ve unvan)
+
+| Sistem | Ne yapar |
+| --- | --- |
+| Net değer | `Empire` autoload kasa + mülk + işletme + ekipman + inşaat + araç değerini toplar (`Empire.net_worth()`, kalem dökümü `breakdown()`) |
+| Unvanlar | `Balance.RANKS`: Mahalle Salonu (0) → Semt Salonu (₺60.000) → Şehir Salonu (₺150.000) → Zincir Sahibi (₺400.000) → Müteahhit (₺900.000) → Zirve (₺2.000.000) |
+| Bildirim | Unvan yükselince bildirim çıkar (`toast_rank_up`); ulaşılan en iyi unvan kayda yazılır (`empire` anahtarı) |
+| Arayüz | Yönetim başlığında **Unvan** sütunu; **Finans** sekmesinin en üstünde "Kariyer ve Unvan" kartı (net değer kalemleri, sonraki unvan, kalan tutar, ilerleme çubuğu) |
 
 ## Aşama 10 — Müteahhit/işletme simülasyonu dönüşümü
 
@@ -188,11 +197,11 @@ Bu ortamda üretilen APK'lar:
 
 | Dosya | Tür | Boyut | İmza |
 | --- | --- | --- | --- |
-| `dist/sifirdan-zirveye.apk` | debug | 48.440.857 bayt | `CN=Android Debug` (yeniden üretilen debug anahtarı) |
-| `dist/sifirdan-zirveye-release.apk` | release | 45.811.272 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
+| `dist/sifirdan-zirveye.apk` | debug | 48.449.228 bayt | `CN=Android Debug` (yeniden üretilen debug anahtarı) |
+| `dist/sifirdan-zirveye-release.apk` | release | 45.819.643 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
 
-Release APK sha256: `8255495246caa18f38a3be810c8c26b4cf6d6b2198a8c712f5d8035b07d45b68`.
-Debug APK sha256: `fe7f3c3e3cf8581f0829b6c7641455f6663d83fa75370e3e8d43a7ea7d9d2906`.
+Release APK sha256: `1a0f0f84f426ac19cd3f1fa69306cc0c3bc34baadc43350a3e9a7a338c0db30b`.
+Debug APK sha256: `0f620d6baf040f61d6d331b3540a9f6b84548941ee5e2f55bd6e259d7ad32528`.
 
 Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.sifirdanzirveye.game`, sürüm 0.1.0; `apksigner verify` ve `zipalign -c` kontrolleri geçer. Tek komutla yeniden üretim: `./tools/build_android.sh` (release için `--release` ve keystore ortam değişkenleri).
 
@@ -299,8 +308,8 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 ## Testler
 
 ```bash
-godot --headless --path . res://tests/test_runner.tscn          # 715 kontrol (birim + sahne)
-godot --headless --path . res://tools/tycoon_probe.tscn          # 59 kontrol (şehir, panel, kampanya, kayıt)
+godot --headless --path . res://tests/test_runner.tscn          # 734 kontrol (birim + sahne)
+godot --headless --path . res://tools/tycoon_probe.tscn          # 63 kontrol (şehir, panel, kampanya, unvan, kayıt)
 godot --headless --path . res://tools/city_probe.tscn            # 58 kontrol (şehir ekonomisi, müşteri akışı)
 godot --headless --path . res://tools/management_probe.tscn       # 50 kontrol (yönetim modu uçtan uca)
 godot --headless --path . res://tools/playthrough_probe.tscn      # 12 kontrol (3B oynanış + kayıt)
@@ -309,7 +318,7 @@ godot --headless --path . res://tools/platform_check.tscn         # 21 kontrol (
 godot --headless --path . res://tools/backup_probe.tscn           # yedekleme/kurtarma
 ```
 
-Sonuç (bu sürüm): **922 kontrol, 0 hata** (`test_runner` 715, `tycoon_probe` 59, `city_probe` 58, `management_probe` 50, `platform_check` 21, `playthrough_probe` 12, `balance_probe` 7) + `backup_probe` BACKUP_OK. Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç (bu sürüm): **945 kontrol, 0 hata** (`test_runner` 734, `tycoon_probe` 63, `city_probe` 58, `management_probe` 50, `platform_check` 21, `playthrough_probe` 12, `balance_probe` 7) + `backup_probe` BACKUP_OK. Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -343,6 +352,7 @@ xvfb-run -a godot --path . res://tools/mg_shot.tscn -- --out=/tmp/mg.png --frame
 - Şehir haritası stilize bir Türkiye çizimidir (kodla çizilen vektör harita); gerçek coğrafi sınır/il detayı yoktur.
 - Aynı anda tek salon yönetilir: şehir seçimi yeni oyunun konumunu belirler, ikinci bir şehirde şube açma henüz yoktur.
 - Kampanya etkisi günlük doğrusal azalır; kampanya görselleri/reklam sahneleri yoktur.
+- Unvan eşikleri statiktir ve yalnız net değere bakar; itibar/üye sayısı unvanı etkilemez, unvanın oyun mekaniğine (indirim, kredi, yeni bölge) etkisi henüz yoktur.
 - İnşaat projeleri gün sayar ve dünyada görsel değişiklik üretir; şantiye animasyonu, işçi NPC'si ve maliyet aşımı/gecikme olayı yoktur.
 - Müzik prosedüreldir ve gerçek cihazda dinlenerek doğrulanmadı; yalnızca akışın geçerliliği ve oynatıcı durumu test edildi.
 - Grafik kalitesi üç ön ayarla (Düşük/Orta/Yüksek) sınırlıdır: gölge mesafesi, sis ve glow değişir; gölge çözünürlüğü ve doku kalitesi ayrı ayarlanmaz. Gerçek cihazda FPS ölçülmedi (`docs/performance.md`).

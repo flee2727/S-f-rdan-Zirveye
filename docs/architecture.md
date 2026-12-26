@@ -30,6 +30,7 @@ main.gd
 | `Campaign` | Süreli pazarlama kampanyaları, talep/harcama çarpanları, günlük azalma | `campaign` |
 | `Construction` | İnşaat projeleri, süre, tamamlanma | `construction` |
 | `RealEstate` | Emlak portföyü, pasif kira | `real_estate` |
+| `Empire` | Net değer (kasa + varlıklar) ve unvan sıralaması | `empire` |
 | `Gym` / `Members` / `Market` / `Sim` | Salon slotları, üyeler, piyasa endeksi, gün sonu hesaplaşması | `gym`, `members`, `market`, `sim` |
 | `SaveManager` | JSON kayıt, yedek dosya, otomatik kayıt, dünya anlık görüntüsü | kök |
 | `Quality` | Düşük/Orta/Yüksek grafik ön ayarları (gölge, sis, glow) | `quality` |

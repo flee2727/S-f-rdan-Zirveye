@@ -249,6 +249,19 @@ func _test_management_ui() -> void:
 	_check("sehir_etiketi", city_label != null and String(city_label.text) == "İstanbul",
 		"" if city_label == null else String(city_label.text))
 
+	# İmparatorluk sıralaması: başlıkta unvan, Finans panelinde kariyer kartı.
+	var rank_label: Label = root.get("_rank_label")
+	_check("unvan_etiketi", rank_label != null and String(rank_label.text) == Empire.rank_title(),
+		"" if rank_label == null else String(rank_label.text))
+	root.call("_select_tab", "finans")
+	await get_tree().process_frame
+	var finance_text := _all_text(root.get("_panel"))
+	_check("kariyer_karti", finance_text.contains("Kariyer ve Unvan"), finance_text.substr(0, 80))
+	_check("net_deger_satiri", finance_text.contains("Net değer"), "")
+	_check("sonraki_unvan_satiri", finance_text.contains("Sonraki unvan") or Empire.next_rank().is_empty(), "")
+	root.call("_select_tab", "kampanya")
+	await get_tree().process_frame
+
 	# Paneldeki gerçek "Başlat" düğmesine bas: kampanya başlamalı, kasa düşmeli.
 	GameState.money = 30000
 	Campaign.reset()
@@ -273,6 +286,18 @@ func _test_management_ui() -> void:
 	Campaign.reset()
 	root.queue_free()
 	await get_tree().process_frame
+
+func _all_text(node: Node) -> String:
+	if node == null:
+		return ""
+	var out := ""
+	if node is Label:
+		out += String((node as Label).text) + "\n"
+	elif node is Button:
+		out += String((node as Button).text) + "\n"
+	for child in node.get_children():
+		out += _all_text(child)
+	return out
 
 func _find_button(node: Node, prefix: String) -> Button:
 	if node == null:

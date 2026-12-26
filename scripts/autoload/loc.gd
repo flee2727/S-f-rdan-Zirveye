@@ -128,6 +128,7 @@ const STRINGS := {
 	"toast_wages_unpaid": "Maaşlar ödenemedi, personel ayrıldı.",
 	"toast_auto_repair": "{count} ekipman bakımdan geçti.",
 	"toast_business_unlocked": "{name} açıldı!",
+	"toast_rank_up": "Yeni unvan: {title}!",
 	"toast_passive_income": "İşletmelerden günlük gelir: ₺{amount}",
 	"toast_rep_required": "Gerekli itibar: {value}",
 	"hud_staff": "Personel {count}",

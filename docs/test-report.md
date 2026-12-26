@@ -1,6 +1,34 @@
 # Test raporu
 
-Son güncelleme: 2026-12-26 (Aşama 1–10: şehir seçimi, kampanya, emlak ve müteahhit dönüşümü, 922 kontrol)
+Son güncelleme: 2026-12-26 (Aşama 1–11: şehir seçimi, kampanya, emlak, imparatorluk sıralaması, 945 kontrol)
+
+## Aşama 11 — İmparatorluk sıralaması testleri
+
+`Empire` autoload (net değer + unvan) eklendikten sonra tüm paketler birlikte koşuldu:
+
+```bash
+godot --headless --path . res://tests/test_runner.tscn          # 734 kontrol
+godot --headless --path . res://tools/tycoon_probe.tscn          # 63 kontrol
+godot --headless --path . res://tools/city_probe.tscn            # 58 kontrol
+godot --headless --path . res://tools/management_probe.tscn       # 50 kontrol
+godot --headless --path . res://tools/platform_check.tscn         # 21 kontrol
+godot --headless --path . res://tools/playthrough_probe.tscn      # 12 kontrol
+godot --headless --path . res://tools/balance_probe.tscn          # 7 kontrol
+godot --headless --path . res://tools/backup_probe.tscn           # BACKUP_OK
+```
+
+Son sonuçlar: `734/0`, `63/0` → `TYCOON_OK`, `58/0` → `CITY_OK`, `50/0` → `MANAGEMENT_OK`,
+`21/0` → `PLATFORM_OK`, `12/0` → `PLAYTHROUGH_OK`, `7/0` → `BALANCE_OK`, `BACKUP_OK`
+(toplam **945 kontrol, 0 hata**).
+
+`test_runner._test_empire()` (18 kontrol): unvan tablosunun büyüklüğü, eşik→indeks eşlemesi, aralık
+dışı indeksin boş dönmesi, net değerin kasa + varlık toplamına eşitliği, başlangıç ekipmanının
+değerli olması, mülk alımının net değeri artırması, unvanın yükselmesi ve en iyi unvanın saklanması,
+ilerleme oranının [0,1] aralığında olması, kayıt yükünde `empire` anahtarının varlığı, `reset()` ve
+`from_dict()` turu, zirve unvanında `next_rank()` boş ve ilerleme 1.0.
+
+`tycoon_probe` (4 ek kontrol): yönetim başlığındaki **Unvan** etiketinin `Empire.rank_title()` ile
+aynı olması, Finans panelinde "Kariyer ve Unvan" kartı, "Net değer" satırı ve "Sonraki unvan" satırı.
 
 ## Aşama 10 — Müteahhit dönüşümü testleri
 

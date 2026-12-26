@@ -48,6 +48,7 @@ func build_payload() -> Dictionary:
 		"sim": Sim.to_dict(),
 		"city": City.to_dict(),
 		"campaigns": Campaign.to_dict(),
+		"empire": Empire.to_dict(),
 		"world": world,
 	}
 
@@ -138,6 +139,7 @@ func apply_payload(payload: Dictionary) -> bool:
 	Sim.from_dict(payload.get("sim", {}))
 	City.from_dict(payload.get("city", {}))
 	Campaign.from_dict(payload.get("campaigns", {}))
+	Empire.from_dict(payload.get("empire", {}))
 	if world_restore.is_valid():
 		world_restore.call(payload.get("world", {}))
 	Events.game_loaded.emit()

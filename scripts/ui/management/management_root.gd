@@ -40,6 +40,7 @@ var _money_label: Label
 var _member_label: Label
 var _rep_label: Label
 var _city_label: Label
+var _rank_label: Label
 var _time_bar: ProgressBar
 var _log: RichTextLabel
 var _toast: Label
@@ -111,6 +112,7 @@ func _build_top_bar() -> Control:
 	_member_label = _stat(top, "Üye", "0 / 0")
 	_rep_label = _stat(top, "İtibar", "0")
 	_city_label = _stat(top, "Şehir", "-")
+	_rank_label = _stat(top, "Unvan", "-")
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
@@ -342,6 +344,8 @@ func _refresh_stats() -> void:
 	_rep_label.text = "%d" % int(round(GameState.reputation))
 	if _city_label != null:
 		_city_label.text = City.city_name()
+	if _rank_label != null:
+		_rank_label.text = Empire.rank_title()
 
 func _on_money_changed(_money: int, _delta: int) -> void:
 	_refresh_stats()

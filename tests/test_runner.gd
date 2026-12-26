@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _test_management_mode()
 	await _test_phase9_unified()
 	await _test_tycoon()
+	_test_empire()
 	_report()
 
 func _check(condition: bool, name: String, detail: String = "") -> void:
@@ -1518,3 +1519,43 @@ func _test_tycoon() -> void:
 	City.reset()
 	Campaign.reset()
 
+func _test_empire() -> void:
+	City.reset()
+	Campaign.reset()
+	RealEstate.reset()
+	GameState.reset()
+	Gym.reset()
+	Empire.reset()
+	_check(Balance.RANKS.size() >= 5, "imparatorluk: unvan tablosu dolu", str(Balance.RANKS.size()))
+	_check(Balance.rank_index_for(0) == 0, "imparatorluk: 0 net deger en alt unvan")
+	_check(Balance.rank_index_for(2000000) == Balance.RANKS.size() - 1, "imparatorluk: ust esik son unvan")
+	_check(Balance.rank_data(-1).is_empty() and Balance.rank_data(99).is_empty(), "imparatorluk: aralik disi bos")
+	var net := Empire.net_worth()
+	_check(net == GameState.money + Empire.assets_value(), "imparatorluk: net deger = kasa + varlik", str(net))
+	_check(Empire.equipment_value() > 0, "imparatorluk: baslangic ekipmani degerli", str(Empire.equipment_value()))
+	var before_property := Empire.net_worth()
+	GameState.money = 200000
+	_check(RealEstate.buy("dukkan"), "imparatorluk: mulk alindi")
+	var after_property := Empire.net_worth()
+	_check(after_property > before_property, "imparatorluk: mulk net degeri artirdi", "%d > %d" % [after_property, before_property])
+	_check(Empire.assets_value() >= RealEstate.portfolio_value(), "imparatorluk: mulk varliga dahil")
+	GameState.money = 500000
+	Empire.check_rank()
+	_check(Empire.rank_index() > 0, "imparatorluk: unvan yukseldi", Empire.rank_title())
+	_check(Empire.best_rank == Empire.rank_index(), "imparatorluk: en iyi unvan saklandi", str(Empire.best_rank))
+	var saved_rank := Empire.best_rank
+	_check(Empire.progress() > 0.0 and Empire.progress() <= 1.0, "imparatorluk: ilerleme orani", "%.3f" % Empire.progress())
+	var payload := SaveManager.build_payload()
+	_check(payload.has("empire"), "imparatorluk: kayitta empire anahtari")
+	Empire.reset()
+	_check(Empire.best_rank == 0, "imparatorluk: sifirlama")
+	Empire.from_dict(payload.get("empire", {}))
+	_check(Empire.best_rank == saved_rank, "imparatorluk: kayittan geri yukleme", str(Empire.best_rank))
+	GameState.money = 3000000
+	Empire.check_rank()
+	_check(Empire.rank_index() == Balance.RANKS.size() - 1, "imparatorluk: zirve unvani", Empire.rank_title())
+	_check(Empire.next_rank().is_empty(), "imparatorluk: zirvede sonraki unvan yok")
+	_check(absf(Empire.progress() - 1.0) < 0.0001, "imparatorluk: zirvede ilerleme 1.0")
+	RealEstate.reset()
+	GameState.reset()
+	Empire.reset()

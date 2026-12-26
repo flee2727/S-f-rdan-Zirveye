@@ -5,6 +5,8 @@ const CHART_DAYS := 14
 
 func refresh() -> void:
 	clear()
+	_add_career_card()
+
 	var totals := _totals(CHART_DAYS)
 	var summary := card("Finans Özeti", "Son %d günün toplamı." % CHART_DAYS)
 	kv(summary, "Kasa", UITheme.money(GameState.money), UITheme.OK)
@@ -38,6 +40,23 @@ func refresh() -> void:
 		var net := int(entry.get("net", 0))
 		kv(history, "Gün %d" % int(entry.get("day", 0)), signed_money(net),
 			UITheme.OK if net >= 0 else UITheme.BAD)
+
+func _add_career_card() -> void:
+	var career := card("Kariyer ve Unvan", "Net değer: kasa + mülk + işletme + ekipman + inşaat + araç.")
+	var values := Empire.breakdown()
+	kv(career, "Unvan", Empire.rank_title(), UITheme.ACCENT_SOFT)
+	kv(career, "Net değer", UITheme.money(Empire.net_worth()), UITheme.OK)
+	for line in [["Kasa", "kasa"], ["Mülk", "mulk"], ["İşletme", "isletme"],
+			["Ekipman", "ekipman"], ["İnşaat", "insaat"], ["Araç", "arac"]]:
+		kv(career, String(line[0]), UITheme.money(int(values.get(String(line[1]), 0))), UITheme.TEXT_DIM)
+	var nxt := Empire.next_rank()
+	if nxt.is_empty():
+		career.add_child(UITheme.make_label("En üst unvana ulaştın: Zirve.", 15, UITheme.OK))
+		return
+	kv(career, "Sonraki unvan", String(nxt.get("title", "")), UITheme.TEXT)
+	kv(career, "Kalan net değer", UITheme.money(Empire.to_next()), UITheme.TEXT_DIM)
+	bar_in(career, Empire.progress() * 100.0, UITheme.ACCENT_SOFT)
+	career.add_child(UITheme.make_label(String(nxt.get("desc", "")), 14, UITheme.TEXT_DIM))
 
 func _totals(days: int) -> Dictionary:
 	var income := 0

@@ -36,6 +36,7 @@ Market="*res://scripts/autoload/market.gd"
 Gym="*res://scripts/autoload/gym.gd"
 City="*res://scripts/autoload/city_system.gd"
 Campaign="*res://scripts/autoload/campaign_system.gd"
+Empire="*res://scripts/autoload/empire_system.gd"
 Members="*res://scripts/autoload/members.gd"
 Sim="*res://scripts/autoload/sim.gd"
 
