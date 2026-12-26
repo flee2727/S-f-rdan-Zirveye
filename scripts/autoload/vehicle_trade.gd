@@ -13,6 +13,11 @@ var sales_staff := 0
 var deals := 0
 var realized_profit := 0
 
+const STARTER_SLOTS := 1
+const GALLERY_SALES_REQUIRED := 3
+const GALLERY_CASH_RESERVE := 3000
+
+var _last_market_day := 0
 var _next_id := 1
 var _rng := RandomNumberGenerator.new()
 
@@ -28,11 +33,12 @@ func reset() -> void:
 	sales_staff = 0
 	deals = 0
 	realized_profit = 0
+	_last_market_day = 0
 	_next_id = 1
 	changed.emit()
 
 func _on_day_changed(_day: int) -> void:
-	if not is_unlocked():
+	if not is_unlocked() and not Enterprise.active():
 		return
 	refresh_listings()
 	if Enterprise.active():
@@ -46,24 +52,27 @@ func _on_day_changed(_day: int) -> void:
 func is_unlocked() -> bool:
 	return unlocked or Business.is_unlocked("oto_galeri")
 
+func gallery_requirement() -> String:
+	if not Enterprise.active():
+		return ""
+	if deals < GALLERY_SALES_REQUIRED:
+		return "sales"
+	if not GameState.can_afford(Balance.GALLERY_OPEN_COST + GALLERY_CASH_RESERVE):
+		return "reserve"
+	return ""
+
 func can_unlock() -> Dictionary:
-	if unlocked:
-		return {"ok": false, "reason": "already"}
-	if not GameState.can_afford(Balance.GALLERY_OPEN_COST):
-		return {"ok": false, "reason": "money"}
-	return {"ok": true, "reason": ""}
+	return Business.can_unlock("oto_galeri")
 
 func unlock() -> bool:
 	if unlocked or Business.is_unlocked("oto_galeri"):
 		unlocked = true
 		Events.toast.emit("Oto galeri zaten açık.")
 		return false
-	if not bool(can_unlock()["ok"]):
-		Events.toast.emit(Loc.t("toast_no_money"))
-		return false
 	if not Business.unlock("oto_galeri"):
 		return false
 	unlocked = true
+	listings.clear()
 	refresh_listings()
 	Events.toast.emit("Oto galeri açıldı. İlanları inceleyip araç alıp satabilirsin.")
 	changed.emit()
@@ -73,6 +82,8 @@ func expand_cost() -> int:
 	return Balance.GALLERY_EXPAND_COST * slots / Balance.GALLERY_BASE_SLOTS
 
 func expand() -> bool:
+	if not is_unlocked():
+		return false
 	var cost := expand_cost()
 	if not GameState.spend(cost, "arac", "Galeri büyütme"):
 		Events.toast.emit(Loc.t("toast_no_money"))
@@ -82,8 +93,18 @@ func expand() -> bool:
 	changed.emit()
 	return true
 
+func stock_limit() -> int:
+	return STARTER_SLOTS if Enterprise.active() and not is_unlocked() else slots
+
 func free_slots() -> int:
-	return maxi(0, slots - inventory.size())
+	return maxi(0, stock_limit() - inventory.size())
+
+func ensure_market() -> void:
+	if Enterprise.active() and _last_market_day != Clock.day:
+		if not listings.is_empty() and (is_unlocked() or listings[0].has("budget_factor")):
+			_last_market_day = Clock.day
+		else:
+			refresh_listings()
 
 func inventory_value() -> int:
 	var total := 0
@@ -100,17 +121,22 @@ func inventory_cost() -> int:
 ## --- İlan üretimi ---
 
 func refresh_listings() -> void:
+	var starter := Enterprise.active() and not is_unlocked()
+	if starter and _last_market_day == Clock.day:
+		return
+	_last_market_day = Clock.day
 	if Enterprise.active():
-		listings = listings.filter(func(item): return Clock.day - int(item.listed_day) < 3)
+		listings = listings.filter(func(item):
+			return Clock.day - int(item.listed_day) < 3 and (not starter or item.has("budget_factor")))
 	else:
 		listings.clear()
-	var count := _rng.randi_range(3, 5)
+	var count := 2 if starter else _rng.randi_range(3, 5)
 	for i in range(count):
-		listings.append(_make_listing())
+		listings.append(_make_listing(starter, i == 0))
 	changed.emit()
 
-func _make_listing() -> Dictionary:
-	var ids := Balance.car_ids()
+func _make_listing(starter := false, entry_offer := false) -> Dictionary:
+	var ids := ["zeytin", "ruzgar", "kirac", "meltem", "derya"] if starter else Balance.car_ids()
 	var model_id := String(ids[_rng.randi_range(0, ids.size() - 1)])
 	var model := Balance.car_data(model_id)
 	var year := _rng.randi_range(int(model.get("first_year", 2008)), int(model.get("last_year", 2020)))
@@ -146,6 +172,14 @@ func _make_listing() -> Dictionary:
 		"expertise_paid": 0,
 		"listed_day": Clock.day,
 	}
+	if starter:
+		# Mahalle pazarında düşük segment, masraflar da aynı oranda ölçeklenir.
+		listing.budget_factor = 10400.0 / maxf(1000, clean)
+		if entry_offer:
+			listing.faults = [{"id": "boya", "severity": 0.42}]
+			listing.ask = _rng.randi_range(6650, 7350)
+		else:
+			listing.ask = _rng.randi_range(7450, 10000)
 	_next_id += 1
 	return listing
 
@@ -167,7 +201,7 @@ func _clean_value(model: Dictionary, year: int, km: int, condition: float) -> in
 
 func repair_cost_of(vehicle: Dictionary) -> int:
 	var model := Balance.car_data(String(vehicle.get("model", "")))
-	var base := float(model.get("base", 50000))
+	var base := float(model.get("base", 50000)) * float(vehicle.get("budget_factor", 1.0))
 	var total := 0.0
 	for fault in vehicle.get("faults", []):
 		var data := Balance.fault_data(String(fault.get("id", "")))
@@ -180,7 +214,7 @@ func fair_value_of(vehicle: Dictionary) -> int:
 	if model.is_empty():
 		return 0
 	var clean := _clean_value(model, int(vehicle.get("year", 2015)), int(vehicle.get("km", 100000)),
-			float(vehicle.get("condition", 70.0)))
+			float(vehicle.get("condition", 70.0))) * float(vehicle.get("budget_factor", 1.0))
 	return maxi(1500, clean - repair_cost_of(vehicle) + (500 if bool(vehicle.get("detailed", false)) else 0))
 
 func fair_value(listing: Dictionary) -> int:
@@ -225,8 +259,8 @@ func inspect(id: int) -> bool:
 	changed.emit()
 	return true
 
-func expertise_price() -> int:
-	return Balance.EXPERTISE_COST
+func expertise_price(listing: Dictionary = {}) -> int:
+	return 350 if listing.has("budget_factor") else Balance.EXPERTISE_COST
 
 func run_expertise(id: int) -> bool:
 	var listing := find_listing(id)
@@ -235,12 +269,13 @@ func run_expertise(id: int) -> bool:
 	if bool(listing.get("revealed", false)):
 		Events.toast.emit("Bu araç için ekspertiz yapıldı.")
 		return false
-	if not GameState.spend(Balance.EXPERTISE_COST, "arac", "Ekspertiz ücreti"):
+	var cost := expertise_price(listing)
+	if not GameState.spend(cost, "arac", "Ekspertiz ücreti"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	listing["revealed"] = true
 	listing["opened"] = true
-	listing["expertise_paid"] = int(listing.get("expertise_paid", 0)) + Balance.EXPERTISE_COST
+	listing["expertise_paid"] = int(listing.get("expertise_paid", 0)) + cost
 	changed.emit()
 	var report := fault_names(listing)
 	var estimate := repair_cost_of(listing)
@@ -319,16 +354,16 @@ func agreed_price(listing: Dictionary) -> int:
 
 func buy(id: int) -> bool:
 	var listing := find_listing(id)
-	if listing.is_empty() or not is_unlocked():
+	if listing.is_empty() or (not is_unlocked() and not Enterprise.active()):
 		return false
-	if inventory.size() >= slots:
-		Events.toast.emit("Galeride yer yok. Araç sat veya galeriyi büyüt.")
+	if free_slots() == 0:
+		Events.toast.emit("Stok dolu. Önce elindeki aracı sat.")
 		return false
 	var price := agreed_price(listing)
 	if not GameState.spend(price, "arac", "Araç alımı"):
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
-	inventory.append({
+	var owned := {
 		"id": int(listing["id"]),
 		"model": String(listing["model"]),
 		"year": int(listing["year"]),
@@ -340,10 +375,13 @@ func buy(id: int) -> bool:
 		"ask": 0,
 		"days_held": 0,
 		"bought_day": Clock.day,
-	})
+	}
+	if listing.has("budget_factor"):
+		owned.budget_factor = float(listing.budget_factor)
+	inventory.append(owned)
 	listings.erase(listing)
 	Events.vehicle_purchased.emit(String(listing["model"]))
-	Events.toast.emit("Araç galeriye girdi: %s · %s" % [vehicle_label(listing), UITheme.money(price)])
+	Events.toast.emit("Araç stokta: %s · %s" % [vehicle_label(listing), UITheme.money(price)])
 	changed.emit()
 	return true
 
@@ -438,10 +476,12 @@ func _auto_sell_pass() -> void:
 	while index >= 0:
 		var item: Dictionary = inventory[index]
 		item["days_held"] = int(item.get("days_held", 0)) + 1
-		if int(item.get("ask", 0)) > 0 and _rng.randf() < minf(0.9, buyer_chance(index) * (0.45 + sales_staff * 0.08)):
+		var ask := int(item.get("ask", 0))
+		var entry_deal := Enterprise.active() and item.has("budget_factor") and ask <= fair_value_of(item)
+		if ask > 0 and (entry_deal or _rng.randf() < minf(0.9, buyer_chance(index) * (0.45 + sales_staff * 0.08))):
 			if Enterprise.active():
 				if int(item.get("buyer_offer", 0)) <= 0:
-					item.buyer_offer = maxi(1, mini(int(item.ask), roundi(fair_value_of(item) * _rng.randf_range(0.78, 1.06))))
+					item.buyer_offer = maxi(1, mini(int(item.ask), roundi(fair_value_of(item) * (_rng.randf_range(0.92, 1.02) if entry_deal else _rng.randf_range(0.78, 1.06)))))
 			else:
 				_complete_sale(index)
 		index -= 1
@@ -458,6 +498,7 @@ func to_dict() -> Dictionary:
 		"sales_staff": sales_staff,
 		"realized_profit": realized_profit,
 		"next_id": _next_id,
+		"last_market_day": _last_market_day,
 	}
 
 func from_dict(data: Dictionary) -> void:
@@ -475,6 +516,7 @@ func from_dict(data: Dictionary) -> void:
 	deals = int(data.get("deals", 0))
 	realized_profit = int(data.get("realized_profit", 0))
 	_next_id = int(data.get("next_id", 1))
+	_last_market_day = int(data.get("last_market_day", 0))
 	changed.emit()
 
 func hire_salesperson() -> bool:

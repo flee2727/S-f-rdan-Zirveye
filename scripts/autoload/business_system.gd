@@ -13,6 +13,10 @@ func can_unlock(id: String) -> Dictionary:
 		return {"ok": false, "reason": "unknown"}
 	if is_unlocked(id):
 		return {"ok": false, "reason": "already"}
+	if id == "oto_galeri":
+		var gate := VehicleTrade.gallery_requirement()
+		if not gate.is_empty():
+			return {"ok": false, "reason": gate}
 	var data := Balance.business_data(id)
 	if GameState.reputation < float(data.get("reputation_required", 0.0)):
 		return {"ok": false, "reason": "reputation"}
@@ -24,6 +28,10 @@ func unlock(id: String) -> bool:
 	var check := can_unlock(id)
 	if not bool(check["ok"]):
 		match String(check["reason"]):
+			"sales":
+				Events.toast.emit("Galeri için en az %d araç satmalısın." % VehicleTrade.GALLERY_SALES_REQUIRED)
+			"reserve":
+				Events.toast.emit("Kuruluş ücretinin yanında işletme rezervi gerekli.")
 			"money":
 				Events.toast.emit(Loc.t("toast_no_money"))
 			"reputation":

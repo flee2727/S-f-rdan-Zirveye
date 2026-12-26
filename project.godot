@@ -6,7 +6,7 @@ config_version=5
 
 config/name="Sıfırdan Zirveye"
 config/description="Çevrimdışı mobil ticaret ve işletme simülasyonu."
-config/version="2.1.1"
+config/version="2.2.0"
 run/main_scene="res://scenes/mobile.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/icon.png"

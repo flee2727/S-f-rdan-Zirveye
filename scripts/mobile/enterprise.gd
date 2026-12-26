@@ -53,6 +53,7 @@ func new_game(player_name: String, company_name: String, city: String) -> bool:
 	Gym.gym_name = company
 	Gym.starter_set()
 	plan.start_first_week()
+	VehicleTrade.ensure_market()
 	Members.generate_prospects()
 	return true
 
