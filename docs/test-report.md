@@ -360,7 +360,7 @@ KEYSTORE_PATH=~/sifirdan.keystore KEYSTORE_ALIAS=sifirdan KEYSTORE_PASSWORD=*** 
 | --- | --- | --- |
 | Dosya | `dist/sifirdan-zirveye.apk` | `dist/sifirdan-zirveye-release.apk` |
 | Boyut | 48.507.467 bayt | 45.877.882 bayt |
-| SHA-256 | `04d88f92d39d42dfa8a9d9ddda98e5488425d5cc250d884b68c10f5dc4a88820` (Aşama 12 derlemesi) | `eace6f5902b76edc78aff9a87402dab3548446e5e28d24e82090914c65eea02d` |
+| SHA-256 | `bb6391254a4a257bbb6f64ce793b497872a25da59ca2322e0e06d39ed7f75fbe` (Aşama 12 son derleme) | `3be96b4f4ea3e0225aec1d5903dc91fbfd21bfa1d5e7c9fb25f79827618aab4a` |
 | İmza | `CN=Android Debug` (v1+v2+v3) | `CN=Sifirdan Zirveye Demo` (v1+v2+v3), demo anahtarı |
 | Hizalama | `zipalign -c -v 4` başarılı | `zipalign -c -v 4` başarılı |
 | Paket | `com.sifirdanzirveye.game`, versionCode 1, versionName 0.1.0 | aynı |
@@ -375,9 +375,23 @@ Notlar:
 - Release anahtarı depoda **tutulmaz**; `demo123456` parolalı demo keystore depo dışında (`/workspace/keys/sifirdan-demo.keystore`) üretilip yalnızca derleme sırasında kullanıldı. Play Store'a yükleme için kendi anahtarınızı üretin:
   `keytool -genkeypair -keystore ~/sifirdan.keystore -alias sifirdan -keyalg RSA -keysize 2048 -validity 10000`
 - Debug APK `48,5 MB`, release `45,9 MB`; fark büyük ölçüde debug şablonunun hata ayıklama katmanından gelir.
-- İndirme: `http://<host>:12001/sifirdan-zirveye-release.apk` (yerel statik sunucu `dist/` klasörünü servis eder).
+- İndirme: `https://work-2-qdakpitlapvgdrnt.prod-runtime.all-hands.dev/sifirdan-zirveye-release.apk` (statik sunucu `dist/` klasörünü servis eder; `index.html` Türkçe indirme sayfasıdır).
 
 Not: `--headless` çalıştırmalarında motorun "dummy" render katmanı `Parameter "m" is null` uyarıları üretir (`servers/rendering/dummy/storage/mesh_storage.h`). Bu, gerçek renderer ile yapılan `xvfb` çalıştırmalarında görülmez (0 hata) ve proje kaynaklı değildir.
+
+### Temiz klon doğrulaması
+
+Deponun yayımlanmış hâli, boş bir dizine klonlanıp sıfırdan test edildi (yerel `git bundle`):
+
+```bash
+git clone sifirdan-zirveye.bundle /tmp/clonecheck2 && cd /tmp/clonecheck2
+GODOT_BIN=godot ./tools/run_tests.sh
+```
+
+Sonuç: `--import` otomatik çalıştı, ardından 9 paket geçti (`test_runner` 738, `trade_probe` 112,
+`tycoon_probe` 87, `city_probe` 65, `management_probe` 57, `platform_check` 21, `playthrough_probe` 12,
+`balance_probe` 7 = 1.099 kontrol, 0 hata). Bu adım, depoda eksik dosya olmadığını ve testlerin
+yalnızca geliştirme makinesinin önbelleğine bağlı olmadığını kanıtlar.
 
 **Yapılamayan:** APK'nın gerçek Android cihaz veya emülatörde çalıştırılması. Ortamda `/dev/kvm` yok; KVM'siz emülatör pratik değil. Bu nedenle dokunmatik girdi, ekran oranı ve mobil GPU davranışı cihazda doğrulanmadı. Bunun yerine aynı kod yolu `InputEventScreenTouch/Drag` olaylarıyla masaüstünde test edildi.
 
