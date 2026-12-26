@@ -40,6 +40,7 @@ func _run() -> void:
 	_press(dashboard, "Yeni oyun başlat")
 	await get_tree().process_frame
 	check(dashboard.initialized and Enterprise.player == "Deniz" and City.selected == "izmir", "2B başlangıç formu")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "oyunun ana ses kanalı kapalı")
 	check(Gym.installed.size() == 2 and GameState.money == City.start_money(), "başlangıç sermayesi ve salon")
 	check(dashboard.find_children("*", "Node3D", true, false).is_empty(), "aktif sahne tamamen 2B")
 	_press(dashboard, "Günü kapat ve ilerlet")
@@ -86,6 +87,7 @@ func _run() -> void:
 	legacy.erase("enterprise")
 	legacy.world = {"legacy_marker": true}
 	check(SaveManager.apply_payload(legacy) and RealEstate.count("daire") == 1 and not Enterprise.active(), "v3 kayda geriye dönük destek")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "eski kayıt sesi açmıyor")
 	check(bool(SaveManager.build_payload().world.get("legacy_marker", false)), "eski dünya verisi kayıtta korundu")
 	dashboard._continue_game()
 	check(Enterprise.active() and GameState.money > 0 and Contractor.projects.size() == 2, "v3 kayıt 2B akışa taşındı")
