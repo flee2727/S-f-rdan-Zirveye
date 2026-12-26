@@ -11,6 +11,8 @@ bash tools/run_tests.sh
 GODOT_BIN=godot bash tools/build_android.sh
 ```
 
+`package.json` ile `npm start` oyunu açar, `npm test` mobil testleri çalıştırır. Tüm testler için `npm run test:all` kullanılır. Bu komutlar PATH'te Godot 4.3'ü (`godot`) kullanır. Node bağımlılığı yüklemek gerekmez. Oyun GDScript ile yazılmıştır ve bu komutlar tarayıcıda bir web sunucusu başlatmaz.
+
 Android dışa aktarımı için Godot 4.3 şablonları, Android SDK ve JDK yollarını Godot editör ayarlarında tanımla. Debug imzası yerel Android debug anahtarını kullanır. Önceden yüklenmiş APK’ya güncelleme için aynı imza anahtarı gerekir.
 
 Aşağıdaki Aşama 1–12 bölümleri önceki 3B sürümün geliştirme geçmişidir. O sahneler geriye dönük testler için depoda bulunur.

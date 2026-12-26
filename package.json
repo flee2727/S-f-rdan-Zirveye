@@ -1,0 +1,14 @@
+{
+  "name": "sifirdan-zirveye",
+  "version": "2.0.1",
+  "private": true,
+  "description": "Godot 4.3 mobil işletme simülasyonu için npm komutları.",
+  "scripts": {
+    "import": "godot --headless --path . --import",
+    "prestart": "npm run import",
+    "start": "godot --path .",
+    "pretest": "npm run import",
+    "test": "godot --headless --path . res://tools/mobile_probe.tscn",
+    "test:all": "bash tools/run_tests.sh"
+  }
+}
