@@ -2,17 +2,21 @@
   "name": "sifirdan-zirveye",
   "version": "2.0.1",
   "private": true,
-  "description": "Sıfırdan Zirveye Godot Web ve masaüstü çalıştırma komutları.",
+  "description": "Sıfırdan Zirveye için Vite web önizlemesi ve Godot komutları.",
   "scripts": {
-    "start": "node tools/serve-web.mjs",
-    "dev": "node tools/serve-web.mjs",
-    "build": "node tools/serve-web.mjs --check",
+    "start": "vite",
+    "dev": "vite",
+    "build": "vite build",
     "import": "godot --headless --path . --import",
-    "export:web": "npm run import && godot --headless --path . --export-release Web web/index.html",
+    "export:web": "npm run import && godot --headless --path . --export-release Web public/game/index.html",
     "prestart:godot": "npm run import",
     "start:godot": "godot --path .",
     "pretest": "npm run import",
     "test": "godot --headless --path . res://tools/mobile_probe.tscn",
-    "test:all": "bash tools/run_tests.sh"
+    "test:all": "bash tools/run_tests.sh",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
   }
 }

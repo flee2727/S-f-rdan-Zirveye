@@ -14,12 +14,13 @@ GODOT_BIN=godot bash tools/build_android.sh
 ## Tarayıcıda çalıştırma
 
 ```bash
-npm start
+npm ci
+npm run dev
 ```
 
-Tarayıcıda `http://localhost:3000` adresini aç. Web önizleme araçları `npm start` veya `npm run dev` komutunu kullanabilir. Statik yayın dizini `web/`. Bu dizinde JavaScript yükleyicisi, WebAssembly motoru ve oyunun veri paketi birlikte yer alır. Hazır çıktıyı açmak için Godot veya npm bağımlılığı kurmak gerekmez. Tarayıcı WebGL 2 desteklemelidir.
+ProjectAAL için GitHub'da `main` dalını ve deponun kök dizinini seç. Vite, kökteki `index.html` giriş sayfasını kullanır. `npm start` aynı geliştirme sunucusunu açar. `npm run build` çıktıyı `dist/web/` dizinine hazırlar.
 
-Kaynak kodu değiştirdikten sonra Godot 4.3 ve Web dışa aktarma şablonlarıyla `npm run export:web` komutunu çalıştır. Yerel Godot sürümü `npm run start:godot` ile açılır. `npm test` mobil testleri, `npm run test:all` bütün test paketlerini çalıştırır.
+Hazır oyun dosyaları `public/game/` içindedir. Tarayıcı WebAssembly ve WebGL 2 desteklemelidir. Önizleme için Godot kurulumu gerekmez. GDScript veya Godot sahnelerini değiştirdiğinde Godot 4.3 ve Web dışa aktarma şablonları ile `npm run export:web` komutunu çalıştır. Yerel Godot oyunu `npm run start:godot` ile açılır. `npm test` mobil testleri, `npm run test:all` bütün test paketlerini çalıştırır.
 
 Android dışa aktarımı için Godot 4.3 şablonları, Android SDK ve JDK yollarını Godot editör ayarlarında tanımla. Debug imzası yerel Android debug anahtarını kullanır. Önceden yüklenmiş APK’ya güncelleme için aynı imza anahtarı gerekir.
 
