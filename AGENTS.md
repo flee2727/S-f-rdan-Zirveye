@@ -106,6 +106,12 @@ xvfb-run -a godot --path . res://tools/screenshot_runner.tscn -- --out=/tmp/x.pn
   (parola `demo123456`) yalnızca yerel derleme içindir.
 - Android emülatörü yok (`/dev/kvm` yok) → cihaz testi yapılamaz; dokunmatik kod yolu
   `InputEventScreenTouch/Drag` ile masaüstünde test edilir.
+- Ortam sıfırlandığında Android derleme zinciri kaybolur. Gerekli üç şey: (1) şablonlar
+  `~/.local/share/godot/export_templates/4.3.stable/` (`/workspace/tools/templates.tpz` → `unzip`,
+  içindeki `templates/` klasörünü bir üst dizine taşı), (2) editör ayarlarında `android_sdk_path`
+  (`/workspace/tools/android-sdk`) ve `java_sdk_path` (`/usr/lib/jvm/java-2*-openjdk-amd64`),
+  (3) `~/.android/debug.keystore` — `export_presets.cfg` mutlak yol bekler. JDK 21 ile derleme
+  doğrulandı (Godot 4.3 JDK 17 istese de apksigner zinciri 21'de çalışıyor).
 
 ## Belgeler
 

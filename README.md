@@ -137,19 +137,38 @@ Sürüş: araçtayken joystick ileri/geri gaz-fren, sağa/sola direksiyon; kamer
 Gereksinimler:
 
 1. Godot 4.3 **dışa aktarma şablonları** (`~/.local/share/godot/export_templates/4.3.stable/`)
-2. Android SDK (build-tools 34.0.0, platform 34) ve JDK 17
+2. Android SDK (build-tools 34.0.0, platform 34) ve JDK (17 veya üstü)
 3. Bir debug keystore (`~/.android/debug.keystore`)
 
-```bash
-# 1) Debug keystore (yoksa)
-keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
-  -keystore ~/.android/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" \
-  -validity 9999 -deststoretype pkcs12
+Sıfırdan ortam kurulumu (bu depodaki hazır arşivlerle):
 
-# 2) Dışa aktarma
+```bash
+# 1) JDK + unzip
+sudo apt-get update && sudo apt-get install -y --no-install-recommends openjdk-21-jdk-headless unzip
+
+# 2) Dışa aktarma şablonları (depoda /workspace/tools/templates.tpz varsa)
+TPL="$HOME/.local/share/godot/export_templates/4.3.stable"
+mkdir -p "$TPL" && unzip -q -o /workspace/tools/templates.tpz -d "$TPL" && mv "$TPL/templates/"* "$TPL/" && rmdir "$TPL/templates"
+
+# 3) SDK yollarını Godot editör ayarlarına yaz
+#    ~/.config/godot/editor_settings-4.3.tres içinde:
+#    export/android/android_sdk_path = "/workspace/tools/android-sdk"
+#    export/android/java_sdk_path   = "/usr/lib/jvm/java-21-openjdk-amd64"
+
+# 4) Debug keystore ($HOME/.android/debug.keystore — export_presets.cfg bu yolu bekler)
+keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+  -keystore "$HOME/.android/debug.keystore" -storepass android \
+  -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+```
+
+`export_presets.cfg` içindeki `keystore/debug` **mutlak yol** taşır; başka bir makinede derlerken bu satırı
+kendi keystore yolunuzla değiştirin.
+
+```bash
+# 1) Dışa aktarma
 godot --headless --path . --export-debug "Android" dist/sifirdan-zirveye.apk
 
-# 3) Doğrulama
+# 2) Doğrulama
 $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose dist/sifirdan-zirveye.apk
 $ANDROID_HOME/build-tools/34.0.0/aapt dump badging dist/sifirdan-zirveye.apk | head -5
 ```
@@ -158,11 +177,11 @@ Bu ortamda üretilen APK'lar:
 
 | Dosya | Tür | Boyut | İmza |
 | --- | --- | --- | --- |
-| `dist/sifirdan-zirveye.apk` | debug | 48.415.357 bayt | `CN=Android Debug` |
+| `dist/sifirdan-zirveye.apk` | debug | 48.415.357 bayt | `CN=Android Debug` (yeniden üretilen debug anahtarı) |
 | `dist/sifirdan-zirveye-release.apk` | release | 45.785.772 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
 
-Release APK sha256: `3daec062f00a3a2f2315eb6254c551d10ec54390d04c2459fe5061a24f353c23`.
-Debug APK sha256: `9650e8b198fb20b2051ed4a6009fbf4dc424ba4b4b14539adfa80c5894cc1258`.
+Release APK sha256: `7454d5d5f6449d4962aaf932ae2b4bbfcbb092cd7ad156e5043b652c60bea51a`.
+Debug APK sha256: `d1057da094db8070e89793feb4759ad4351a143056b28e6bb38cee7e3ef65b1e`.
 
 Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.sifirdanzirveye.game`, sürüm 0.1.0; `apksigner verify` ve `zipalign -c` kontrolleri geçer. Tek komutla yeniden üretim: `./tools/build_android.sh` (release için `--release` ve keystore ortam değişkenleri).
 
