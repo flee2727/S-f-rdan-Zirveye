@@ -1,0 +1,9 @@
+[
+  { "title": "Ayrıntılı inşaat bütçesi", "area": "İnşaat", "status": "planned", "text": "Her inşaat projesinin malzeme ve işçilik kalemlerini ayrı ayrı gösterme." },
+  { "title": "Mülkleri tek tek yönetme", "area": "Emlak", "status": "planned", "text": "Her mülk için kiracı, bakım ve gelir kaydını ayrı ayrı izleme." },
+  { "title": "Şubelere özel finans raporları", "area": "Finans", "status": "considering", "text": "Birden fazla işletme olduğunda her şube için ayrı gelir ve gider raporu." },
+  { "title": "Modele özel araç görselleri", "area": "Araçlar", "status": "planned", "text": "Her araç modeli için kendine ait görünüm ve detaylar." },
+  { "title": "Çok oyunculu mod", "area": "Genel", "status": "considering", "text": "Birden fazla oyuncunun aynı şehirde etkileşime girebildiği mod. Henüz kararlaştırılmadı." },
+  { "title": "Salon çalışanları için vardiya ve bakım olayları", "area": "Personel", "status": "planned", "text": "Çalışanların vardiya düzeni ve ekipman bakım olayları." },
+  { "title": "Gerçek cihazda performans doğrulaması", "area": "Teknik", "status": "planned", "text": "Oyunun telefon ve tablet cihazlarda kare hızı ölçümü ve iyileştirme." }
+]

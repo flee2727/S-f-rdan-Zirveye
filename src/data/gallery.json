@@ -1,0 +1,8 @@
+[
+  { "src": "docs/screenshots/management.png", "alt": "Yönetim ekranı: üst çubukta kasa, üye ve itibar bilgileri", "caption": "Yönetim ekranı", "era": "current" },
+  { "src": "docs/screenshots/management_vehicles.png", "alt": "Araç galerisi ekranı ilanlarıyla", "caption": "Araç ticareti", "era": "current" },
+  { "src": "docs/screenshots/management_construction.png", "alt": "İnşaat sekmesi proje durumlarıyla", "caption": "İnşaat paneli", "era": "current" },
+  { "src": "docs/screenshots/management_market.png", "alt": "Piyasa sekmesinde ekipman fiyatları", "caption": "Piyasa", "era": "current" },
+  { "src": "docs/screenshots/street.png", "alt": "Önceki 3D sürümden sokak görünümü", "caption": "Sokak", "era": "previous3d" },
+  { "src": "docs/screenshots/driving.png", "alt": "Önceki 3D sürümde araç sürüşü", "caption": "Sürüş", "era": "previous3d" }
+]

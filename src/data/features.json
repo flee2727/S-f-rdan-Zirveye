@@ -1,0 +1,9 @@
+[
+  { "title": "İşletme yönetimi", "text": "Salonunu kur, adını ver, aç ve kapat. Günlük kâr ve kasa hareketleri işlem defterinde takip edilir." },
+  { "title": "Personel", "text": "Antrenör ve temizlik görevlisi işe al. Maaş, bonus ve günlük etkileri personel panelinden yönet." },
+  { "title": "Araç ticareti", "text": "Galeride ilanları incele, ekspertiz yaptır, pazarlık et, araç al, bakımını yap ve sat." },
+  { "title": "İnşaat", "text": "Arsa al, proje başlat ve binanın aşamalarını izle. Tamamlanan bina kira ve satış geliri getirir." },
+  { "title": "Emlak", "text": "Mülk satın al, kiraya ver veya sat. Portföy değeri imparatorluk net değerine eklenir." },
+  { "title": "Görevler", "text": "Yönetim görev zinciri salon kurulumundan emlak ofisine kadar sana adım adım yol gösterir." },
+  { "title": "Piyasa", "text": "Ekipman ve stok fiyatları günlük dalgalanır. Ucuza al, uygun fiyatla sat." }
+]

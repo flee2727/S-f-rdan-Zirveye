@@ -3,17 +3,117 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#101b2c">
-    <title>Sıfırdan Zirveye</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: #0b1423; }
-      iframe { display: block; width: 100%; height: 100%; border: 0; }
-      noscript { color: #e3edf5; font: 1rem system-ui, sans-serif; }
-    </style>
+    <meta name="theme-color" content="#1d2024">
+    <meta name="description" content="Sıfırdan Zirveye 2.0: işletme yönetimi, araç ticareti, inşaat ve emlak. Oyunu aç, yol haritasını gör.">
+    <title>Sıfırdan Zirveye 2.0 · Küçük başla, işini büyüt</title>
   </head>
   <body>
-    <iframe id="game" title="Sıfırdan Zirveye" allow="fullscreen"></iframe>
-    <noscript>Oyunu açmak için JavaScript'i etkinleştir.</noscript>
-    <script type="module" src="/web-entry.js"></script>
+    <a class="skip" href="#main">İçeriğe geç</a>
+    <header class="nav">
+      <div class="wrap">
+        <a class="wordmark" href="./">Sıfırdan <span>Zirveye</span></a>
+        <button class="btn btn-ghost nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menüyü aç">Menü</button>
+        <nav class="nav-links" id="nav-links" aria-label="Ana gezinme">
+          <a class="link" href="features.html">Özellikler</a>
+          <a class="link" href="#gameplay">Oynanış</a>
+          <a class="link" href="#roadmap">Yol haritası</a>
+          <a class="link" href="#gallery">Galeri</a>
+          <a class="link" href="#docs">Belgeler</a>
+          <a class="btn btn-primary" href="play.html">Oyna</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap">
+          <p class="eyebrow">Sıfırdan Zirveye 2.0</p>
+          <h1>Küçük başla, işini büyüt.</h1>
+          <p style="font-size:1.15rem;max-width:620px">Salonunu kur, personelini yönet, araç galerini aç, inşaat ve emlakla şehirde büyü. Oyun tarayıcıda açılır.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="play.html">Oyna</a>
+            <a class="btn btn-ghost" href="#roadmap">Yol haritası</a>
+          </div>
+          <div class="stats" aria-label="Oyun özeti">
+            <div class="stat"><strong>7</strong>Yönetim sekmesi</div>
+            <div class="stat"><strong>14</strong>Galeride ilan modeli</div>
+            <div class="stat"><strong>16</strong>Görev adımı</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="gameplay">
+        <div class="wrap">
+          <p class="eyebrow">Oynanış</p>
+          <h2>Dört ana alan</h2>
+          <div class="grid-2">
+            <article class="card"><h3>Yönetim</h3><p>Üyeler, ekipman, piyasa, personel ve finans tek ekranda.</p></article>
+            <article class="card"><h3>Araç ticareti</h3><p>İlanları incele, pazarlık et, al ve sat.</p></article>
+            <article class="card"><h3>İnşaat ve emlak</h3><p>Arsa al, bina yükselt, daireleri kirala veya sat.</p></article>
+            <article class="card"><h3>Şehir</h3><p>Sokakta yürü, araca bin, trafik kurallarına uy.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section id="gallery">
+        <div class="wrap">
+          <p class="eyebrow">Galeri</p>
+          <h2>Ekranlardan kareler</h2>
+          <p>Bir görsele tıkla. Ok tuşları veya kaydırma ile geç, Escape ile kapat.</p>
+          <div class="gallery" id="gallery-grid"></div>
+        </div>
+      </section>
+
+      <section id="roadmap">
+        <div class="wrap">
+          <p class="eyebrow">Yol haritası</p>
+          <h2>Sırada ne var</h2>
+          <p>Yalnızca proje belgelerindeki maddeler. Tarih verilmez.</p>
+          <div class="filters" role="group" aria-label="Duruma göre filtrele">
+            <button class="filter" type="button" data-filter-status="all" aria-pressed="true">Tümü</button>
+            <button class="filter" type="button" data-filter-status="considering" aria-pressed="false">Değerlendiriliyor</button>
+            <button class="filter" type="button" data-filter-status="planned" aria-pressed="false">Planlandı</button>
+            <button class="filter" type="button" data-filter-status="progress" aria-pressed="false">Devam ediyor</button>
+            <button class="filter" type="button" data-filter-status="done" aria-pressed="false">Tamamlandı</button>
+          </div>
+          <label style="display:block;margin-bottom:24px">Alan
+            <select id="area-filter" style="margin-left:8px;min-height:44px;padding:8px 12px;border-radius:12px;background:#262a30;color:#f6efe3;border:1px solid rgba(246,239,227,.2);font:inherit">
+              <option value="all">Tüm alanlar</option>
+              <option>İnşaat</option><option>Emlak</option><option>Finans</option><option>Araçlar</option><option>Genel</option><option>Personel</option><option>Teknik</option>
+            </select>
+          </label>
+          <div class="board" id="board"></div>
+        </div>
+      </section>
+
+      <section id="docs">
+        <div class="wrap">
+          <p class="eyebrow">Belgeler</p>
+          <h2>Teknik notlar</h2>
+          <div class="docs">
+            <a class="card" href="https://github.com/flee2727/S-f-rdan-Zirveye/blob/main/docs/architecture.md"><h3>Mimari</h3><p>Autoload'lar ve veri akışı.</p></a>
+            <a class="card" href="https://github.com/flee2727/S-f-rdan-Zirveye/blob/main/docs/performance.md"><h3>Performans</h3><p>Ölçümler ve sınırlar.</p></a>
+            <a class="card" href="https://github.com/flee2727/S-f-rdan-Zirveye/blob/main/docs/ios.md"><h3>iOS notları</h3><p>Neyin doğrulandığı, neyin eksik olduğu.</p></a>
+            <a class="card" href="https://github.com/flee2727/S-f-rdan-Zirveye/blob/main/docs/test-report.md"><h3>Test raporu</h3><p>Kontrol sonuçları.</p></a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <p>GitHub: <a href="https://github.com/flee2727/S-f-rdan-Zirveye">flee2727/S-f-rdan-Zirveye</a> · <a href="https://github.com/flee2727/S-f-rdan-Zirveye/blob/main/LICENSE">LICENSE</a></p>
+      </div>
+    </footer>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Galeri" aria-hidden="true">
+      <button class="lb-btn lb-close" type="button" aria-label="Kapat">✕</button>
+      <button class="lb-btn lb-prev" type="button" aria-label="Önceki görsel">‹</button>
+      <img alt="">
+      <button class="lb-btn lb-next" type="button" aria-label="Sonraki görsel">›</button>
+      <p class="lb-caption"></p>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>
