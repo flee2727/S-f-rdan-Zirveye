@@ -486,6 +486,7 @@ func _launch() -> void:
 	Sim.start()
 	Sim.paused = true
 	initialized = true
+	VehicleTrade.ensure_market()
 	cards.selection.clear()
 	tab = 0
 	save_and_render()

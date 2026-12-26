@@ -30,28 +30,26 @@ func market_page() -> void:
 		2: estates()
 
 func vehicles() -> void:
-	var summary = ui.box(ui.body, "Araç pazarı", "", "car")
-	var indicators = ui.row(summary)
-	ui.chip(indicators, "%d kurgusal model" % Balance.car_ids().size(), "car")
-	ui.chip(indicators, "Endeks %.1f" % (Enterprise.car_index() * 100), "market", true)
-	ui.artwork(summary, SHOWROOM, 153)
-	if not VehicleTrade.is_unlocked():
-		ui.primary(ui.action(summary, "Galeri aç  ·  " + ui.price(Balance.GALLERY_OPEN_COST), VehicleTrade.unlock))
-		var locked = ui.box(ui.body, "Galeri özellikleri", "", "lock")
-		var features = ui.row(locked)
-		_gallery_feature(features, "car", "Alım satım")
-		_gallery_feature(features, "tools", "Bakım")
-		_gallery_feature(features, "cash", "Kâr marjı")
-		_gallery_feature(features, "market", "Pazar takibi")
-		ui.label(locked, "Galeriyi açarak ilanları incele ve araç ticaretine başla.", 13).add_theme_color_override("font_color", ui.muted())
-		return
-	ui.label(summary, "Stok %d / %d  ·  Gerçekleşen kâr %s" % [VehicleTrade.inventory.size(), VehicleTrade.slots, ui.money(VehicleTrade.realized_profit)])
-	ui.cards.card(ui.body, "dealership", "manage", "Galeri yönetimi",
-		"%d / %d araç · %d danışman" % [VehicleTrade.inventory.size(), VehicleTrade.slots, VehicleTrade.sales_staff],
-		func(detail: VBoxContainer):
-			ui.action(detail, "Kapasiteyi artır  ·  " + ui.price(VehicleTrade.expand_cost()), VehicleTrade.expand)
-			ui.action(detail, "Satış danışmanı al  ·  " + ui.price(3500), VehicleTrade.hire_salesperson, VehicleTrade.sales_staff < 3), "holding")
-	ui.cards.card(ui.body, "dealership", "filters", "İlan filtreleri",
+	var dealer := VehicleTrade.is_unlocked()
+	var summary = ui.box(ui.body, "Araç pazarı" if dealer else "Bireysel araç ticareti", "", "car")
+	if dealer:
+		var indicators = ui.row(summary)
+		ui.chip(indicators, "%d kurgusal model" % Balance.car_ids().size(), "car")
+		ui.chip(indicators, "Endeks %.1f" % (Enterprise.car_index() * 100), "market", true)
+	ui.artwork(summary, SHOWROOM, 130 if dealer else 96)
+	var stock_info := "Stok %d / %d · Kâr %s" % [VehicleTrade.inventory.size(), VehicleTrade.stock_limit(), ui.price(VehicleTrade.realized_profit)]
+	ui.label(summary, stock_info)
+	if not dealer:
+		ui.label(summary, "Bir araç al, satış fiyatını belirle ve günü kapat. Piyasa fiyatına yakın ilanlara ertesi gün teklif gelir.", 14)
+	if dealer:
+		ui.cards.card(ui.body, "dealership", "manage", "Galeri yönetimi",
+			"%d danışman" % VehicleTrade.sales_staff, func(detail: VBoxContainer):
+				ui.action(detail, "Kapasiteyi artır  ·  " + ui.price(VehicleTrade.expand_cost()), VehicleTrade.expand)
+				ui.action(detail, "Satış danışmanı al  ·  " + ui.price(3500), VehicleTrade.hire_salesperson, VehicleTrade.sales_staff < 3), "holding")
+	if not VehicleTrade.inventory.is_empty():
+		_vehicle_inventory(dealer)
+	var results = ui.box(ui.body, "İlanlar", "", "car")
+	ui.cards.card(results, "dealership", "filters", "İlan filtreleri",
 		("Favoriler" if ui.favorites_only else "Tüm ilanlar") + (" · " + ui.segment if ui.segment != "" else ""), _vehicle_filters, "market")
 	var listings := VehicleTrade.listings.duplicate()
 	if ui.sort_mode == 1:
@@ -66,18 +64,31 @@ func vehicles() -> void:
 			continue
 		visible += 1
 		var price := VehicleTrade.agreed_price(item)
-		ui.cards.card(ui.body, "vehicle_listing", str(id), VehicleTrade.vehicle_label(item),
+		ui.cards.card(results, "vehicle_listing", str(id), VehicleTrade.vehicle_label(item),
 			"%d km  ·  %s" % [item.km, ui.price(price)],
 			func(detail: VBoxContainer): _vehicle_listing(detail, item, model), "car")
 	if visible == 0:
-		ui.label(ui.body, "Bu filtrelere uyan ilan yok.")
-	if not VehicleTrade.inventory.is_empty():
-		var stock = ui.box(ui.body, "Galerideki araçlar", "", "car")
-		for index in range(VehicleTrade.inventory.size()):
-			var item: Dictionary = VehicleTrade.inventory[index]
-			ui.cards.card(stock, "vehicle_stock", str(item.id), VehicleTrade.vehicle_label(item),
-				"Toplam maliyet %s" % ui.price(int(item.expenses)),
-				func(detail: VBoxContainer): _vehicle_stock(detail, index, item), "car")
+		ui.label(results, "Bu filtrelere uyan ilan yok.")
+	if not dealer:
+		_gallery_path()
+
+func _vehicle_inventory(dealer: bool) -> void:
+	var stock = ui.box(ui.body, "Galeri stoku" if dealer else "Aracım", "", "car")
+	for index in range(VehicleTrade.inventory.size()):
+		var item: Dictionary = VehicleTrade.inventory[index]
+		var status := "Alıcı teklifi · %s" % ui.price(int(item.buyer_offer)) if int(item.get("buyer_offer", 0)) > 0 else "Toplam maliyet %s" % ui.price(int(item.expenses))
+		ui.cards.card(stock, "vehicle_stock", str(item.id), VehicleTrade.vehicle_label(item), status,
+			func(detail: VBoxContainer): _vehicle_stock(detail, index, item), "car")
+
+func _gallery_path() -> void:
+	var cash_needed := Balance.GALLERY_OPEN_COST + VehicleTrade.GALLERY_CASH_RESERVE
+	var card = ui.box(ui.body, "Galeriye giden yol", "", "holding")
+	ui.chip(card, "Satış geçmişi  %d / %d" % [mini(VehicleTrade.deals, VehicleTrade.GALLERY_SALES_REQUIRED),
+		VehicleTrade.GALLERY_SALES_REQUIRED], "market", VehicleTrade.deals >= VehicleTrade.GALLERY_SALES_REQUIRED)
+	ui.chip(card, "Kasa  %s / %s" % [ui.price(GameState.money), ui.price(cash_needed)], "cash", GameState.can_afford(cash_needed))
+	ui.label(card, "%s kuruluş ücreti. Açılıştan sonra kasada %s kalmalı. Galeri üç araçla başlar." % [
+		ui.price(Balance.GALLERY_OPEN_COST), ui.price(VehicleTrade.GALLERY_CASH_RESERVE)], 14)
+	ui.primary(ui.action(card, "Galeri aç  ·  " + ui.price(Balance.GALLERY_OPEN_COST), VehicleTrade.unlock, VehicleTrade.can_unlock().ok))
 
 func _vehicle_filters(filters: VBoxContainer) -> void:
 	var segment_picker := OptionButton.new()
@@ -115,12 +126,13 @@ func _vehicle_listing(card: VBoxContainer, item: Dictionary, model: Dictionary) 
 			Enterprise.favorites.erase(id)
 		else:
 			Enterprise.favorites.append(id))
-	ui.action(card, "Ekspertiz  ·  " + ui.price(VehicleTrade.expertise_price()), func(): return VehicleTrade.run_expertise(id), not item.revealed)
+	ui.action(card, "Ekspertiz  ·  " + ui.price(VehicleTrade.expertise_price(item)), func(): return VehicleTrade.run_expertise(id), not item.revealed)
 	var bid = ui.amount(card, "Teklif", int(item.ask))
 	ui.action(card, "Satıcıya teklif gönder", func(): return VehicleTrade.offer(id, bid.text.to_int()).kind != "reject")
 	if int(item.counter) > 0:
 		ui.action(card, "Karşı teklifi kabul et · " + ui.price(item.counter), func(): return VehicleTrade.accept_counter(id))
-	ui.primary(ui.action(card, "Satın al  ·  " + ui.price(VehicleTrade.agreed_price(item)), func(): return VehicleTrade.buy(id), VehicleTrade.free_slots() > 0))
+	ui.primary(ui.action(card, "Satın al  ·  " + ui.price(VehicleTrade.agreed_price(item)), func(): return VehicleTrade.buy(id),
+		VehicleTrade.free_slots() > 0 and GameState.can_afford(VehicleTrade.agreed_price(item))))
 
 func _vehicle_stock(card: VBoxContainer, index: int, item: Dictionary) -> void:
 	ui.label(card, "Piyasa %s · %d gündür galeride" % [ui.price(VehicleTrade.fair_value_of(item)), item.days_held], 14)
@@ -139,23 +151,6 @@ func _vehicle_stock(card: VBoxContainer, index: int, item: Dictionary) -> void:
 		ui.action(card, "Alıcı teklifini kabul et  ·  " + ui.price(offer), func(): return VehicleTrade.accept_buyer(index))
 		var counter = ui.amount(card, "Karşı teklif", int(item.ask))
 		ui.action(card, "Alıcıya karşı teklif ver", func(): return VehicleTrade.counter_buyer(index, counter.text.to_int()))
-
-func _gallery_feature(parent: Node, icon: String, title: String) -> void:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style: StyleBoxFlat = ui.framed(ui.surface_tone(), ui._outline(), 9)
-	style.content_margin_left = 5
-	style.content_margin_right = 5
-	style.content_margin_top = 7
-	style.content_margin_bottom = 7
-	panel.add_theme_stylebox_override("panel", style)
-	parent.add_child(panel)
-	var stack := VBoxContainer.new()
-	panel.add_child(stack)
-	ui.glyph(stack, icon, ui.muted())
-	var name: Label = ui.label(stack, title, 11)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name.add_theme_color_override("font_color", ui.muted())
 
 func construction() -> void:
 	var summary = ui.box(ui.body, "Müteahhitlik", "Beton, demir, işçilik ve ruhsat proje bütçesine dahildir.", "build")

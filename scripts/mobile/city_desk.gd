@@ -9,6 +9,12 @@ func _init(dashboard: Control) -> void:
 
 func render() -> void:
 	_headquarters()
+	if Clock.day == 1 and VehicleTrade.inventory.is_empty() and VehicleTrade.deals == 0 and not VehicleTrade.is_unlocked():
+		var market_card = ui.box(ui.body, "", "")
+		ui.btn(market_card, "İlk aracını bul", func():
+			ui.tab = 2
+			ui.market = 0
+			ui.render())
 	_next_action()
 	_deals()
 	_week()

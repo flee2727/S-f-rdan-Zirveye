@@ -74,6 +74,12 @@ func _run() -> void:
 	dashboard.tab = 0
 	dashboard.render()
 	await get_tree().process_frame
+	var entry: Dictionary = VehicleTrade.listings[0]
+	var second_id := int(VehicleTrade.listings[1].id)
+	check(not VehicleTrade.is_unlocked() and VehicleTrade.free_slots() == 1 and VehicleTrade.buy(int(entry.id)),
+		"ilk gün başlangıç kasasıyla galerisiz araç alınır")
+	check(not VehicleTrade.buy(second_id) and not VehicleTrade.expand(), "galerisiz stok bir araçla sınırlı")
+	VehicleTrade.set_ask(0, roundi(VehicleTrade.suggested_price(0) * 0.90))
 	var plan = Enterprise.plan
 	var deal: Dictionary = plan.offers()[0]
 	var before := GameState.money
@@ -105,7 +111,20 @@ func _run() -> void:
 	check(Enterprise.plan.fulfilled == 1 and Enterprise.plan.last_result.payout == deal.payment, "dokunuş günü kapattı ve anlaşma bir kez ödendi")
 	check(Clock.day == 2 and int(Enterprise.daily_report.day) == 1, "düğme bir tam gün ilerletti")
 	check(not Enterprise.daily_report.is_empty() and Enterprise.daily_report.net == Enterprise.daily_report.income - Enterprise.daily_report.expense, "gün raporu tutarlı")
+	check(VehicleTrade.accept_buyer(0) and VehicleTrade.deals == 1 and VehicleTrade.inventory.is_empty(),
+		"galerisiz ilan ilk kapanışta teklif alıyor ve satış sayılıyor")
 	GameState.money = 1500000
+	check(not VehicleTrade.unlock() and not Business.unlock("oto_galeri"), "sermaye tek başına galeri açmaz")
+	for trade in range(2):
+		var budget_listing: Dictionary = VehicleTrade.listings[0]
+		check(VehicleTrade.buy(int(budget_listing.id)), "bireysel ticaret devam ediyor")
+		VehicleTrade.set_ask(0, roundi(VehicleTrade.suggested_price(0) * 0.90))
+		Enterprise.advance_day()
+		check(VehicleTrade.accept_buyer(0), "galeri öncesi ikinci ve üçüncü alıcı işlemi")
+	var cash_available := GameState.money
+	GameState.money = Balance.GALLERY_OPEN_COST
+	check(not VehicleTrade.unlock(), "açılış bedeli işletme rezervinin yerine geçmez")
+	GameState.money = cash_available
 	check(Members.set_plan_price("aylik", 700) and Members.price_for("aylik") == 700, "paket fiyatı")
 	check(Gym.buy_mobile("bench") and Gym.installed.size() == 3, "2B ekipman satın alma")
 	check(Balance.car_ids().size() >= 50 and VehicleTrade.unlock(), "araç kataloğu ve galeri")
