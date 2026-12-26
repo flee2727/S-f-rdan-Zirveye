@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dn86xwf7wweii"
-path="res://.godot/imported/gym_front.webp-72a25c65c7822731f989fecaa313bb38.ctex"
+uid="uid://bp67k1ae3l2xa"
+path="res://.godot/imported/district.webp-7dbc7ee3c8262ae7922a7fe988e325b7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/gym_front.webp"
-dest_files=["res://.godot/imported/gym_front.webp-72a25c65c7822731f989fecaa313bb38.ctex"]
+source_file="res://assets/district.webp"
+dest_files=["res://.godot/imported/district.webp-7dbc7ee3c8262ae7922a7fe988e325b7.ctex"]
 
 [params]
 

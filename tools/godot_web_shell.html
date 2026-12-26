@@ -16,6 +16,19 @@
     #loading[hidden] { display: none; }
     progress { width: min(100%, 17rem); accent-color: #2fafd9; }
     strong { color: #f7d06b; }
+    #text-editor {
+      width: min(340px, calc(100% - 42px)); box-sizing: border-box; margin: 12vh auto auto;
+      padding: 20px; background: #172638; color: #f1f6fb; border: 1px solid #486179;
+      border-radius: 16px; box-shadow: 0 16px 54px #090e1b99; color-scheme: dark;
+    }
+    #text-editor::backdrop { background: #080e1bbd; }
+    #text-editor form { display: grid; gap: 12px; }
+    #text-editor input, #text-editor button { color: inherit; font: inherit; min-height: 46px; border-radius: 9px; }
+    #text-editor input { box-sizing: border-box; width: 100%; padding: 8px 12px; background: #25384e; border: 1px solid #58708a; }
+    #text-editor input:focus-visible, #text-editor button:focus-visible { outline: 2px solid #5bd6c9; }
+    #text-editor menu { display: flex; gap: 8px; justify-content: flex-end; margin: 0; padding: 0; }
+    #text-editor button { padding: 0 14px; background: #25384e; border: 1px solid #455e76; }
+    #text-editor button[type="submit"] { background: #f2bc63; color: #241a10; border-color: #f2bc63; font-weight: 700; }
     @media (max-width: 520px) {
       main { width: 100%; width: min(100vw, max(320px, 68dvh)); }
     }
@@ -34,6 +47,16 @@
       <noscript>Oyunu açmak için tarayıcıda JavaScript'i etkinleştir.</noscript>
     </div>
   </main>
+  <dialog id="text-editor">
+    <form>
+      <label for="text-value" id="text-title">Ad</label>
+      <input id="text-value" type="text" autocomplete="off" autofocus>
+      <menu>
+        <button type="button" id="text-cancel">Vazgeç</button>
+        <button type="submit">Uygula</button>
+      </menu>
+    </form>
+  </dialog>
   <script src="$GODOT_URL"></script>
   <script>
     const config = $GODOT_CONFIG;
@@ -42,6 +65,40 @@
     const loading = document.getElementById('loading');
     const message = document.getElementById('message');
     const progress = document.getElementById('progress');
+
+    const editor = document.getElementById('text-editor');
+    const input = document.getElementById('text-value');
+    let onText = null;
+    function closeEditor(value) {
+      const callback = onText;
+      onText = null;
+      editor.close();
+      if (callback) callback(value);
+      canvas.focus({ preventScroll: true });
+    }
+    editor.querySelector('form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      closeEditor(input.value);
+    });
+    editor.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeEditor(null);
+    });
+    document.getElementById('text-cancel').addEventListener('click', () => closeEditor(null));
+    window.zirveKeyboard = {
+      touch: navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches,
+      open(title, value, limit, numeric, callback) {
+        if (editor.open) return;
+        onText = callback;
+        document.getElementById('text-title').textContent = title;
+        input.inputMode = numeric ? 'numeric' : 'text';
+        input.maxLength = limit || 100;
+        input.value = value;
+        editor.showModal();
+        input.focus({ preventScroll: true });
+        input.select();
+      },
+    };
 
     function fitCanvas() {
       const scale = Math.min(devicePixelRatio, 2);

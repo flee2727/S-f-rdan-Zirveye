@@ -1,6 +1,9 @@
 extends Node
 ## Dikey oyunun ek verileri. Eski kayıtlar varsayılan değerlerle açılır.
 
+const BusinessPlan = preload("res://scripts/mobile/business_plan.gd")
+
+var plan := BusinessPlan.new()
 var player := ""
 var company := ""
 var light := false
@@ -16,6 +19,8 @@ var pending_expense := 0
 
 func _ready() -> void:
 	Events.transaction.connect(_on_transaction)
+	Members.changed.connect(plan.track_first_week)
+	Gym.changed.connect(plan.track_first_week)
 
 func _on_transaction(amount: int, category: String, _label: String, _day: int) -> void:
 	if active() and category != "sermaye":
@@ -47,6 +52,7 @@ func new_game(player_name: String, company_name: String, city: String) -> bool:
 	company = company_name.strip_edges().left(32)
 	Gym.gym_name = company
 	Gym.starter_set()
+	plan.start_first_week()
 	Members.generate_prospects()
 	return true
 
@@ -138,6 +144,7 @@ func advance_day() -> bool:
 		Sim.start()
 		Sim.paused = true
 	var debt_opening := arrears
+	plan.settle(day)
 	Sim.end_day()
 	_charge(roundi((22 + Members.active_count() * 2) * inflation()), "salon", "Elektrik, su ve bakım")
 	if Clock.day % 11 == 0:
@@ -175,7 +182,7 @@ func to_dict() -> Dictionary:
 		"branches": branches.duplicate(true), "favorites": favorites.duplicate(),
 		"report": daily_report.duplicate(), "history": history.duplicate(),
 		"arrears": arrears, "tax_base": tax_base,
-		"pending_income": pending_income, "pending_expense": pending_expense}
+		"pending_income": pending_income, "pending_expense": pending_expense, "business_plan": plan.to_dict()}
 
 func from_dict(data: Dictionary) -> void:
 	player = String(data.get("player", ""))
@@ -190,3 +197,4 @@ func from_dict(data: Dictionary) -> void:
 	advancing = false
 	pending_income = int(data.get("pending_income", 0))
 	pending_expense = int(data.get("pending_expense", 0))
+	plan.from_dict(data.get("business_plan", {}))
