@@ -1,7 +1,10 @@
 extends Control
 
+const CityDesk = preload("res://scripts/mobile/city_desk.gd")
 const Pages = preload("res://scripts/mobile/sector_pages.gd")
 const Visual = preload("res://scripts/mobile/visual.gd")
+const TouchScroll = preload("res://scripts/mobile/touch_scroll.gd")
+const WebTextInput = preload("res://scripts/mobile/web_text_input.gd")
 const Glyph = preload("res://scripts/mobile/dashboard_glyph.gd")
 const ACCENT := Color("#57d9cf")
 const GOLD := Color("#ffb54f")
@@ -224,7 +227,9 @@ func render(keep_scroll := false) -> void:
 	var offset := scroller.scroll_vertical if keep_scroll and is_instance_valid(scroller) else 0
 	var message := status.text if is_instance_valid(status) else ""
 	for child in get_children():
-		remove_child(child)
+		# A tap callback may be running inside the viewport's GUI dispatch.
+		if child is CanvasItem or child is Window:
+			child.hide()
 		child.queue_free()
 	_colors()
 	if initialized:
@@ -247,7 +252,7 @@ func render(keep_scroll := false) -> void:
 		_header()
 	else:
 		setup.heading(shell, _continue_game, SaveManager.has_save() or SaveManager.has_save(SaveManager.backup_path))
-	scroller = ScrollContainer.new()
+	scroller = TouchScroll.new()
 	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroller.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroller.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -406,19 +411,20 @@ func action(parent: Node, txt: String, callback: Callable, enabled := true) -> B
 	button.disabled = not enabled
 	return button
 
-func field(parent: Node, hint: String, value := "", limit := 32) -> LineEdit:
+func field(parent: Node, hint: String, value := "", limit := 32, numeric := false) -> LineEdit:
 	var entry := LineEdit.new()
 	entry.placeholder_text = hint
 	entry.text = value
 	entry.max_length = limit
 	entry.custom_minimum_size.y = 46
+	if numeric:
+		entry.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	parent.add_child(entry)
+	WebTextInput.bind(entry, hint, numeric)
 	return entry
 
 func amount(parent: Node, hint: String, value: int) -> LineEdit:
-	var entry := field(parent, hint, str(value), 9)
-	entry.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-	return entry
+	return field(parent, hint, str(value), 9, true)
 
 func art(parent: Node, kind: String, stage := 1.0, variant := "") -> void:
 	var graphic := Visual.new()
@@ -479,30 +485,4 @@ func _launch() -> void:
 	save_and_render()
 
 func _overview() -> void:
-	var hero := box(body, Enterprise.company, "%s  ·  %s  ·  %d. gün" % [City.city_name(), Enterprise.season(), Clock.day])
-	label(hero, "TOPLAM NAKİT", 13)
-	label(hero, price(GameState.money), 37).add_theme_font_override("font", strong)
-	label(hero, "Şirket değeri  %s" % money(Enterprise.net_worth()))
-	var blocked := Enterprise.arrears > 0 and Enterprise.net_worth() <= 0
-	primary(action(hero, "İflas · Gün ilerletilemiyor" if blocked else "Günü kapat ve ilerlet", Enterprise.advance_day, not blocked))
-	var report := Enterprise.daily_report
-	var financial := box(body, "Gün sonu raporu", "", "market")
-	if report.is_empty():
-		label(financial, "İlk rapor gün kapanışında hazırlanır.")
-	else:
-		label(financial, "%d. gün  ·  Net nakit %s" % [report.day, money(report.net)], 19)
-		label(financial, "Gelir %s  ·  Gider %s" % [money(report.income), money(report.expense)])
-		var graph := Visual.new()
-		graph.kind = "chart"
-		graph.values = Enterprise.history
-		financial.add_child(graph)
-	var projects := 0
-	for project in Contractor.projects:
-		if not String(project.project_id).is_empty() and not Contractor.is_completed(project):
-			projects += 1
-	box(body, "Portföy", "Varlıklar %s\n%d aktif işletme  ·  %d devam eden proje\n%d üyelik başvurusu  ·  %d satılık araç\nVadesi geçmiş borç %s" % [
-		money(Enterprise.net_worth() - GameState.money + Enterprise.arrears),
-		Business.unlocked_count() + Enterprise.branches.size(), projects, Members.prospects.size(),
-		VehicleTrade.inventory.filter(func(item): return int(item.get("ask", 0)) > 0).size(), money(Enterprise.arrears)])
-	box(body, "Piyasa bülteni", "Birikimli enflasyon %+.1f%%\nAraç endeksi %.1f  ·  Malzeme endeksi %.1f" % [
-		(Enterprise.inflation() - 1.0) * 100, Enterprise.car_index() * 100, Enterprise.materials() * 100])
+	CityDesk.new(self).render()

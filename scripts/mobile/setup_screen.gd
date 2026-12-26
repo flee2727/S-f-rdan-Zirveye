@@ -1,6 +1,7 @@
 extends RefCounted
 ## Yeni girişim formunun görsel düzeni. Oyun ve kayıt işlemleri Dashboard'da kalır.
 
+const WebTextInput = preload("res://scripts/mobile/web_text_input.gd")
 const Map = preload("res://scripts/mobile/setup_map.gd")
 const TEXT := Color("#e3edf5")
 const MUTED := Color("#a7bed0")
@@ -201,6 +202,7 @@ func _field(parent: VBoxContainer, title: String, hint: String, person: bool) ->
 	var focus := _panel(Color.TRANSPARENT, Color("#5cbbe6"), 9, 7)
 	field.add_theme_stylebox_override("focus", focus)
 	parent.add_child(field)
+	WebTextInput.bind(field, title)
 	var icon := FieldIcon.new()
 	icon.person = person
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE

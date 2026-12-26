@@ -1,7 +1,7 @@
 extends RefCounted
 
 const SHOWROOM := preload("res://assets/showroom.webp")
-const GYM_FRONT := preload("res://assets/gym_front.webp")
+const GYM_FRONT := preload("res://assets/district.webp")
 
 var ui
 
@@ -26,10 +26,10 @@ func gym() -> void:
 	sign.add_theme_font_override("font", ui.strong)
 	sign.add_theme_color_override("font_color", Color("#b9fff2"))
 	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign.anchor_left = 0.37
-	sign.anchor_right = 0.63
-	sign.anchor_top = 0.20
-	sign.anchor_bottom = 0.31
+	sign.anchor_left = 0.33
+	sign.anchor_right = 0.72
+	sign.anchor_top = 0.13
+	sign.anchor_bottom = 0.25
 	ui.primary(ui.action(summary, "Temizlik yap  ·  " + ui.price(Gym.clean_cost()), Gym.clean, Gym.clean_cost() > 0), "teal")
 	ui.primary(ui.action(summary, "Ekipman alanını artır  ·  " + ui.price(3000), func():
 		if not GameState.spend(3000, "salon", "Kapasite yatırımı"):

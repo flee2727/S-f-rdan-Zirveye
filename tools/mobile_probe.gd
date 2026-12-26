@@ -13,6 +13,7 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	get_window().size = Vector2i(420, 840)
 	SaveManager.save_path = "user://mobile-probe.json"
 	SaveManager.backup_path = "user://mobile-probe.bak.json"
 	SaveManager.delete_save()
@@ -43,9 +44,37 @@ func _run() -> void:
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Master")), "oyunun ana ses kanalı kapalı")
 	check(Gym.installed.size() == 2 and GameState.money == City.start_money(), "başlangıç sermayesi ve salon")
 	check(dashboard.find_children("*", "Node3D", true, false).is_empty(), "aktif sahne tamamen 2B")
-	_press(dashboard, "Günü kapat ve ilerlet")
+	var plan = Enterprise.plan
+	var deal: Dictionary = plan.offers()[0]
+	var before := GameState.money
+	check(not plan.sign(deal.id, Clock.day - 1), "eskimiş teklif imzalanamaz")
+	check(plan.sign(deal.id, Clock.day) and GameState.money == before - int(deal.cost), "imza maliyeti bir kez düşülür")
+	check(not plan.sign(deal.id, Clock.day), "ikinci anlaşma aynı gün açılamaz")
+	check(Members.sign_up(0), "yerel anlaşma için ilk üyelik")
+	var payload := SaveManager.build_payload()
+	check(SaveManager.apply_payload(payload) and Enterprise.plan.agreement.id == deal.id, "aktif anlaşma kayıtta korunuyor")
+	dashboard.render()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var scroller: ScrollContainer = dashboard.scroller
+	var close_button: Button = _button(dashboard, "Günü kapat ve ilerlet")
+	var start := close_button.get_global_rect().get_center()
+	_touch(start, true)
+	var swipe := InputEventScreenDrag.new()
+	swipe.position = start - Vector2(0, 95)
+	get_viewport().push_input(swipe, true)
+	_touch(swipe.position, false)
+	await get_tree().process_frame
+	check(scroller.scroll_vertical > 0 and Clock.day == 1, "düğme üstünde kaydırma günü kapatmadı")
+	scroller.scroll_vertical = 0
+	await get_tree().process_frame
+	start = close_button.get_global_rect().get_center()
+	_touch(start, true)
+	_touch(start, false)
+	await get_tree().process_frame
+	check(Enterprise.plan.fulfilled == 1 and Enterprise.plan.last_result.payout == deal.payment, "dokunuş günü kapattı ve anlaşma bir kez ödendi")
 	check(Clock.day == 2 and int(Enterprise.daily_report.day) == 1, "düğme bir tam gün ilerletti")
-	check(Enterprise.daily_report.net == Enterprise.daily_report.income - Enterprise.daily_report.expense, "gün raporu tutarlı")
+	check(not Enterprise.daily_report.is_empty() and Enterprise.daily_report.net == Enterprise.daily_report.income - Enterprise.daily_report.expense, "gün raporu tutarlı")
 	GameState.money = 1500000
 	check(Members.set_plan_price("aylik", 700) and Members.price_for("aylik") == 700, "paket fiyatı")
 	check(Gym.buy_mobile("bench") and Gym.installed.size() == 3, "2B ekipman satın alma")
@@ -97,13 +126,36 @@ func _run() -> void:
 	check(Enterprise.new_game("Ada", "Yeni Grup", "konya") and Enterprise.branches.is_empty()
 		and Contractor.projects.is_empty() and RealEstate.total_owned() == 0 and Enterprise.arrears == 0
 		and VehicleTrade.inventory.is_empty() and Clock.day == 1, "yeni oyun tüm işletme verisini sıfırladı")
+	var fail_offer: Dictionary = Enterprise.plan.offers()[0]
+	check(Enterprise.plan.week_until == 7 and Enterprise.plan.fulfilled == 0, "yeni kayıt haftayı ve anlaşmaları temizliyor")
+	check(Enterprise.plan.sign(fail_offer.id, Clock.day), "başarısızlık senaryosu imzalandı")
+	var cash_before_failure := GameState.money
+	Enterprise.plan.settle(Clock.day)
+	check(not Enterprise.plan.last_result.success and GameState.money == cash_before_failure, "eksik koşulda hakediş yok")
+	check(not Enterprise.plan.sign(fail_offer.id, Clock.day), "teslimden sonra aynı günde yeniden imzalanamaz")
+	Enterprise.plan.completed_goals = ["members", "deal", "equipment"]
+	var cash_before_reward := GameState.money
+	check(Enterprise.plan.claim() and not Enterprise.plan.claim()
+		and GameState.money == cash_before_reward + Enterprise.plan.FIRST_WEEK_REWARD, "ilk hafta desteği bir kez alınıyor")
 	SaveManager.delete_save()
 	print("SUMMARY | checks=%d failures=%d" % [checks, failures])
 	get_tree().quit(int(failures > 0))
 
-func _press(dashboard: Node, title: String) -> void:
+func _touch(at: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.pressed = pressed
+	event.position = at
+	get_viewport().push_input(event, true)
+
+func _button(dashboard: Node, title: String) -> Button:
 	for button in dashboard.find_children("*", "Button", true, false):
 		if button.text == title:
-			button.pressed.emit()
-			return
-	check(false, "düğme bulunamadı: " + title)
+			return button
+	return null
+
+func _press(dashboard: Node, title: String) -> void:
+	var button := _button(dashboard, title)
+	if button:
+		button.pressed.emit()
+	else:
+		check(false, "düğme bulunamadı: " + title)

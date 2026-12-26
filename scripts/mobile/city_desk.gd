@@ -1,0 +1,129 @@
+extends RefCounted
+
+const DISTRICT := preload("res://assets/district.webp")
+
+var ui: Control
+
+func _init(dashboard: Control) -> void:
+	ui = dashboard
+
+func render() -> void:
+	_headquarters()
+	_next_action()
+	_deals()
+	_week()
+	_reports()
+
+func _headquarters() -> void:
+	var card = ui.box(ui.body, "")
+	var eyebrow = ui.label(card, "%s  ·  %s" % [City.city_name().to_upper(), Enterprise.season()], 12)
+	eyebrow.add_theme_color_override("font_color", ui.money_tone(1))
+	eyebrow.add_theme_font_override("font", ui.strong)
+	var title = ui.label(card, Enterprise.company, 26)
+	title.add_theme_font_override("font", ui.strong)
+	ui.artwork(card, DISTRICT, 150)
+	var essentials = ui.row(card)
+	ui.tile(essentials, "Kasa", ui.price(GameState.money), ui.money_tone(GameState.money))
+	ui.tile(essentials, "Şirket değeri", ui.price(Enterprise.net_worth()), Color.TRANSPARENT)
+
+func _next_action() -> void:
+	var blocked := Enterprise.arrears > 0 and Enterprise.net_worth() <= 0
+	var card = ui.box(ui.body, "%d. gün" % Clock.day, "", "market")
+	if not Members.prospects.is_empty() and Members.free_capacity() > 0:
+		var candidate: Dictionary = Members.prospects[0]
+		var offer_price := Members.price_for(String(candidate.plan))
+		ui.label(card, "%s · %s üyelik" % [candidate.name, Members.plan_label(String(candidate.plan))], 15)
+		ui.primary(ui.action(card, "Üye kaydet  ·  +" + ui.price(offer_price), func(): return Members.sign_up(0)), "teal")
+	else:
+		ui.label(card, "Salon dolu." if Members.free_capacity() == 0 else "Yeni üyelik başvuruları gün sonunda gelir.", 14)
+	var running: Dictionary = Enterprise.plan.agreement
+	if not running.is_empty() and int(running.due) == Clock.day:
+		var pending: bool = Enterprise.plan.requirements(running).any(func(row): return not row.met)
+		var status = ui.label(card, "Anlaşma bugün kapanıyor. " + ("Eksik koşullar var." if pending else "Tüm koşullar hazır."), 13)
+		status.add_theme_color_override("font_color", ui.money_tone(-1 if pending else 1))
+	ui.primary(ui.action(card, "İflas · Gün ilerletilemiyor" if blocked else "Günü kapat ve ilerlet", Enterprise.advance_day, not blocked))
+
+func _deals() -> void:
+	var plan = Enterprise.plan
+	var current: Dictionary = plan.agreement
+	var result: Dictionary = plan.last_result
+	if not result.is_empty():
+		var outcome = ui.box(ui.body, "Son anlaşma", "%s · %d. gün" % [result.title, result.day], "cash")
+		var success := bool(result.success)
+		var outcome_text := (
+			"Tahsilat %s · Hazırlık %s" % [ui.price(int(result.payout)), ui.price(int(result.cost))]
+			if success else
+			"Ödeme alınamadı · Hazırlık %s\nEksik: %s" % [ui.price(int(result.cost)), result.missing]
+		)
+		ui.label(outcome, outcome_text, 14).add_theme_color_override("font_color", ui.money_tone(1 if success else -1))
+	if not current.is_empty():
+		var delivery = ui.box(ui.body, current.title, "%s · Son gün %d" % [current.client, current.due], "cash")
+		_conditions(delivery, current)
+		ui.label(delivery, "Teslimde %s tahsil edilir." % ui.price(int(current.payment)), 13)
+		return
+	var market = ui.box(ui.body, "Yerel anlaşmalar", "Günde bir anlaşma imzala. Süre dolduğunda koşullar tamamlanmışsa ödeme alırsın.", "holding")
+	if plan.last_signed_day == Clock.day:
+		ui.label(market, "Yeni tekliflere yarın dönebilirsin.", 14)
+		return
+	for offer in plan.offers():
+		var pitch = ui.box(market, offer.title, "%s · %s" % [offer.client, offer.story])
+		var quote = ui.row(pitch)
+		ui.chip(quote, "Hazırlık " + ui.price(int(offer.cost)), "", false)
+		ui.chip(quote, "Teslimde " + ui.price(int(offer.payment)), "", true)
+		ui.label(pitch, "Son gün %d · İtibar +%.1f" % [offer.due, offer.reputation], 13)
+		_conditions(pitch, offer)
+		ui.action(pitch, "Anlaşmayı imzala", func(): return plan.sign(offer.id, offer.day), GameState.can_afford(int(offer.cost)))
+
+func _conditions(parent: Node, offer: Dictionary) -> void:
+	for condition in Enterprise.plan.requirements(offer):
+		var prefix := "Hazır" if condition.met else "Eksik"
+		var suffix := "" if String(condition.detail).is_empty() else "  ·  " + String(condition.detail)
+		var item = ui.label(parent, "%s  /  %s%s" % [prefix, condition.title, suffix], 13)
+		item.add_theme_color_override("font_color", ui.money_tone(1) if condition.met else ui.muted())
+
+func _week() -> void:
+	var plan = Enterprise.plan
+	if plan.week_until == 0 or (Clock.day > plan.week_until and not plan.can_claim()):
+		return
+	var completed: int = plan.completed_goals.size()
+	var card = ui.box(ui.body, "Açılış haftası", "%d / %d hedef · Son gün %d" % [
+		completed, plan.GOALS.size(), plan.week_until], "trophy")
+	var progress := ProgressBar.new()
+	progress.custom_minimum_size.y = 7
+	progress.show_percentage = false
+	progress.max_value = plan.GOALS.size()
+	progress.value = completed
+	progress.add_theme_stylebox_override("background", ui.framed(ui.surface_tone(), ui._outline(), 5))
+	progress.add_theme_stylebox_override("fill", ui.framed(ui.ACCENT, ui.ACCENT, 5))
+	card.add_child(progress)
+	for goal in plan.GOALS:
+		var met: bool = plan.completed_goals.has(goal.id)
+		var item = ui.label(card, ("Tamamlandı  /  " if met else "") + String(goal.title), 14)
+		item.add_theme_color_override("font_color", ui.money_tone(1) if met else ui.muted())
+	var reward: String = ui.price(plan.FIRST_WEEK_REWARD)
+	if plan.week_claimed:
+		ui.label(card, "Açılış desteği alındı · " + reward, 13)
+	elif plan.can_claim():
+		ui.primary(ui.action(card, "Açılış desteğini al  ·  " + reward, plan.claim))
+	else:
+		ui.label(card, "Üç hedef tamamlanınca açılış desteği  ·  " + reward, 13)
+
+func _reports() -> void:
+	var report := Enterprise.daily_report
+	var card = ui.box(ui.body, "Kasa hareketi", "", "cash")
+	var estimates := Members.projected_daily_cost() + roundi((22 + Members.active_count() * 2) * Enterprise.inflation())
+	ui.label(card, "Tahmini günlük salon gideri: %s" % ui.price(estimates), 14)
+	if Enterprise.arrears > 0:
+		ui.label(card, "Vadesi geçmiş borç: %s" % ui.price(Enterprise.arrears), 14).add_theme_color_override("font_color", ui.money_tone(-1))
+	if report.is_empty():
+		ui.label(card, "İlk kapanışta gelir ve gider dökümü burada görünecek.", 13)
+		return
+	var stats = ui.row(card)
+	ui.tile(stats, "%d. gün gelir" % report.day, ui.price(report.income))
+	ui.tile(stats, "Gider", ui.price(report.expense))
+	ui.tile(stats, "Net nakit", ui.price(report.net), ui.money_tone(int(report.net)))
+	if Enterprise.history.size() > 1:
+		var chart := preload("res://scripts/mobile/visual.gd").new()
+		chart.kind = "chart"
+		chart.values = Enterprise.history
+		card.add_child(chart)
