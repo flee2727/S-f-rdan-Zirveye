@@ -12,6 +12,15 @@ var inventory: Array = []
 var sales_staff := 0
 var deals := 0
 var realized_profit := 0
+var recent_sales: Array = []
+var delivered_day := 0
+
+const REQUESTS := [
+	{"client": "Duru Fotoğraf", "segment": "", "clean": true, "repair": false, "bonus": 2},
+	{"client": "Ada Çiçek", "segment": "Hatchback", "clean": false, "repair": true, "bonus": 5},
+	{"client": "Kıyı Transfer", "segment": "Sedan", "clean": true, "repair": true, "bonus": 7},
+	{"client": "Kent Servis", "segment": "", "clean": false, "repair": true, "bonus": 3},
+]
 
 const STARTER_SLOTS := 1
 const GALLERY_SALES_REQUIRED := 3
@@ -33,6 +42,8 @@ func reset() -> void:
 	sales_staff = 0
 	deals = 0
 	realized_profit = 0
+	recent_sales.clear()
+	delivered_day = 0
 	_last_market_day = 0
 	_next_id = 1
 	changed.emit()
@@ -456,7 +467,35 @@ func try_sell(index: int) -> bool:
 		return false
 	return _complete_sale(index)
 
-func _complete_sale(index: int) -> bool:
+func daily_request() -> Dictionary:
+	return REQUESTS[(Clock.day - 1) % REQUESTS.size()]
+
+func matches_request(item: Dictionary) -> bool:
+	var segment: String = daily_request().segment
+	return segment.is_empty() or Balance.car_data(item.model).segment == segment
+
+func delivery_price(item: Dictionary) -> int:
+	var request := daily_request()
+	if not Enterprise.active() or delivered_day == Clock.day or not matches_request(item):
+		return 0
+	if request.clean and not item.get("detailed", false):
+		return 0
+	if request.repair and not item.faults.is_empty():
+		return 0
+	return roundi(fair_value_of(item) * (1.0 + request.bonus / 100.0))
+
+func deliver(id: int, day: int, quoted: int) -> bool:
+	if day != Clock.day or quoted <= 0:
+		return false
+	for index in range(inventory.size()):
+		var item: Dictionary = inventory[index]
+		if item.id == id and delivery_price(item) == quoted:
+			delivered_day = Clock.day
+			item.ask = quoted
+			return _complete_sale(index, daily_request().client)
+	return false
+
+func _complete_sale(index: int, client := "İlan") -> bool:
 	var item: Dictionary = inventory[index]
 	var ask := int(item.get("ask", 0))
 	var profit := ask - int(item.get("expenses", 0))
@@ -464,6 +503,10 @@ func _complete_sale(index: int) -> bool:
 	inventory.remove_at(index)
 	deals += 1
 	realized_profit += profit
+	recent_sales.push_front({"day": Clock.day, "car": vehicle_label(item), "client": client,
+		"price": ask, "cost": int(item.expenses), "profit": profit})
+	if recent_sales.size() > 5:
+		recent_sales.pop_back()
 	Events.vehicle_sold.emit(String(item.get("model", "")))
 	Events.toast.emit("Araç satıldı: %s · %s%s" % [
 		vehicle_label(item), "+" if profit >= 0 else "", UITheme.money(profit),
@@ -497,6 +540,8 @@ func to_dict() -> Dictionary:
 		"deals": deals,
 		"sales_staff": sales_staff,
 		"realized_profit": realized_profit,
+		"delivered_day": delivered_day,
+		"recent_sales": recent_sales.duplicate(true),
 		"next_id": _next_id,
 		"last_market_day": _last_market_day,
 	}
@@ -515,6 +560,11 @@ func from_dict(data: Dictionary) -> void:
 	sales_staff = clampi(int(data.get("sales_staff", 0)), 0, 3)
 	deals = int(data.get("deals", 0))
 	realized_profit = int(data.get("realized_profit", 0))
+	delivered_day = int(data.get("delivered_day", 0))
+	recent_sales.clear()
+	for sale in data.get("recent_sales", []):
+		if sale is Dictionary and sale.has_all(["day", "car", "client", "price", "cost", "profit"]) and recent_sales.size() < 5:
+			recent_sales.append(sale.duplicate())
 	_next_id = int(data.get("next_id", 1))
 	_last_market_day = int(data.get("last_market_day", 0))
 	changed.emit()
@@ -526,6 +576,8 @@ func hire_salesperson() -> bool:
 	return true
 
 func detail(index: int) -> bool:
+	if index < 0 or index >= inventory.size():
+		return false
 	var item: Dictionary = inventory[index]
 	if bool(item.get("detailed", false)) or not GameState.spend(300, "arac", "Araç temizliği"):
 		return false
@@ -534,6 +586,8 @@ func detail(index: int) -> bool:
 	return true
 
 func accept_buyer(index: int) -> bool:
+	if index < 0 or index >= inventory.size():
+		return false
 	var item: Dictionary = inventory[index]
 	var amount := int(item.get("buyer_offer", 0))
 	if amount <= 0:
@@ -542,6 +596,8 @@ func accept_buyer(index: int) -> bool:
 	return _complete_sale(index)
 
 func counter_buyer(index: int, amount: int) -> bool:
+	if index < 0 or index >= inventory.size():
+		return false
 	var item: Dictionary = inventory[index]
 	var prior := int(item.get("buyer_offer", 0))
 	if prior <= 0 or amount <= prior:

@@ -1,6 +1,8 @@
 extends RefCounted
 
-const SHOWROOM := preload("res://assets/showroom.webp")
+const AutoMarket := preload("res://scripts/mobile/auto_market.gd")
+var autos: AutoMarket
+var affordable_only := false
 const GymPage := preload("res://scripts/mobile/gym_page.gd")
 
 var ui
@@ -8,6 +10,7 @@ var gym_page: RefCounted
 
 func _init(dashboard: Control) -> void:
 	ui = dashboard
+	autos = AutoMarket.new(ui)
 	gym_page = GymPage.new(dashboard)
 
 func gym() -> void:
@@ -36,11 +39,12 @@ func vehicles() -> void:
 		var indicators = ui.row(summary)
 		ui.chip(indicators, "%d kurgusal model" % Balance.car_ids().size(), "car")
 		ui.chip(indicators, "Endeks %.1f" % (Enterprise.car_index() * 100), "market", true)
-	ui.artwork(summary, SHOWROOM, 130 if dealer else 96)
-	var stock_info := "Stok %d / %d · Kâr %s" % [VehicleTrade.inventory.size(), VehicleTrade.stock_limit(), ui.price(VehicleTrade.realized_profit)]
-	ui.label(summary, stock_info)
-	if not dealer:
-		ui.label(summary, "Bir araç al, satış fiyatını belirle ve günü kapat. Piyasa fiyatına yakın ilanlara ertesi gün teklif gelir.", 14)
+	var metrics = ui.row(summary)
+	ui.tile(metrics, "Kasa", ui.price(GameState.money), ui.money_tone(1))
+	ui.tile(metrics, "Stok %d / %d · Net" % [VehicleTrade.inventory.size(), VehicleTrade.stock_limit()],
+		ui.price(VehicleTrade.realized_profit), ui.money_tone(VehicleTrade.realized_profit))
+	autos.history(summary)
+	autos.brief(ui.body)
 	if dealer:
 		ui.cards.card(ui.body, "dealership", "manage", "Galeri yönetimi",
 			"%d danışman" % VehicleTrade.sales_staff, func(detail: VBoxContainer):
@@ -48,9 +52,18 @@ func vehicles() -> void:
 				ui.action(detail, "Satış danışmanı al  ·  " + ui.price(3500), VehicleTrade.hire_salesperson, VehicleTrade.sales_staff < 3), "holding")
 	if not VehicleTrade.inventory.is_empty():
 		_vehicle_inventory(dealer)
-	var results = ui.box(ui.body, "İlanlar", "", "car")
+	var results = ui.box(ui.body, "")
+	var quick = ui.row(results)
+	for option in ["Tümü", "Bütçeme uygun"]:
+		var only: bool = option == "Bütçeme uygun"
+		var toggle = ui.btn(quick, option, func():
+			affordable_only = only
+			ui.render(true))
+		toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if affordable_only == only:
+			ui.primary(toggle, "teal")
 	ui.cards.card(results, "dealership", "filters", "İlan filtreleri",
-		("Favoriler" if ui.favorites_only else "Tüm ilanlar") + (" · " + ui.segment if ui.segment != "" else ""), _vehicle_filters, "market")
+		("Favoriler" if ui.favorites_only else "Kasa tipi ve sıralama") + (" · " + ui.segment if ui.segment != "" else ""), _vehicle_filters, "market")
 	var listings := VehicleTrade.listings.duplicate()
 	if ui.sort_mode == 1:
 		listings.sort_custom(func(a, b): return VehicleTrade.agreed_price(a) < VehicleTrade.agreed_price(b))
@@ -62,11 +75,14 @@ func vehicles() -> void:
 		var model := Balance.car_data(item.model)
 		if (ui.favorites_only and not Enterprise.favorites.has(id)) or (ui.segment != "" and model.segment != ui.segment):
 			continue
-		visible += 1
 		var price := VehicleTrade.agreed_price(item)
-		ui.cards.card(results, "vehicle_listing", str(id), VehicleTrade.vehicle_label(item),
-			"%d km  ·  %s" % [item.km, ui.price(price)],
-			func(detail: VBoxContainer): _vehicle_listing(detail, item, model), "car")
+		if affordable_only and not GameState.can_afford(price):
+			continue
+		visible += 1
+		var listing = ui.cards.card(results, "vehicle_listing", str(id), VehicleTrade.vehicle_label(item),
+			"%s  ·  %d km  ·  %s" % [ui.price(price), item.km, model.segment],
+			func(detail: VBoxContainer): _vehicle_listing(detail, item, model))
+		autos.photo(listing, item)
 	if visible == 0:
 		ui.label(results, "Bu filtrelere uyan ilan yok.")
 	if not dealer:
@@ -77,8 +93,9 @@ func _vehicle_inventory(dealer: bool) -> void:
 	for index in range(VehicleTrade.inventory.size()):
 		var item: Dictionary = VehicleTrade.inventory[index]
 		var status := "Alıcı teklifi · %s" % ui.price(int(item.buyer_offer)) if int(item.get("buyer_offer", 0)) > 0 else "Toplam maliyet %s" % ui.price(int(item.expenses))
-		ui.cards.card(stock, "vehicle_stock", str(item.id), VehicleTrade.vehicle_label(item), status,
-			func(detail: VBoxContainer): _vehicle_stock(detail, index, item), "car")
+		var owned = ui.cards.card(stock, "vehicle_stock", str(item.id), VehicleTrade.vehicle_label(item), status,
+			func(detail: VBoxContainer): _vehicle_stock(detail, index, item))
+		autos.photo(owned, item)
 
 func _gallery_path() -> void:
 	var cash_needed := Balance.GALLERY_OPEN_COST + VehicleTrade.GALLERY_CASH_RESERVE
@@ -120,7 +137,10 @@ func _vehicle_listing(card: VBoxContainer, item: Dictionary, model: Dictionary) 
 		model.get("fuel", "Benzin"), model.get("gear", "Manuel"), item.condition, item.seller,
 		ui.price(VehicleTrade.fair_value(item)), ui.price(VehicleTrade.agreed_price(item)),
 		VehicleTrade.fault_names(item, bool(item.revealed)), int(item.get("service_km", 0))], 14)
-	ui.art(card, "car", 1.0, model.segment)
+	var left := GameState.money - VehicleTrade.agreed_price(item)
+	ui.label(card, ("Alımdan sonra kasa  " if left >= 0 else "Eksik nakit  ") + ui.price(absi(left)), 15).add_theme_color_override("font_color", ui.money_tone(left))
+	if VehicleTrade.delivered_day != Clock.day and VehicleTrade.matches_request(item):
+		ui.label(card, "Kasa tipi bugünkü talebe uygun.", 14)
 	ui.action(card, "Favoriden çıkar" if Enterprise.favorites.has(id) else "Favoriye ekle", func():
 		if Enterprise.favorites.has(id):
 			Enterprise.favorites.erase(id)
@@ -131,11 +151,18 @@ func _vehicle_listing(card: VBoxContainer, item: Dictionary, model: Dictionary) 
 	ui.action(card, "Satıcıya teklif gönder", func(): return VehicleTrade.offer(id, bid.text.to_int()).kind != "reject")
 	if int(item.counter) > 0:
 		ui.action(card, "Karşı teklifi kabul et · " + ui.price(item.counter), func(): return VehicleTrade.accept_counter(id))
-	ui.primary(ui.action(card, "Satın al  ·  " + ui.price(VehicleTrade.agreed_price(item)), func(): return VehicleTrade.buy(id),
+	ui.primary(ui.action(card, "Satın al  ·  " + ui.price(VehicleTrade.agreed_price(item)), func():
+		if not VehicleTrade.buy(id):
+			return false
+		ui.cards.selection["vehicle_stock"] = str(id)
+		ui.cards.selection.erase("vehicle_listing")
+		ui.scroller.scroll_vertical = 0
+		return true,
 		VehicleTrade.free_slots() > 0 and GameState.can_afford(VehicleTrade.agreed_price(item))))
 
 func _vehicle_stock(card: VBoxContainer, index: int, item: Dictionary) -> void:
-	ui.label(card, "Piyasa %s · %d gündür galeride" % [ui.price(VehicleTrade.fair_value_of(item)), item.days_held], 14)
+	autos.delivery(card, item)
+	ui.label(card, "Piyasa %s · %d gündür stokta" % [ui.price(VehicleTrade.fair_value_of(item)), item.days_held], 14)
 	ui.action(card, "Onarım ve bakım · " + ui.price(VehicleTrade.repair_cost(index)), func(): return VehicleTrade.repair(index), VehicleTrade.repair_cost(index) > 0)
 	ui.action(card, "Temizle  ·  " + ui.price(300), func(): return VehicleTrade.detail(index), not bool(item.get("detailed", false)))
 	var ask = ui.amount(card, "Satış fiyatı", int(item.ask) if int(item.ask) > 0 else VehicleTrade.suggested_price(index))
@@ -148,6 +175,7 @@ func _vehicle_stock(card: VBoxContainer, index: int, item: Dictionary) -> void:
 		ui.label(card, "İlan fiyatı %s  ·  Hedef kâr %s" % [ui.price(item.ask), ui.price(VehicleTrade.profit_of(index))])
 	var offer := int(item.get("buyer_offer", 0))
 	if offer > 0:
+		autos.margin(card, offer, int(item.expenses))
 		ui.action(card, "Alıcı teklifini kabul et  ·  " + ui.price(offer), func(): return VehicleTrade.accept_buyer(index))
 		var counter = ui.amount(card, "Karşı teklif", int(item.ask))
 		ui.action(card, "Alıcıya karşı teklif ver", func(): return VehicleTrade.counter_buyer(index, counter.text.to_int()))

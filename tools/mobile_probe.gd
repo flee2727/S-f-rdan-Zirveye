@@ -74,6 +74,32 @@ func _run() -> void:
 	dashboard.tab = 0
 	dashboard.render()
 	await get_tree().process_frame
+	dashboard.tab = 2
+	dashboard.render()
+	await get_tree().process_frame
+	var sample: Dictionary = VehicleTrade.listings[0]
+	_press(dashboard, VehicleTrade.vehicle_label(sample))
+	check(dashboard.cards.selection.get("vehicle_listing") == str(sample.id), "fotoğraflı araç kartı açıldı")
+	check(VehicleTrade.buy(sample.id), "teslimat için araç alındı")
+	var car: Dictionary = VehicleTrade.inventory[0]
+	check(VehicleTrade.delivery_price(car) == 0 and VehicleTrade.detail(0), "ilk müşteri temizlik istiyor")
+	var quote := VehicleTrade.delivery_price(car)
+	check(quote > 0 and not VehicleTrade.deliver(car.id, 0, quote) and not VehicleTrade.deliver(car.id, Clock.day, quote + 1), "eski veya değiştirilmiş fiyat geçersiz")
+	var prior := Ledger.entries.size()
+	dashboard.render()
+	await get_tree().process_frame
+	_press(dashboard, VehicleTrade.vehicle_label(car))
+	_press(dashboard, "Teslim et  ·  " + dashboard.price(quote))
+	await get_tree().process_frame
+	var receipts := Ledger.entries.slice(prior).filter(func(row): return row.label == "Araç satışı")
+	check(receipts.size() == 1 and receipts[0].amount == quote and VehicleTrade.realized_profit == quote - car.cost - 300, "teslimat tutarı ve temizlik dahil net kâr")
+	check(not VehicleTrade.deliver(car.id, Clock.day, quote) and not VehicleTrade.accept_buyer(0), "ikinci tahsilat engellendi")
+	check(SaveManager.apply_payload(SaveManager.build_payload()) and VehicleTrade.delivery_price(car) == 0 and VehicleTrade.recent_sales.size() == 1, "gün sınırı ve makbuz kayıtta korunuyor")
+	check(SaveManager.apply_payload(before_cards) and VehicleTrade.recent_sales.is_empty(), "önceki kayıt satış defterini geri alıyor")
+	dashboard.cards.selection.clear()
+	dashboard.tab = 0
+	dashboard.render()
+	await get_tree().process_frame
 	var entry: Dictionary = VehicleTrade.listings[0]
 	var second_id := int(VehicleTrade.listings[1].id)
 	check(not VehicleTrade.is_unlocked() and VehicleTrade.free_slots() == 1 and VehicleTrade.buy(int(entry.id)),
