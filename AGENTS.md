@@ -18,6 +18,12 @@ ekipmanlar dünyada görünmüyordu).
 ## Komutlar
 
 ```bash
+# Tüm paketler tek komutla (temiz klonda --import'u kendisi çalıştırır)
+./tools/run_tests.sh
+
+# Temiz klonda ilk komut: sınıf önbelleği (yoksa Balance/WorldLayout gibi class_name çözülemez)
+godot --headless --path . --import
+
 # Testler (738 kontrol; birleşik şehir + yönetim dahil)
 godot --headless --path . res://tests/test_runner.tscn
 

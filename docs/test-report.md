@@ -8,6 +8,8 @@ Yeni test dosyası: `tools/trade_probe.tscn` (112 kontrol) + genişletilen `tool
 (87 kontrol, gerçek düğme tıklamaları) + `tools/city_probe.tscn` (65 kontrol, şantiye görseli).
 
 ```bash
+# tek komutla tümü (temiz klonda --import gerekirse otomatik yapılır)
+./tools/run_tests.sh
 godot --headless --path . res://tools/trade_probe.tscn     # SUMMARY | checks=112 failures=0 (TRADE_OK)
 godot --headless --path . res://tools/tycoon_probe.tscn    # SUMMARY | checks=87 failures=0 (TYCOON_OK)
 godot --headless --path . res://tools/city_probe.tscn      # SUMMARY | checks=65 failures=0 (CITY_OK)

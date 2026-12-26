@@ -160,6 +160,8 @@ Doğrulanan ortam: Debian 13 (headless), Godot 4.3.stable, Android SDK 34 + buil
 
 ```bash
 # Godot 4.3 ikili dosyası gerekir (https://godotengine.org/download/linux/)
+# Temiz klonda ilk komut: sınıf önbelleğini üretir (yoksa `class_name` sabitleri çözülemez)
+godot --headless --path . --import
 godot --path .                                  # açılış: şehir seçimi
 godot --path . res://scenes/management.tscn     # doğrudan yönetim paneli (test/kısayol)
 godot --path . res://scenes/main.tscn           # doğrudan 3B şehir modu
@@ -170,6 +172,12 @@ Oyun tamamen fare/dokunmatik ile oynanır: haritada şehir seçimi, sekmeler, `+
 Üçüncü şahıs modunda (yalnızca geliştirici): `W A S D` / oklar hareket, `Shift` koş, fare sol tuşu + sürükle kamera, `E` araca bin/in, `Esc` panel kapatma.
 
 Sürüş: araçtayken joystick ileri/geri gaz-fren, sağa/sola direksiyon; kamera aracın arkasına yumuşakça hizalanır. `E` veya ekrandaki **İn** düğmesiyle inilir.
+
+Test paketlerinin tamamı tek komutla (ilk çalıştırmada `--import` gerekirse kendisi yapar):
+
+```bash
+GODOT_BIN=godot ./tools/run_tests.sh          # 9 paket: 1.099 kontrol + performans ölçümü
+```
 
 ## Android APK derleme
 

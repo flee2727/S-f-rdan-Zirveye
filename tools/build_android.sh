@@ -64,6 +64,7 @@ verify_apk() {
 }
 
 status=0
+ensure_import || status=1
 build_debug || status=1
 verify_apk "$DIST/sifirdan-zirveye.apk"
 
