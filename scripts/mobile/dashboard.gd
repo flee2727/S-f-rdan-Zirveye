@@ -98,7 +98,7 @@ func render(keep_scroll := false) -> void:
 		var header := row(shell)
 		var brand := label(header, "Sıfırdan Zirveye", 23)
 		brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn(header, "☀" if not Enterprise.light else "☾", func():
+		btn(header, "Açık tema" if not Enterprise.light else "Koyu tema", func():
 			Enterprise.light = not Enterprise.light
 			save_and_render(true))
 	else:

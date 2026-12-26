@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b2c">
+  <title>$GODOT_PROJECT_NAME</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #0b1423; color: #e3edf5; }
+    body { display: grid; place-items: center; height: 100dvh; font-family: system-ui, sans-serif; }
+    main { position: relative; width: min(100vw, 50dvh, 520px); height: 100dvh; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    canvas:focus { outline: none; }
+    #loading { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center;
+      gap: 1rem; padding: 1.5rem; background: #101b2c; text-align: center; }
+    #loading[hidden] { display: none; }
+    progress { width: min(100%, 17rem); accent-color: #2fafd9; }
+    strong { color: #f7d06b; }
+    @media (max-width: 520px) {
+      main { width: 100%; width: min(100vw, max(320px, 68dvh)); }
+    }
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <main id="stage">
+    <canvas id="canvas" aria-label="Sıfırdan Zirveye oyun alanı" tabindex="0">
+      Tarayıcın oyun alanını desteklemiyor.
+    </canvas>
+    <div id="loading" role="status" aria-live="polite">
+      <strong>SIFIRDAN ZİRVEYE</strong>
+      <span id="message">Oyun yükleniyor…</span>
+      <progress id="progress" aria-label="Yükleme durumu"></progress>
+      <noscript>Oyunu açmak için tarayıcıda JavaScript'i etkinleştir.</noscript>
+    </div>
+  </main>
+  <script src="$GODOT_URL"></script>
+  <script>
+    const config = $GODOT_CONFIG;
+    const canvas = document.getElementById('canvas');
+    const stage = document.getElementById('stage');
+    const loading = document.getElementById('loading');
+    const message = document.getElementById('message');
+    const progress = document.getElementById('progress');
+
+    function fitCanvas() {
+      const scale = Math.min(devicePixelRatio, 2);
+      const width = Math.max(1, Math.round(stage.clientWidth * scale));
+      const height = Math.max(1, Math.round(stage.clientHeight * scale));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+    }
+
+    function showError(error) {
+      message.textContent = 'Oyun açılamadı. WebGL 2 destekleyen güncel bir tarayıcı kullan.';
+      progress.hidden = true;
+      console.error(error);
+    }
+
+    fitCanvas();
+    new ResizeObserver(fitCanvas).observe(stage);
+    const missing = typeof Engine === 'undefined' ? ['JavaScript yükleyicisi'] :
+      Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+    if (missing.length) {
+      showError(missing.join(', '));
+    } else {
+      const engine = new Engine({ ...config, canvas });
+      engine.startGame({
+        onProgress(current, total) {
+          if (total > 0) {
+            progress.max = total;
+            progress.value = current;
+          }
+        },
+      }).then(() => {
+        loading.hidden = true;
+        canvas.focus({ preventScroll: true });
+      }).catch(showError);
+    }
+  </script>
+</body>
+</html>

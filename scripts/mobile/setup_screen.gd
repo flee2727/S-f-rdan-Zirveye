@@ -109,7 +109,8 @@ func build(ui) -> void:
 		ui.city = id
 		var data := Balance.city_data(id)
 		description.text = data.desc
-		cash.text = "Başlangıç sermayesi: %s ₺" % ui.money(data.start_money)
+		var currency := "TL" if OS.has_feature("web") else "₺"
+		cash.text = "Başlangıç sermayesi: %s %s" % [ui.money(data.start_money), currency]
 		rent.text = "Kira ×%.2f" % data.rent_mult
 		wage.text = "Maaş ×%.2f" % data.wage_mult
 		demand.text = "Talep ×%.2f" % data.demand_mult

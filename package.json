@@ -2,11 +2,15 @@
   "name": "sifirdan-zirveye",
   "version": "2.0.1",
   "private": true,
-  "description": "Godot 4.3 mobil işletme simülasyonu için npm komutları.",
+  "description": "Sıfırdan Zirveye Godot Web ve masaüstü çalıştırma komutları.",
   "scripts": {
+    "start": "node tools/serve-web.mjs",
+    "dev": "node tools/serve-web.mjs",
+    "build": "node tools/serve-web.mjs --check",
     "import": "godot --headless --path . --import",
-    "prestart": "npm run import",
-    "start": "godot --path .",
+    "export:web": "npm run import && godot --headless --path . --export-release Web web/index.html",
+    "prestart:godot": "npm run import",
+    "start:godot": "godot --path .",
     "pretest": "npm run import",
     "test": "godot --headless --path . res://tools/mobile_probe.tscn",
     "test:all": "bash tools/run_tests.sh"
