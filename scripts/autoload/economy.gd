@@ -25,6 +25,7 @@ var price_index := 1.0
 var tax_rate := 0.15
 var pending_tax := 0
 var total_tax_paid := 0
+var tax_days := 0
 var auto_demand_mult := 1.0
 var construction_cost_mult := 1.0
 var gym_demand_mult := 1.0
@@ -44,6 +45,7 @@ func reset() -> void:
 	tax_rate = 0.15
 	pending_tax = 0
 	total_tax_paid = 0
+	tax_days = 0
 	auto_demand_mult = 1.0
 	construction_cost_mult = 1.0
 	gym_demand_mult = 1.0
@@ -89,8 +91,9 @@ func _on_day_settled(summary: Dictionary) -> void:
 	if net > 0:
 		var tax_add := int(round(float(net) * tax_rate))
 		pending_tax += tax_add
-	var day := int(summary.get("day", Clock.day))
-	if day > 0 and day % TAX_PERIOD_DAYS == 0 and pending_tax > 0:
+	tax_days += 1
+	if tax_days >= TAX_PERIOD_DAYS and pending_tax > 0:
+		tax_days = 0
 		pay_tax(true)
 	changed.emit()
 
@@ -138,6 +141,7 @@ func to_dict() -> Dictionary:
 		"tax_rate": tax_rate,
 		"pending_tax": pending_tax,
 		"total_tax_paid": total_tax_paid,
+		"tax_days": tax_days,
 		"auto_demand_mult": auto_demand_mult,
 		"construction_cost_mult": construction_cost_mult,
 		"gym_demand_mult": gym_demand_mult,
@@ -150,6 +154,7 @@ func from_dict(data: Dictionary) -> void:
 	tax_rate = clampf(float(data.get("tax_rate", 0.15)), 0.0, 0.5)
 	pending_tax = maxi(0, int(data.get("pending_tax", 0)))
 	total_tax_paid = maxi(0, int(data.get("total_tax_paid", 0)))
+	tax_days = clampi(int(data.get("tax_days", 0)), 0, TAX_PERIOD_DAYS)
 	auto_demand_mult = clampf(float(data.get("auto_demand_mult", 1.0)), 0.78, 1.35)
 	construction_cost_mult = clampf(float(data.get("construction_cost_mult", 1.0)), 0.85, 1.45)
 	gym_demand_mult = clampf(float(data.get("gym_demand_mult", 1.0)), 0.80, 1.35)

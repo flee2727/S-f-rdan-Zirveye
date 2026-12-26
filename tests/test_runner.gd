@@ -788,6 +788,7 @@ func _test_construction() -> void:
 
 func _test_real_estate() -> void:
 	RealEstate.reset()
+	Economy.reset()
 	var money_before := GameState.money
 	GameState.money = 200000
 	var price := int(Balance.property_data("dukkan").get("price", 0))
