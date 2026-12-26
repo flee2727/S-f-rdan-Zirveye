@@ -52,7 +52,7 @@ func daily_wages() -> int:
 	var total := 0
 	for id in hired:
 		total += int(Balance.staff_data(String(id)).get("daily_wage", 0))
-	return total
+	return int(round(float(total) * City.wage_mult()))
 
 func auto_repair_per_day() -> float:
 	var total := 0.0

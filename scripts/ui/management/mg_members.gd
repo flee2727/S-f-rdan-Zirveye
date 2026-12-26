@@ -26,8 +26,8 @@ func refresh() -> void:
 	fee_row.add_theme_constant_override("separation", 8)
 	fee_card.add_child(fee_row)
 	for spec in [
-		{"text": "-100", "callback": _lower_fee},
-		{"text": "+100", "callback": _raise_fee},
+		{"text": "-250", "callback": _lower_fee},
+		{"text": "+250", "callback": _raise_fee},
 	]:
 		var button := UITheme.make_button(String(spec["text"]), 17)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -85,11 +85,11 @@ func refresh() -> void:
 		list_card.add_child(line)
 
 func _raise_fee() -> void:
-	Members.set_fee(Members.monthly_fee + 100)
+	Members.set_fee(Members.monthly_fee + 250)
 	refresh()
 
 func _lower_fee() -> void:
-	Members.set_fee(Members.monthly_fee - 100)
+	Members.set_fee(Members.monthly_fee - 250)
 	refresh()
 
 func _buy_marketing() -> void:

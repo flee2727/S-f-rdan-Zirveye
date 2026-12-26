@@ -135,6 +135,7 @@ func _start_session() -> void:
 		Members.reset()
 		Market.reset()
 		Sim.reset()
+		Campaign.reset()
 		player.global_position = WorldLayout.PLAYER_SPAWN
 		player.rotation.y = PI
 		camera_rig.yaw = 0.0

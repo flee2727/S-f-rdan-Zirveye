@@ -7,7 +7,7 @@ config_version=5
 config/name="Sıfırdan Zirveye"
 config/description="Küçük bir spor salonundan şehir imparatorluğuna uzanan üçüncü şahıs 3D iş ve yaşam simülasyonu. Çevrimdışı, Türkçe."
 config/version="0.1.0"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/city_select.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/icon.png"
 boot_splash/bg_color=Color(0.06, 0.08, 0.11, 1)
@@ -34,6 +34,8 @@ Construction="*res://scripts/autoload/construction_system.gd"
 RealEstate="*res://scripts/autoload/real_estate_system.gd"
 Market="*res://scripts/autoload/market.gd"
 Gym="*res://scripts/autoload/gym.gd"
+City="*res://scripts/autoload/city_system.gd"
+Campaign="*res://scripts/autoload/campaign_system.gd"
 Members="*res://scripts/autoload/members.gd"
 Sim="*res://scripts/autoload/sim.gd"
 

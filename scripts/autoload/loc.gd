@@ -3,6 +3,19 @@ extends Node
 ## Eksik anahtar `!!anahtar!!` olarak görünür; testler bunu yakalar.
 
 const STRINGS := {
+        "toast_campaign_started": "Kampanya başladı: {name} ({days} gün).",
+        "toast_campaign_ended": "Kampanya bitti: {name}.",
+        "toast_campaign_active_c": "Bu kampanya zaten sürüyor: {name}.",
+        "city_select_title": "Şehrini Seç",
+        "city_select_hint": "Türkiye haritasından bir şehir seç. Her şehrin kirası, talebi ve başlangıç sermayesi farklıdır.",
+        "city_start_money": "Başlangıç sermayesi",
+        "city_rent": "Kira çarpanı",
+        "city_demand": "Talep",
+        "city_wage": "Personel maaşı",
+        "city_open_gym": "Bu Şehirde Salon Aç",
+        "city_selected_note": "Seçili şehir",
+        "city_change_hint": "Şehir yalnızca yeni oyunda seçilir.",
+
 	"game_title": "Sıfırdan Zirveye",
 	"game_subtitle": "Küçük bir salondan şehir imparatorluğuna",
 	"gym_sign": "SIFIRDAN ZİRVEYE",

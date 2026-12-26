@@ -2,7 +2,7 @@
 
 ## Genel bakış
 
-Proje, tek giriş sahnesi (`scenes/main.tscn`) ve veri odaklı autoload'lardan oluşur. Sahne düzeyindeki sistemler (dünya, oyuncu, müşteriler, yerleştirme, arayüz) birbirini doğrudan çağırmak yerine `Events` sinyal veriyolunu kullanır. Böylece Aşama 3+ modülleri (araçlar, inşaat, emlak, şehir) mevcut kodu değiştirmeden eklenebilir.
+Proje, giriş sahnesi `scenes/city_select.tscn` (şehir seçimi → `management.tscn` veya `main.tscn`) ve veri odaklı autoload'lardan oluşur. Sahne düzeyindeki sistemler (dünya, oyuncu, müşteriler, yerleştirme, arayüz) birbirini doğrudan çağırmak yerine `Events` sinyal veriyolunu kullanır. Böylece Aşama 3+ modülleri (araçlar, inşaat, emlak, şehir) mevcut kodu değiştirmeden eklenebilir.
 
 ```
 main.gd
@@ -26,6 +26,11 @@ main.gd
 | `Clock` | Gün/saat, açık-kapalı durumu, otomatik gün ilerlemesi | `clock` |
 | `Staff` | İşe alınan personel, maaşlar, gelir/yıpranma/itibar etkileri | `staff` |
 | `Business` | İşletme açma koşulları, günlük pasif gelir | `game.unlocked_businesses` |
+| `City` | Seçili şehir, kira/talep/maaş çarpanları, başlangıç sermayesi | `city` |
+| `Campaign` | Süreli pazarlama kampanyaları, talep/harcama çarpanları, günlük azalma | `campaign` |
+| `Construction` | İnşaat projeleri, süre, tamamlanma | `construction` |
+| `RealEstate` | Emlak portföyü, pasif kira | `real_estate` |
+| `Gym` / `Members` / `Market` / `Sim` | Salon slotları, üyeler, piyasa endeksi, gün sonu hesaplaşması | `gym`, `members`, `market`, `sim` |
 | `SaveManager` | JSON kayıt, yedek dosya, otomatik kayıt, dünya anlık görüntüsü | kök |
 | `Quality` | Düşük/Orta/Yüksek grafik ön ayarları (gölge, sis, glow) | `quality` |
 | `Music` | Prosedürel döngülü müzik, aç/kapat | `music` |

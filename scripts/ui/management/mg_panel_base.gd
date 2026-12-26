@@ -90,10 +90,13 @@ func action(text: String, callback: Callable, primary: bool = false, min_width: 
 	add_child(button)
 	return button
 
-func inline_buttons(specs: Array) -> HBoxContainer:
+func inline_buttons(specs: Array, parent: Control = null) -> HBoxContainer:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	add_child(box)
+	if parent != null:
+		parent.add_child(box)
+	else:
+		add_child(box)
 	for spec in specs:
 		var button := UITheme.make_button(String(spec.get("text", "?")), 17, bool(spec.get("primary", false)))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

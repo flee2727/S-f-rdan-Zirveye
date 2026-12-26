@@ -3,7 +3,7 @@ extends RefCounted
 ## Oyun dengesi (ekonomi, ekipman kataloğu, görevler) için tek kaynak.
 ## Tüm sayısal ayarlar burada tutulur; Aşama 2+ modülleri de burayı genişletir.
 
-const START_MONEY := 2500
+const START_MONEY := 10000
 const START_REPUTATION := 5.0
 const GRID_STEP := 0.5
 const DAY_LENGTH := 240.0
@@ -226,24 +226,31 @@ const BUSINESSES := {
 	},
 	"gallery": {
 		"name": "Galeri",
-		"desc": "Sanat satışı ve sergiler. Günlük pasif gelir sağlar.",
-		"cost": 4000,
-		"daily_income": 260,
-		"reputation_required": 8.0,
+		"desc": "Sanat satışı ve sergiler. İlk büyüme adımı.",
+		"cost": 60000,
+		"daily_income": 1800,
+		"reputation_required": 14.0,
 	},
 	"construction": {
 		"name": "İnşaat Firması",
-		"desc": "Şehirdeki inşaat projeleri. Yüksek günlük gelir.",
-		"cost": 12000,
-		"daily_income": 720,
-		"reputation_required": 20.0,
+		"desc": "Şehirdeki inşaat projeleri. Ağır sermaye, yüksek günlük gelir.",
+		"cost": 150000,
+		"daily_income": 4200,
+		"reputation_required": 22.0,
+	},
+	"gym_branch": {
+		"name": "İkinci Salon Şubesi",
+		"desc": "Aynı markayla ikinci salon. Zincirin ilk halkası.",
+		"cost": 250000,
+		"daily_income": 6000,
+		"reputation_required": 30.0,
 	},
 	"real_estate": {
 		"name": "Emlak Ofisi",
-		"desc": "Kiralama ve satış gelirleri. En yüksek pasif gelir.",
-		"cost": 25000,
-		"daily_income": 1500,
-		"reputation_required": 35.0,
+		"desc": "Kiralama ve satış gelirleri. En büyük yatırım.",
+		"cost": 500000,
+		"daily_income": 12000,
+		"reputation_required": 40.0,
 	},
 }
 
@@ -504,6 +511,154 @@ static func gear_for_speed(speed: float) -> String:
 	return str(clampi(index, 1, 5))
 
 
+## --- Aşama 10: şehir seçimi (Türkiye haritası) ---
+## `map` alanı Türkiye haritası üzerindeki 0..1 normalize konumdur.
+const CITIES := {
+	"istanbul": {
+		"name": "İstanbul",
+		"desc": "Dev pazar, yüksek kira. Müşteri de gider de bol.",
+		"start_money": 12000,
+		"rent_mult": 1.55,
+		"demand_mult": 1.35,
+		"wage_mult": 1.25,
+		"map": Vector2(0.174, 0.198),
+	},
+	"ankara": {
+		"name": "Ankara",
+		"desc": "Memur ve öğrenci şehri. Dengeli talep, orta kira.",
+		"start_money": 11000,
+		"rent_mult": 1.15,
+		"demand_mult": 1.1,
+		"wage_mult": 1.05,
+		"map": Vector2(0.368, 0.343),
+	},
+	"izmir": {
+		"name": "İzmir",
+		"desc": "Spor kültürü güçlü sahil şehri. Yüksek talep.",
+		"start_money": 11000,
+		"rent_mult": 1.2,
+		"demand_mult": 1.2,
+		"wage_mult": 1.0,
+		"map": Vector2(0.082, 0.544),
+	},
+	"bursa": {
+		"name": "Bursa",
+		"desc": "Sanayi şehri. Uygun kira, istikrarlı akış.",
+		"start_money": 10000,
+		"rent_mult": 1.0,
+		"demand_mult": 1.05,
+		"wage_mult": 0.95,
+		"map": Vector2(0.178, 0.308),
+	},
+	"antalya": {
+		"name": "Antalya",
+		"desc": "Turizm şehri. Yaz aylarında talep yüksek, kira pahalı.",
+		"start_money": 10500,
+		"rent_mult": 1.1,
+		"demand_mult": 1.15,
+		"wage_mult": 1.0,
+		"map": Vector2(0.26, 0.749),
+	},
+	"konya": {
+		"name": "Konya",
+		"desc": "Geniş ova, ucuz kira. Talep biraz düşük.",
+		"start_money": 9500,
+		"rent_mult": 0.85,
+		"demand_mult": 0.95,
+		"wage_mult": 0.85,
+		"map": Vector2(0.349, 0.617),
+	},
+	"adana": {
+		"name": "Adana",
+		"desc": "Sıcak iklim, sadık müşteri. Orta seviye pazar.",
+		"start_money": 9500,
+		"rent_mult": 0.85,
+		"demand_mult": 1.0,
+		"wage_mult": 0.85,
+		"map": Vector2(0.491, 0.733),
+	},
+	"gaziantep": {
+		"name": "Gaziantep",
+		"desc": "Hızlı büyüyen şehir. Ucuz kira, mütevazı talep.",
+		"start_money": 9000,
+		"rent_mult": 0.8,
+		"demand_mult": 0.95,
+		"wage_mult": 0.8,
+		"map": Vector2(0.594, 0.725),
+	},
+	"samsun": {
+		"name": "Samsun",
+		"desc": "Karadeniz'in kapısı. Düşük gider, sakin pazar.",
+		"start_money": 9000,
+		"rent_mult": 0.8,
+		"demand_mult": 0.9,
+		"wage_mult": 0.8,
+		"map": Vector2(0.542, 0.161),
+	},
+	"trabzon": {
+		"name": "Trabzon",
+		"desc": "En düşük başlangıç maliyeti, en küçük pazar.",
+		"start_money": 8500,
+		"rent_mult": 0.75,
+		"demand_mult": 0.85,
+		"wage_mult": 0.75,
+		"map": Vector2(0.711, 0.2),
+	},
+}
+
+## --- Aşama 10: kampanyalar ---
+## `demand` aday akışına ek oran, `spend` üye günlük harcama çarpanı.
+const CAMPAIGNS := {
+	"indirim_haftasi": {
+		"name": "İndirim Haftası",
+		"desc": "Kısa ve ucuz. Üye harcaması düşer, aday akışı artar.",
+		"cost": 1500,
+		"days": 3,
+		"demand": 0.25,
+		"spend": 0.8,
+		"reputation": 0.0,
+	},
+	"sosyal_medya": {
+		"name": "Sosyal Medya Reklamı",
+		"desc": "Haftalık reklam. Aday akışı belirgin artar.",
+		"cost": 3000,
+		"days": 7,
+		"demand": 0.5,
+		"spend": 0.97,
+		"reputation": 0.6,
+	},
+	"ucretsiz_deneme": {
+		"name": "Ücretsiz Deneme Günleri",
+		"desc": "Kapıyı sonuna kadar aç: çok aday, düşük günlük harcama.",
+		"cost": 6000,
+		"days": 5,
+		"demand": 0.9,
+		"spend": 0.6,
+		"reputation": 0.3,
+	},
+	"buyuk_acilis": {
+		"name": "Büyük Açılış",
+		"desc": "Prestij kampanyası. Güçlü talep, harcama düşmez.",
+		"cost": 25000,
+		"days": 10,
+		"demand": 1.6,
+		"spend": 1.05,
+		"reputation": 1.5,
+	},
+}
+
+static func city_data(id: String) -> Dictionary:
+	return CITIES.get(id, {})
+
+static func city_ids() -> Array:
+	return CITIES.keys()
+
+static func campaign_data(id: String) -> Dictionary:
+	return CAMPAIGNS.get(id, {})
+
+static func campaign_ids() -> Array:
+	return CAMPAIGNS.keys()
+
 ## --- Aşama 8: yönetim modu (panel tabanlı işletme simülasyonu) ---
 
 const MEMBERSHIP_PLANS := {
@@ -512,21 +667,21 @@ const MEMBERSHIP_PLANS := {
 	"yillik": {"name": "Yıllık", "days": 365, "multiplier": 0.75},
 }
 
-const BASE_MONTHLY_FEE := 900
-const FEE_MIN := 400
-const FEE_MAX := 2600
+const BASE_MONTHLY_FEE := 1500
+const FEE_MIN := 700
+const FEE_MAX := 4500
 ## Üyelerin günlük ek harcaması (PT, kafe, dolap): aylık ücretin bu oranı / 30.
-const MEMBER_DAILY_SPEND_RATIO := 1.0
-const MEMBERS_BASE_CAPACITY := 10
+const MEMBER_DAILY_SPEND_RATIO := 2.4
+const MEMBERS_BASE_CAPACITY := 20
 const GYM_BASE_SLOTS := 6
-const DAILY_RENT := 40
-const RENT_PER_SLOT := 8
+const DAILY_RENT := 350
+const RENT_PER_SLOT := 30
 const MARKET_VOLATILITY := 0.08
 const MARKET_MIN := 0.65
 const MARKET_MAX := 1.55
 const MARKET_SELL_RATIO := 0.62
 const MARKET_HISTORY := 14
-const MARKETING_COST := 700
+const MARKETING_COST := 3000
 const MARKETING_MAX := 5
 const SIM_DAY_SECONDS := 40.0
 const MEMBER_SATISFACTION_START := 62.0

@@ -50,6 +50,7 @@ func _ready() -> void:
 	await _test_phase4_save_roundtrip()
 	await _test_management_mode()
 	await _test_phase9_unified()
+	await _test_tycoon()
 	_report()
 
 func _check(condition: bool, name: String, detail: String = "") -> void:
@@ -1434,7 +1435,11 @@ func _test_management_mode() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(root._panel != null, "yönetim: panel oluştu")
-	_check(root.TAB_LABELS.size() == 7, "yönetim: 7 sekme", str(root.TAB_LABELS.size()))
+	_check(root.TAB_LABELS.size() == 8, "yönetim: 8 sekme", str(root.TAB_LABELS.size()))
+	var tab_ids: Array = []
+	for spec in root.TAB_LABELS:
+		tab_ids.append(String(spec["id"]))
+	_check(tab_ids.has("kampanya"), "yönetim: kampanya sekmesi", str(tab_ids))
 
 	var fee := Balance.plan_fee(String(Members.prospects[0].get("plan", "aylik")), Members.monthly_fee)
 	var before := GameState.money
@@ -1481,4 +1486,35 @@ func _test_management_mode() -> void:
 	await get_tree().process_frame
 	Quests.set_chain("classic")
 	Quests.reset()
+
+## Aşama 10: şehir seçimi + kampanya sistemi ana test paketinde de doğrulanır.
+func _test_tycoon() -> void:
+	City.reset()
+	_check(Balance.city_ids().size() >= 8, "şehir: en az 8 şehir", str(Balance.city_ids().size()))
+	_check(not City.is_selected(), "şehir: başlangıçta seçili değil")
+	_check(not City.select("yok_boyle_sehir"), "şehir: geçersiz kimlik reddedildi")
+	_check(City.select("istanbul"), "şehir: istanbul seçildi")
+	GameState.reset()
+	_check(GameState.money == City.start_money(), "şehir: sermaye şehirden", str(GameState.money))
+	var istanbul_rent := Members.daily_rent()
+	City.select("trabzon")
+	_check(Members.daily_rent() < istanbul_rent, "şehir: kira çarpanı işliyor",
+		"%d < %d" % [Members.daily_rent(), istanbul_rent])
+	City.select("istanbul")
+
+	Campaign.reset()
+	GameState.money = 60000
+	_check(Campaign.start("sosyal_medya"), "kampanya: başlatıldı")
+	_check(Campaign.is_active("sosyal_medya") and Campaign.demand_bonus() > 0.0, "kampanya: etki aktif",
+		"%.2f" % Campaign.demand_bonus())
+	_check(not bool(Campaign.can_start("sosyal_medya")["ok"]), "kampanya: tekrar başlatma engeli")
+	Campaign.stop("sosyal_medya")
+	_check(absf(Campaign.demand_bonus()) < 0.0001, "kampanya: durdurunca etki kalktı")
+
+	var estate := Balance.business_data("real_estate")
+	_check(int(estate.get("cost", 0)) >= 500000, "işletme: emlak büyük para eşiği", str(int(estate.get("cost", 0))))
+	GameState.money = 100000
+	_check(not bool(Business.can_unlock("real_estate")["ok"]), "işletme: pahalı açılış para ister")
+	City.reset()
+	Campaign.reset()
 

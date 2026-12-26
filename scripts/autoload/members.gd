@@ -46,7 +46,7 @@ func daily_spend_per_member() -> float:
 	var base := float(monthly_fee) / 30.0 * Balance.MEMBER_DAILY_SPEND_RATIO
 	var quality := 0.75 + Gym.quality_score() * 0.5
 	var staff_bonus := 1.0 + Staff.income_bonus()
-	return base * quality * staff_bonus
+	return base * quality * staff_bonus * Campaign.spend_multiplier()
 
 func projected_daily_income() -> int:
 	return int(round(daily_spend_per_member() * float(active_count())))
@@ -55,7 +55,8 @@ func projected_daily_cost() -> int:
 	return daily_rent() + Staff.daily_wages()
 
 func daily_rent() -> int:
-	return Balance.DAILY_RENT + Gym.used_slots() * Balance.RENT_PER_SLOT
+	var base := float(Balance.DAILY_RENT + Gym.used_slots() * Balance.RENT_PER_SLOT)
+	return int(round(base * City.rent_mult()))
 
 func satisfaction() -> float:
 	var score := Balance.MEMBER_SATISFACTION_START
@@ -96,7 +97,8 @@ func generate_prospects() -> int:
 		return 0
 	var price_factor := clampf(float(Balance.BASE_MONTHLY_FEE) / float(maxi(monthly_fee, 1)), 0.35, 1.4)
 	var base := 1.0 + GameState.reputation * 0.05 + float(marketing) * 0.55 + Gym.quality_score() * 2.2
-	var count := int(clampf(round(base * price_factor), 0.0, float(mini(free, 6))))
+	var demand := City.demand_mult() * (1.0 + Campaign.demand_bonus())
+	var count := int(clampf(round(base * price_factor * demand), 0.0, float(mini(free, 8))))
 	for i in range(count):
 		prospects.append(_make_prospect())
 	changed.emit()

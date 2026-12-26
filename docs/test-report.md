@@ -1,6 +1,33 @@
 # Test raporu
 
-Son güncelleme: 2026-12-25 (Aşama 1–9: birleşik şehir + yönetim kaplaması, 837 kontrol)
+Son güncelleme: 2026-12-26 (Aşama 1–10: şehir seçimi, kampanya, emlak ve müteahhit dönüşümü, 922 kontrol)
+
+## Aşama 10 — Müteahhit dönüşümü testleri
+
+Şehir seçimi (10 şehir), kampanyalar (4 kampanya), emlak portföyü ve panel düzeni eklendikten sonra
+tüm paketler birlikte koşuldu:
+
+```bash
+godot --headless --path . res://tests/test_runner.tscn          # 715 kontrol
+godot --headless --path . res://tools/tycoon_probe.tscn          # 59 kontrol
+godot --headless --path . res://tools/city_probe.tscn            # 58 kontrol
+godot --headless --path . res://tools/management_probe.tscn       # 50 kontrol
+godot --headless --path . res://tools/playthrough_probe.tscn      # 12 kontrol
+godot --headless --path . res://tools/balance_probe.tscn          # 7 kontrol
+godot --headless --path . res://tools/platform_check.tscn         # 21 kontrol
+godot --headless --path . res://tools/backup_probe.tscn           # BACKUP_OK
+```
+
+Son sonuçlar: `715/0`, `59/0` → `TYCOON_OK`, `58/0` → `CITY_OK`, `50/0` → `MANAGEMENT_OK`,
+`12/0` → `PLAYTHROUGH_OK`, `7/0` → `BALANCE_OK`, `21/0` → `PLATFORM_OK`, `BACKUP_OK`
+(toplam **922 kontrol, 0 hata**).
+
+`tycoon_probe` şunları doğrular (59 kontrol): şehir tanımlarının bütünlüğü ve ekonomiye uygulanması
+(kira/talep/maaş çarpanları, başlangıç sermayesi), şehir sahnesinin kurulması ve harita çizimi,
+seçim akışı ve "Bu Şehirde Salon Aç" düğmesi, emlak alımında net ödenen tutar ve pasif kira,
+kayıt/gerektirme turunda `city` + `campaign` + kasa korunumu, panelden **Başlat**/**Durdur**
+düğmelerine gerçek basışla kampanya başlatma ve kasa düşüşü, panelden dünyaya geçişte şehir/kampanya
+taşınması.
 
 ## Aşama 9 — Birleşik şehir + yönetim testleri
 
@@ -17,7 +44,7 @@ godot --headless --path . res://tools/playthrough_probe.tscn  # 12 kontrol
 
 Son sonuçlar: `687/0` → `ALL_TESTS_PASSED`, `58/0` → `CITY_OK`, `49/0` → `MANAGEMENT_OK`,
 `7/0` → `BALANCE_OK`, `21/0` → `PLATFORM_OK`, `12/0` → `PLAYTHROUGH_OK`
-(toplam **837 kontrol, 0 hata**).
+(Aşama 9 toplamı **837 kontrol, 0 hata**).
 
 `test_runner` içine eklenen `_test_phase9_unified()` (33 kontrol) şunları doğrular: başlangıç seti
 ile 3B görünümün eşitliği, ekipman konumu/dikdörtgeni, çakışma sorgusu, stoktan kurulum, otomatik

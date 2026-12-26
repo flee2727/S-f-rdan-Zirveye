@@ -12,7 +12,7 @@ func _ready() -> void:
 	reset_stats()
 
 func reset() -> void:
-	money = Balance.START_MONEY
+	money = City.start_money()
 	reputation = Balance.START_REPUTATION
 	pending_equipment = ""
 	unlocked_businesses = ["gym"]
@@ -77,7 +77,7 @@ func to_dict() -> Dictionary:
 	}
 
 func from_dict(data: Dictionary) -> void:
-	money = int(data.get("money", Balance.START_MONEY))
+	money = int(data.get("money", City.start_money()))
 	reputation = float(data.get("reputation", Balance.START_REPUTATION))
 	pending_equipment = String(data.get("pending_equipment", ""))
 	var loaded_stats: Dictionary = data.get("stats", {})

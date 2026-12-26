@@ -7,7 +7,18 @@ Küçük bir spor salonundan şehir ölçeğinde bir iş imparatorluğuna uzanan
 - Dil: tüm arayüz ve içerik **Türkçe**
 - Çevrimdışı: ağ erişimi yok, kayıt cihazda JSON olarak tutulur
 
-Bu depo Aşama 1–9'u çalışır durumda içerir. **Varsayılan oyun modu Aşama 9 birleşik şehir modudur**: `scenes/main.tscn` açılır, oyuncu üçüncü şahıs kamerayla şehirde yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır. Yönetim ekranları artık ayrı bir sahne değil, aynı oyunun üzerine açılan kaplamalardır (`Yönetim` düğmesi, klavyede `Tab`); kaplama açılırken HUD ve joystick gizlenir. Aşama 8'in bağımsız yönetim sahnesi (`scenes/management.tscn`) ve diyoraması korunur, `tools/` altındaki testlerde kullanılır. Yol haritası: `docs/ROADMAP.md`.
+Bu depo Aşama 1–10'u çalışır durumda içerir. **Açılış sahnesi artık şehir seçimidir** (`scenes/city_select.tscn`): Türkiye haritasından bir şehir seçilir, her şehrin başlangıç sermayesi, kirası, talebi ve maaş çarpanı farklıdır. Seçimden sonra yönetim paneline (`scenes/management.tscn`) geçilir; `3B'de Gez` düğmesi ya da `Yönetim → Dünyaya Geç` aynı kayıtla yürünebilir şehir modunu (`scenes/main.tscn`) açar. Şehir modunda oyuncu üçüncü şahıs kamerayla yürür, salonun kapısından içeri girer, müşteriler gelir ve ekipmanlarda çalışır; yönetim panelleri oyunun üzerine kaplama olarak açılır (`Yönetim` düğmesi, klavyede `Tab`). Yol haritası: `docs/ROADMAP.md`.
+
+## Aşama 10 — Müteahhit/işletme simülasyonu dönüşümü
+
+| Sistem | Ne yapar |
+| --- | --- |
+| Şehir seçimi | `city_system.gd` (autoload) 10 şehir tanımlar (İstanbul, Ankara, İzmir, Bursa, Antalya, Konya, Adana, Gaziantep, Samsun, Trabzon) ve `rent_mult` / `demand_mult` / `wage_mult` / `start_money` çarpanlarını tüm ekonomiye uygular. Harita `city_select.gd` içindeki `TurkeyMap` sınıfında kodla çizilir (dokunmatik seçim, harici görsel yok) |
+| Kampanyalar | `campaign_system.gd`: 4 pazarlama kampanyası para karşılığı başlatılır, gün geçtikçe etkisi azalır; aday akışı ve üye harcamasını çarpar, kayıtla birlikte saklanır |
+| Çok lokasyonlu büyüme | Galeri, inşaat ve emlak işletmeleri büyük para eşikleriyle açılır; her biri günlük pasif gelir üretir (`business_system.gd`, `real_estate.gd`) |
+| Panel düzeni | Yönetim kaplaması 8 sekmelidir: Üyeler, Ekipman, Piyasa, Personel, İşletme (salon genişletme + inşaat projeleri + emlak portföyü), Kampanya, Finans, Görev. Sağ taraf `GridContainer` ile 1152 piksel genişliğe sığacak biçimde yerleştirildi; dünya modunda `İnşaat`/`Emlak` düğmeleri kendi panellerini açar |
+| Kayıt | Şehir, kampanya ve emlak durumu aynı JSON kaydına yazılır (`save_version` 3); dünya moduna geçişte kayıt korunur |
+
 
 ## Aşama 9 — Birleşik şehir + yönetim (varsayılan)
 
@@ -121,12 +132,12 @@ Doğrulanan ortam: Debian 13 (headless), Godot 4.3.stable, Android SDK 34 + buil
 
 ```bash
 # Godot 4.3 ikili dosyası gerekir (https://godotengine.org/download/linux/)
-godot --path .                          # yönetim modu (varsayılan)
-# veya eski üçüncü şahıs modu (geliştirici referansı):
-godot --path . res://scenes/main.tscn
+godot --path .                                  # açılış: şehir seçimi
+godot --path . res://scenes/management.tscn     # doğrudan yönetim paneli (test/kısayol)
+godot --path . res://scenes/main.tscn           # doğrudan 3B şehir modu
 ```
 
-Yönetim modu tamamen fare/dokunmatik ile oynanır: sekmeler, `+`/`-` düğmeleri, **Günü Bitir**; klavye kısayolu yoktur.
+Oyun tamamen fare/dokunmatik ile oynanır: haritada şehir seçimi, sekmeler, `+`/`-` düğmeleri, **Günü Bitir**; klavye kısayolları (`Tab`, `Esc`) isteğe bağlıdır.
 
 Üçüncü şahıs modunda (yalnızca geliştirici): `W A S D` / oklar hareket, `Shift` koş, fare sol tuşu + sürükle kamera, `E` araca bin/in, `Esc` panel kapatma.
 
@@ -177,11 +188,11 @@ Bu ortamda üretilen APK'lar:
 
 | Dosya | Tür | Boyut | İmza |
 | --- | --- | --- | --- |
-| `dist/sifirdan-zirveye.apk` | debug | 48.415.357 bayt | `CN=Android Debug` (yeniden üretilen debug anahtarı) |
-| `dist/sifirdan-zirveye-release.apk` | release | 45.785.772 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
+| `dist/sifirdan-zirveye.apk` | debug | 48.440.857 bayt | `CN=Android Debug` (yeniden üretilen debug anahtarı) |
+| `dist/sifirdan-zirveye-release.apk` | release | 45.811.272 bayt | `CN=Sifirdan Zirveye Demo` (demo anahtar, depo dışında) |
 
-Release APK sha256: `7454d5d5f6449d4962aaf932ae2b4bbfcbb092cd7ad156e5043b652c60bea51a`.
-Debug APK sha256: `d1057da094db8070e89793feb4759ad4351a143056b28e6bb38cee7e3ef65b1e`.
+Release APK sha256: `8255495246caa18f38a3be810c8c26b4cf6d6b2198a8c712f5d8035b07d45b68`.
+Debug APK sha256: `fe7f3c3e3cf8581f0829b6c7641455f6663d83fa75370e3e8d43a7ea7d9d2906`.
 
 Her ikisi de `arm64-v8a` + `armeabi-v7a`, minSdk 21, targetSdk 34, paket `com.sifirdanzirveye.game`, sürüm 0.1.0; `apksigner verify` ve `zipalign -c` kontrolleri geçer. Tek komutla yeniden üretim: `./tools/build_android.sh` (release için `--release` ve keystore ortam değişkenleri).
 
@@ -208,14 +219,17 @@ Bu oturumda yayınlanan indirme bağlantısı (sunucu kapanınca erişilemez; ka
 
 ## Oynanış döngüsü (birleşik şehir modu, varsayılan)
 
-1. **Gün 1, 08:00**: kasa ₺2.500, salonda bench ve dambıl rafı kurulu. Ekranın sol altındaki joystick ile yürü, parmağını boş alanda sürükleyerek kamerayı döndür.
+0. **Şehir seç**: Türkiye haritasından bir şehir seç: 10 şehir var (İstanbul ₺12.000, Ankara ₺11.000, İzmir, Bursa, Antalya, Konya, Adana, Gaziantep, Samsun, Trabzon). Kirası yüksek şehirde talep de yüksektir. `Devam Et` varsa kayıttan sürer.
+1. **Gün 1, 08:00**: seçtiğin şehrin başlangıç sermayesiyle açılır, salonda bench ve dambıl rafı kuruludur. Ekranın sol altındaki joystick ile yürü, parmağını boş alanda sürükleyerek kamerayı döndür.
 2. Salonun kapısından içeri gir: müşteriler sokaktan gelir, boş ekipmana yürür, üstlerindeki çubuk dolunca ödeme yapar ve ayrılır. Kasa ve itibar artar.
 3. İlk görev **İlk Müşteri**'dir (bir müşterinin antrenmanı bitirmesi, ödül ₺300); görev paneli sağ üstte.
-4. **Yönetim** düğmesi (veya `Tab`) 7 sekmeli paneli açar: Üyeler, Ekipman, Piyasa, Personel, İşletme, Finans, Görev. `Kapat` ile oyuna dön.
+4. **Yönetim** düğmesi (veya `Tab`) 8 sekmeli paneli açar: Üyeler, Ekipman, Piyasa, Personel, İşletme, Kampanya, Finans, Görev. `Kapat` ile oyuna dön.
 5. **Piyasa** → *Al*: ekipman depoya girer. **Ekipman** → *Kur*: ekipman salonda çakışmasız bir yere yerleşir ve dünyada görünür. İstersen `Ekipman → Yerleştir` ile serbest konumlandırma moduna geç.
 6. Bakımı %60'ın altına düşen ekipmanın üstünde `Bakım %NN`, arızalıda `ARIZALI` yazar; **Ekipman** sekmesinden onar ya da temizlik görevlisi işe al.
 7. **Personel** → antrenör/temizlikçi işe al: salonda gerçek NPC olarak görünür, gelir/memnuniyet bonusu verir, günlük maaş ister.
-8. Oyun her 30 saniyede ve her gün kapanışında `user://savegame.json` dosyasına otomatik kaydeder; uygulamayı kapatıp açtığında kaldığın yerden devam eder (çevrimdışı, ağ yok).
+8. **Kampanya** sekmesinden indirim haftası, sosyal medya reklamı, ücretsiz deneme günleri veya büyük açılış kampanyası başlat: bedeli peşin düşer, aday akışı ve üye harcaması artar, gün geçtikçe etkisi azalır.
+9. **İşletme** sekmesinden galeri/inşaat/emlak yatırımlarını aç, inşaat projelerini başlat ve emlak portföyü topla; hepsi günlük pasif gelir yazar.
+10. Oyun her 30 saniyede ve her gün kapanışında `user://savegame.json` dosyasına otomatik kaydeder; uygulamayı kapatıp açtığında kaldığın yerden devam eder (çevrimdışı, ağ yok).
 
 ## Oynanış döngüsü (yönetim modu)
 
@@ -285,11 +299,17 @@ Ayrıntılı modül sorumlulukları ve genişletme rehberi: `docs/architecture.m
 ## Testler
 
 ```bash
-godot --headless --path . res://tests/test_runner.tscn        # 690 kontrol
-godot --headless --path . res://tools/management_probe.tscn    # 49 kontrol (yönetim modu uçtan uca)
+godot --headless --path . res://tests/test_runner.tscn          # 715 kontrol (birim + sahne)
+godot --headless --path . res://tools/tycoon_probe.tscn          # 59 kontrol (şehir, panel, kampanya, kayıt)
+godot --headless --path . res://tools/city_probe.tscn            # 58 kontrol (şehir ekonomisi, müşteri akışı)
+godot --headless --path . res://tools/management_probe.tscn       # 50 kontrol (yönetim modu uçtan uca)
+godot --headless --path . res://tools/playthrough_probe.tscn      # 12 kontrol (3B oynanış + kayıt)
+godot --headless --path . res://tools/balance_probe.tscn          # 7 kontrol (60 günlük denge)
+godot --headless --path . res://tools/platform_check.tscn         # 21 kontrol (Android/platform)
+godot --headless --path . res://tools/backup_probe.tscn           # yedekleme/kurtarma
 ```
 
-Sonuç: **837 kontrol, 0 hata** (Aşama 1–9; `test_runner` 690, `city_probe` 58, `management_probe` 49, `balance_probe` 7, `platform_check` 21, `playthrough_probe` 12). Ayrıntılar ve kapsam: `docs/test-report.md`.
+Sonuç (bu sürüm): **922 kontrol, 0 hata** (`test_runner` 715, `tycoon_probe` 59, `city_probe` 58, `management_probe` 50, `platform_check` 21, `playthrough_probe` 12, `balance_probe` 7) + `backup_probe` BACKUP_OK. Ayrıntılar ve kapsam: `docs/test-report.md`.
 
 Görsel doğrulama (yazılım tabanlı OpenGL, `xvfb`):
 
@@ -319,7 +339,11 @@ xvfb-run -a godot --path . res://tools/mg_shot.tscn -- --out=/tmp/mg.png --frame
 - İnşaat projeleri tamamlandığında dünyada görsel değişiklik üretir (garaj kapıları, salon genişletme kütlesi, yenilenen vitrin); inşa süreci boyunca iskele/şantiye animasyonu yoktur.
 - Araç fiziği arcade'dir: vites otomatiktir (manuel vites yok), süspansiyon/drift modeli yoktur; hasar görsel deformasyon değil performans kaybıdır.
 - Personel tek tek yönetilmez (antrenör/temizlik görevlisi ikili); bakım onarımı panelden yapılır, çalışan NPC animasyonu yoktur.
-- Kayıt sürümü 2'dir; sürüm 1 kayıtları okunurken eksik alanlar varsayılanla doldurulur.
+- Kayıt sürümü 3'tür; eski sürüm kayıtları okunurken eksik alanlar varsayılanla doldurulur (şehir seçilmemişse seçim ekranına dönülür).
+- Şehir haritası stilize bir Türkiye çizimidir (kodla çizilen vektör harita); gerçek coğrafi sınır/il detayı yoktur.
+- Aynı anda tek salon yönetilir: şehir seçimi yeni oyunun konumunu belirler, ikinci bir şehirde şube açma henüz yoktur.
+- Kampanya etkisi günlük doğrusal azalır; kampanya görselleri/reklam sahneleri yoktur.
+- İnşaat projeleri gün sayar ve dünyada görsel değişiklik üretir; şantiye animasyonu, işçi NPC'si ve maliyet aşımı/gecikme olayı yoktur.
 - Müzik prosedüreldir ve gerçek cihazda dinlenerek doğrulanmadı; yalnızca akışın geçerliliği ve oynatıcı durumu test edildi.
 - Grafik kalitesi üç ön ayarla (Düşük/Orta/Yüksek) sınırlıdır: gölge mesafesi, sis ve glow değişir; gölge çözünürlüğü ve doku kalitesi ayrı ayarlanmaz. Gerçek cihazda FPS ölçülmedi (`docs/performance.md`).
 - Mobil dokunmatik sürüş ve joystick fiziksel cihazda denenmedi; girişler otomasyon testleriyle doğrulandı.

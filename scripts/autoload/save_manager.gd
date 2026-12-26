@@ -2,7 +2,7 @@ extends Node
 ## Çevrimdışı kayıt/geri yükleme. JSON dosyası + yedek kopya, otomatik kayıt zamanlayıcısı.
 ## Dünya verisi (ekipmanlar, oyuncu, işletmeler) main.gd tarafından Callable ile bağlanır.
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const DEFAULT_PATH := "user://savegame.json"
 const BACKUP_PATH := "user://savegame.bak.json"
 
@@ -46,6 +46,8 @@ func build_payload() -> Dictionary:
 		"members": Members.to_dict(),
 		"market": Market.to_dict(),
 		"sim": Sim.to_dict(),
+		"city": City.to_dict(),
+		"campaigns": Campaign.to_dict(),
 		"world": world,
 	}
 
@@ -134,6 +136,8 @@ func apply_payload(payload: Dictionary) -> bool:
 	Members.from_dict(payload.get("members", {}))
 	Market.from_dict(payload.get("market", {}))
 	Sim.from_dict(payload.get("sim", {}))
+	City.from_dict(payload.get("city", {}))
+	Campaign.from_dict(payload.get("campaigns", {}))
 	if world_restore.is_valid():
 		world_restore.call(payload.get("world", {}))
 	Events.game_loaded.emit()

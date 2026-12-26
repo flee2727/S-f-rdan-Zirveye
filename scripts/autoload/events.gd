@@ -46,6 +46,11 @@ signal member_signed(member_name: String)
 signal member_churned(member_name: String)
 signal management_day(day: int, summary: Dictionary)
 signal management_started()
+
+## Aşama 10: şehir seçimi ve kampanyalar
+signal city_selected(id: String)
+signal campaign_started(id: String)
+signal campaign_ended(id: String)
 signal walk_mode_requested()
 
 signal quality_changed(level: int)

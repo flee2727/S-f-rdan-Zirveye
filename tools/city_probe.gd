@@ -93,6 +93,9 @@ func _test_walk_in_customer() -> void:
 
 func _test_customer_pays_and_wears() -> void:
 	_main.customer_manager.clear_all()
+	# Salon kapalıysa müşteri üretilmez; testi saate bağımlı bırakma.
+	if not Clock.is_open():
+		Clock.day_time = 0.2
 	var before_money := GameState.money
 	var before_cond := Gym.condition_at(0)
 	var customer: Customer = _main.customer_manager.try_spawn()
@@ -207,9 +210,15 @@ func _test_reception_desk() -> void:
 func _test_day_settle() -> void:
 	_check(not Sim.drive_clock, "şehir modunda saati Sim sürmüyor")
 	_check(Clock.running, "saat normal akıyor")
+	# Görev ödülleri defterin dışında kalır; kasa karşılaştırması için zinciri kapat.
+	for quest in Balance.quest_chain("management"):
+		var qid := String(quest.get("id", ""))
+		if not Quests.completed.has(qid):
+			Quests.completed.append(qid)
 	var day_before := Clock.day
-	var ledger_before := Sim.ledger.size()
 	GameState.money = 2500
+	Sim.reset()
+	var ledger_before := Sim.ledger.size()
 	Sim.end_day()
 	await get_tree().process_frame
 	_check(Clock.day == day_before + 1, "gün ilerledi", "%d -> %d" % [day_before, Clock.day])
