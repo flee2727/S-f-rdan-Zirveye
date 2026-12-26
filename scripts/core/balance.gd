@@ -629,40 +629,87 @@ const GALLERY_EXPAND_COST := 18000
 const EXPERTISE_COST := 1200
 const MAX_OFFER_ATTEMPTS := 3
 
-## Özgün marka/model adları (gerçek markalarla ilişkisi yoktur).
+## Özgün marka/model adları (gerçek markalarla ilişkisi yoktur). 52 kurgusal model.
 const CAR_MODELS := {
+	# Orijinal 8 model (kayıt uyumluluğu için korunur)
 	"ruzgar": {
-		"brand": "Anadolu", "name": "Anadolu Rüzgar 1.4", "segment": "Hatchback",
+		"brand": "Anadolu", "name": "Anadolu Rüzgar 1.4", "segment": "Hatchback", "fuel": "Benzin", "gear": "Manuel",
 		"base": 62000, "first_year": 2008, "last_year": 2021, "km_year": 16000,
 	},
 	"meltem": {
-		"brand": "Ege", "name": "Ege Meltem 1.5 Dizel", "segment": "Sedan",
+		"brand": "Ege", "name": "Ege Meltem 1.5 Dizel", "segment": "Sedan", "fuel": "Dizel", "gear": "Otomatik",
 		"base": 78000, "first_year": 2010, "last_year": 2022, "km_year": 18000,
 	},
 	"poyraz": {
-		"brand": "Boğaziçi", "name": "Boğaziçi Poyraz 1.6", "segment": "Sedan",
+		"brand": "Boğaziçi", "name": "Boğaziçi Poyraz 1.6", "segment": "Sedan", "fuel": "Benzin", "gear": "Otomatik",
 		"base": 96000, "first_year": 2012, "last_year": 2023, "km_year": 15000,
 	},
 	"zeytin": {
-		"brand": "Ege", "name": "Ege Zeytin 1.3", "segment": "Hatchback",
+		"brand": "Ege", "name": "Ege Zeytin 1.3", "segment": "Hatchback", "fuel": "Benzin", "gear": "Manuel",
 		"base": 48000, "first_year": 2006, "last_year": 2018, "km_year": 14000,
 	},
 	"kervan": {
-		"brand": "Toros", "name": "Toros Kervan 2.0 Panelvan", "segment": "Ticari",
+		"brand": "Toros", "name": "Toros Kervan 2.0 Panelvan", "segment": "Ticari", "fuel": "Dizel", "gear": "Manuel",
 		"base": 88000, "first_year": 2011, "last_year": 2022, "km_year": 26000,
 	},
 	"yamac": {
-		"brand": "Toros", "name": "Toros Yamaç 4x4", "segment": "SUV",
+		"brand": "Toros", "name": "Toros Yamaç 4x4", "segment": "SUV", "fuel": "Dizel", "gear": "Otomatik",
 		"base": 132000, "first_year": 2013, "last_year": 2023, "km_year": 19000,
 	},
 	"kirac": {
-		"brand": "Karadeniz", "name": "Karadeniz Kıraç 1.6", "segment": "Sedan",
+		"brand": "Karadeniz", "name": "Karadeniz Kıraç 1.6", "segment": "Sedan", "fuel": "LPG", "gear": "Manuel",
 		"base": 71000, "first_year": 2009, "last_year": 2020, "km_year": 17000,
 	},
 	"derya": {
-		"brand": "Marmara", "name": "Marmara Derya 1.5", "segment": "Hatchback",
+		"brand": "Marmara", "name": "Marmara Derya 1.5", "segment": "Hatchback", "fuel": "Hibrit", "gear": "Otomatik",
 		"base": 84000, "first_year": 2014, "last_year": 2024, "km_year": 13000,
 	},
+	# 2.0 — Yeni 44 kurgusal model
+	"kora_city": {"brand": "Kora", "name": "Kora City 1.2", "segment": "Hatchback", "fuel": "Benzin", "gear": "Manuel", "base": 54000, "first_year": 2014, "last_year": 2024, "km_year": 14000},
+	"kora_pulse": {"brand": "Kora", "name": "Kora Pulse 1.4 Turbo", "segment": "Hatchback", "fuel": "Benzin", "gear": "Otomatik", "base": 79000, "first_year": 2016, "last_year": 2025, "km_year": 13000},
+	"kora_sline": {"brand": "Kora", "name": "Kora S-Line 2.0", "segment": "Sedan", "fuel": "Hibrit", "gear": "Otomatik", "base": 168000, "first_year": 2018, "last_year": 2026, "km_year": 15000},
+	"kora_gt": {"brand": "Kora", "name": "Kora GT Coupe", "segment": "Coupe", "fuel": "Benzin", "gear": "Otomatik", "base": 245000, "first_year": 2019, "last_year": 2026, "km_year": 11000},
+	"vega_m3": {"brand": "Vega", "name": "Vega M3 1.5", "segment": "Hatchback", "fuel": "Benzin", "gear": "Otomatik", "base": 72000, "first_year": 2015, "last_year": 2024, "km_year": 15000},
+	"vega_s5": {"brand": "Vega", "name": "Vega S5 Prestige", "segment": "Sedan", "fuel": "Hibrit", "gear": "Otomatik", "base": 152000, "first_year": 2018, "last_year": 2026, "km_year": 14000},
+	"vega_x5": {"brand": "Vega", "name": "Vega X5 Crossover", "segment": "SUV", "fuel": "Benzin", "gear": "Otomatik", "base": 138000, "first_year": 2017, "last_year": 2025, "km_year": 16000},
+	"vega_x7": {"brand": "Vega", "name": "Vega X7 SUV", "segment": "SUV", "fuel": "Hibrit", "gear": "Otomatik", "base": 218000, "first_year": 2019, "last_year": 2026, "km_year": 14000},
+	"atlas_e1": {"brand": "Atlas", "name": "Atlas E1 Kompakt", "segment": "Elektrikli", "fuel": "Elektrik", "gear": "Otomatik", "base": 124000, "first_year": 2020, "last_year": 2026, "km_year": 12000},
+	"atlas_e3": {"brand": "Atlas", "name": "Atlas E3 Long Range", "segment": "Elektrikli", "fuel": "Elektrik", "gear": "Otomatik", "base": 189000, "first_year": 2021, "last_year": 2026, "km_year": 13000},
+	"atlas_suv": {"brand": "Atlas", "name": "Atlas Volt SUV", "segment": "Elektrikli", "fuel": "Elektrik", "gear": "Otomatik", "base": 236000, "first_year": 2022, "last_year": 2026, "km_year": 12000},
+	"atlas_van": {"brand": "Atlas", "name": "Atlas E-Cargo", "segment": "Ticari", "fuel": "Elektrik", "gear": "Otomatik", "base": 142000, "first_year": 2021, "last_year": 2026, "km_year": 22000},
+	"anadolu_sahin": {"brand": "Anadolu", "name": "Anadolu Şahin 1.6", "segment": "Sedan", "fuel": "LPG", "gear": "Manuel", "base": 58000, "first_year": 2007, "last_year": 2019, "km_year": 18000},
+	"anadolu_dogan": {"brand": "Anadolu", "name": "Anadolu Doğan 1.8", "segment": "Sedan", "fuel": "Benzin", "gear": "Manuel", "base": 66000, "first_year": 2009, "last_year": 2021, "km_year": 16000},
+	"anadolu_kartal": {"brand": "Anadolu", "name": "Anadolu Kartal SW", "segment": "SUV", "fuel": "Dizel", "gear": "Manuel", "base": 92000, "first_year": 2012, "last_year": 2023, "km_year": 19000},
+	"anadolu_bozkir": {"brand": "Anadolu", "name": "Anadolu Bozkır Pickup", "segment": "Ticari", "fuel": "Dizel", "gear": "Manuel", "base": 148000, "first_year": 2015, "last_year": 2025, "km_year": 23000},
+	"ege_lodos": {"brand": "Ege", "name": "Ege Lodos 1.6 Turbo", "segment": "Sedan", "fuel": "Benzin", "gear": "Otomatik", "base": 108000, "first_year": 2015, "last_year": 2024, "km_year": 15000},
+	"ege_yelken": {"brand": "Ege", "name": "Ege Yelken Cabrio", "segment": "Coupe", "fuel": "Benzin", "gear": "Otomatik", "base": 212000, "first_year": 2016, "last_year": 2025, "km_year": 10000},
+	"ege_liman": {"brand": "Ege", "name": "Ege Liman Van", "segment": "Ticari", "fuel": "Dizel", "gear": "Manuel", "base": 96000, "first_year": 2014, "last_year": 2024, "km_year": 25000},
+	"ege_bodrum": {"brand": "Ege", "name": "Ege Bodrum SUV", "segment": "SUV", "fuel": "Hibrit", "gear": "Otomatik", "base": 162000, "first_year": 2018, "last_year": 2026, "km_year": 14000},
+	"bogaz_yalik": {"brand": "Boğaziçi", "name": "Boğaziçi Yalık 1.5", "segment": "Hatchback", "fuel": "Hibrit", "gear": "Otomatik", "base": 98000, "first_year": 2017, "last_year": 2026, "km_year": 12000},
+	"bogaz_kule": {"brand": "Boğaziçi", "name": "Boğaziçi Kule Executive", "segment": "Sedan", "fuel": "Hibrit", "gear": "Otomatik", "base": 225000, "first_year": 2019, "last_year": 2026, "km_year": 14000},
+	"bogaz_moda": {"brand": "Boğaziçi", "name": "Boğaziçi Moda Coupe", "segment": "Coupe", "fuel": "Benzin", "gear": "Otomatik", "base": 268000, "first_year": 2020, "last_year": 2026, "km_year": 10000},
+	"bogaz_hisar": {"brand": "Boğaziçi", "name": "Boğaziçi Hisar 4x4", "segment": "SUV", "fuel": "Dizel", "gear": "Otomatik", "base": 254000, "first_year": 2018, "last_year": 2026, "km_year": 15000},
+	"toros_zirve": {"brand": "Toros", "name": "Toros Zirve AWD", "segment": "SUV", "fuel": "Dizel", "gear": "Otomatik", "base": 182000, "first_year": 2017, "last_year": 2025, "km_year": 18000},
+	"toros_kaya": {"brand": "Toros", "name": "Toros Kaya Pickup", "segment": "Ticari", "fuel": "Dizel", "gear": "Otomatik", "base": 176000, "first_year": 2016, "last_year": 2025, "km_year": 21000},
+	"toros_yayla": {"brand": "Toros", "name": "Toros Yayla 1.6", "segment": "SUV", "fuel": "Benzin", "gear": "Manuel", "base": 118000, "first_year": 2014, "last_year": 2024, "km_year": 17000},
+	"toros_kamyonet": {"brand": "Toros", "name": "Toros Kamyonet 2.2", "segment": "Ticari", "fuel": "Dizel", "gear": "Manuel", "base": 134000, "first_year": 2013, "last_year": 2024, "km_year": 28000},
+	"karadeniz_firtina": {"brand": "Karadeniz", "name": "Karadeniz Fırtına GT", "segment": "Hatchback", "fuel": "Benzin", "gear": "Manuel", "base": 114000, "first_year": 2016, "last_year": 2025, "km_year": 14000},
+	"karadeniz_sis": {"brand": "Karadeniz", "name": "Karadeniz Sis 1.5", "segment": "Sedan", "fuel": "Dizel", "gear": "Manuel", "base": 83000, "first_year": 2012, "last_year": 2023, "km_year": 18000},
+	"karadeniz_dalga": {"brand": "Karadeniz", "name": "Karadeniz Dalga Cross", "segment": "SUV", "fuel": "Benzin", "gear": "Otomatik", "base": 129000, "first_year": 2016, "last_year": 2025, "km_year": 15000},
+	"karadeniz_rihtim": {"brand": "Karadeniz", "name": "Karadeniz Rıhtım Van", "segment": "Ticari", "fuel": "Dizel", "gear": "Manuel", "base": 102000, "first_year": 2015, "last_year": 2024, "km_year": 26000},
+	"marmara_kuzey": {"brand": "Marmara", "name": "Marmara Kuzey 1.4", "segment": "Hatchback", "fuel": "LPG", "gear": "Manuel", "base": 64000, "first_year": 2011, "last_year": 2022, "km_year": 16000},
+	"marmara_ufuk": {"brand": "Marmara", "name": "Marmara Ufuk 1.8", "segment": "Sedan", "fuel": "Hibrit", "gear": "Otomatik", "base": 136000, "first_year": 2018, "last_year": 2026, "km_year": 14000},
+	"marmara_ada": {"brand": "Marmara", "name": "Marmara Ada EV", "segment": "Elektrikli", "fuel": "Elektrik", "gear": "Otomatik", "base": 158000, "first_year": 2021, "last_year": 2026, "km_year": 11000},
+	"marmara_sehir": {"brand": "Marmara", "name": "Marmara Şehir SUV", "segment": "SUV", "fuel": "Benzin", "gear": "Otomatik", "base": 144000, "first_year": 2017, "last_year": 2025, "km_year": 15000},
+	"nord_s40": {"brand": "Nord", "name": "Nord S40 Tourer", "segment": "Sedan", "fuel": "Hibrit", "gear": "Otomatik", "base": 174000, "first_year": 2018, "last_year": 2026, "km_year": 14000},
+	"nord_xc": {"brand": "Nord", "name": "Nord XC Aile SUV", "segment": "SUV", "fuel": "Hibrit", "gear": "Otomatik", "base": 228000, "first_year": 2019, "last_year": 2026, "km_year": 13000},
+	"nord_ev": {"brand": "Nord", "name": "Nord EV Polar", "segment": "Elektrikli", "fuel": "Elektrik", "gear": "Otomatik", "base": 262000, "first_year": 2022, "last_year": 2026, "km_year": 11000},
+	"solis_r": {"brand": "Solis", "name": "Solis R Sport", "segment": "Coupe", "fuel": "Benzin", "gear": "Otomatik", "base": 288000, "first_year": 2020, "last_year": 2026, "km_year": 9000},
+	"solis_gt4": {"brand": "Solis", "name": "Solis GT4 Hibrit", "segment": "Coupe", "fuel": "Hibrit", "gear": "Otomatik", "base": 335000, "first_year": 2021, "last_year": 2026, "km_year": 8000},
+	"solis_air": {"brand": "Solis", "name": "Solis Air EV", "segment": "Elektrikli", "fuel": "Elektrik", "gear": "Otomatik", "base": 215000, "first_year": 2022, "last_year": 2026, "km_year": 10000},
+	"solis_mini": {"brand": "Solis", "name": "Solis Mini 1.0", "segment": "Hatchback", "fuel": "Benzin", "gear": "Manuel", "base": 52000, "first_year": 2015, "last_year": 2024, "km_year": 12000},
+	"pamir_x": {"brand": "Pamir", "name": "Pamir X Touring", "segment": "Sedan", "fuel": "Dizel", "gear": "Otomatik", "base": 122000, "first_year": 2015, "last_year": 2024, "km_year": 17000},
+	"pamir_4x4": {"brand": "Pamir", "name": "Pamir Expedition 4x4", "segment": "SUV", "fuel": "Dizel", "gear": "Otomatik", "base": 204000, "first_year": 2017, "last_year": 2025, "km_year": 18000},
 }
 
 ## Arıza türleri: gizli olanlar yalnız ekspertizde ortaya çıkar.

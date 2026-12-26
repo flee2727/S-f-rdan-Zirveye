@@ -52,6 +52,7 @@ func build_payload() -> Dictionary:
 		"ledger": Ledger.to_dict(),
 		"vehicle_trade": VehicleTrade.to_dict(),
 		"contractor": Contractor.to_dict(),
+		"economy": Economy.to_dict(),
 		"world": world,
 	}
 
@@ -146,6 +147,7 @@ func apply_payload(payload: Dictionary) -> bool:
 	Ledger.from_dict(payload.get("ledger", {}))
 	VehicleTrade.from_dict(payload.get("vehicle_trade", {}))
 	Contractor.from_dict(payload.get("contractor", {}))
+	Economy.from_dict(payload.get("economy", {}))
 	if world_restore.is_valid():
 		world_restore.call(payload.get("world", {}))
 	Events.game_loaded.emit()
