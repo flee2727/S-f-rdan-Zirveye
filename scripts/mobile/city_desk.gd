@@ -13,6 +13,7 @@ func render() -> void:
 	_reports()
 	_deals()
 	_week()
+	_budget()
 
 func _headquarters() -> void:
 	var card: VBoxContainer = ui.box(ui.body, "")
@@ -85,7 +86,11 @@ func _focus_deals() -> void:
 func _deals() -> void:
 	var plan = Enterprise.plan
 	var active: Dictionary = plan.agreement
-	var subtitle := "%d teklif" % plan.offers().size()
+	var offers: Array[Dictionary] = plan.offers()
+	var partners := offers.filter(func(offer): return offer.has("sector")).size()
+	var subtitle := "%d teklif" % offers.size()
+	if partners > 0:
+		subtitle += " · %d ortaklık" % partners
 	if not active.is_empty():
 		subtitle = "%s · %d. gün teslim" % [active.title, active.due]
 	elif plan.last_signed_day == Clock.day:
@@ -114,14 +119,28 @@ func _deal_details(parent: Node) -> void:
 	if plan.last_signed_day == Clock.day:
 		ui.label(market, "Yeni tekliflere yarın dönebilirsin.", 14)
 		return
+	var has_partnerships := false
 	for offer in plan.offers():
-		var pitch = ui.box(market, offer.title, "%s · %s" % [offer.client, offer.story])
-		var quote = ui.row(pitch)
-		ui.chip(quote, "Hazırlık " + ui.price(int(offer.cost)), "", false)
-		ui.chip(quote, "Teslimde " + ui.price(int(offer.payment)), "", true)
-		ui.label(pitch, "Son gün %d · İtibar +%.1f" % [offer.due, offer.reputation], 13)
-		_conditions(pitch, offer)
-		ui.action(pitch, "Anlaşmayı imzala", func(): return plan.sign(offer.id, offer.day), GameState.can_afford(int(offer.cost)))
+		if offer.has("sector") and not has_partnerships:
+			ui.label(market, "Sektörler arası ortaklıklar", 18)
+			has_partnerships = true
+		var subtitle := "%s · %d. gün teslim" % [offer.client, offer.due]
+		ui.cards.card(market, "overview_contracts", offer.id, offer.title, subtitle,
+			func(detail: VBoxContainer): _offer_detail(detail, offer), "cash" if offer.has("sector") else "holding")
+	if not has_partnerships:
+		ui.label(market, "Araç satınca, dükkân alınca veya ilk binanı bitirince ortaklık teklifleri açılır.", 13)
+
+func _offer_detail(parent: VBoxContainer, offer: Dictionary) -> void:
+	ui.label(parent, offer.story, 14)
+	var quote = ui.row(parent)
+	ui.chip(quote, "Hazırlık " + ui.price(int(offer.cost)), "", false)
+	ui.chip(quote, "Teslimde " + ui.price(int(offer.payment)), "", true)
+	ui.label(parent, "Son gün %d · İtibar +%.1f" % [offer.due, offer.reputation], 13)
+	_conditions(parent, offer)
+	if offer.has("sector"):
+		ui.label(parent, "Bu ortaklığın ödemesi bir kez alınabilir.", 13)
+	ui.action(parent, "Anlaşmayı imzala", func(): return Enterprise.plan.sign(offer.id, offer.day),
+		GameState.can_afford(int(offer.cost)))
 
 func _conditions(parent: Node, offer: Dictionary) -> void:
 	for condition in Enterprise.plan.requirements(offer):
@@ -180,3 +199,20 @@ func _reports() -> void:
 		chart.kind = "chart"
 		chart.values = Enterprise.history
 		card.add_child(chart)
+
+func _budget() -> void:
+	var total := Enterprise.routine_cost_total()
+	ui.cards.card(ui.body, "overview_jobs", "budget", "Kapanış bütçesi",
+		"Rutin gider tahmini · " + ui.price(total), _budget_detail, "cash")
+
+func _budget_detail(parent: VBoxContainer) -> void:
+	var costs := Enterprise.routine_costs()
+	var labels := {"rent": "Salon kirası", "staff": "Salon maaşları", "utilities": "Elektrik, su ve bakım",
+		"gallery": "Galeri maaşları", "branches": "Şube giderleri"}
+	for key in labels:
+		if int(costs[key]) > 0:
+			ui.label(parent, "%s · %s" % [labels[key], ui.price(costs[key])], 14)
+	var left := GameState.money - Enterprise.routine_cost_total()
+	var text: String = ("Giderleri ayırınca kalan " if left >= 0 else "Giderler için eksik ") + ui.price(absi(left))
+	ui.label(parent, text, 16).add_theme_color_override("font_color", ui.money_tone(left))
+	ui.label(parent, "Gelirler, vergi, borç ve beklenmedik masraflar bu hesabın dışında.", 13)

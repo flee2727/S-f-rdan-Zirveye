@@ -265,6 +265,54 @@ func _run() -> void:
 	check(RealEstate.daily_rent() == 220, "kiracı ve kira tahsilatı")
 	check(int(Contractor.projects[0].days_done) > 0 and int(Contractor.projects[1].days_done) > 0, "iki proje ilerliyor")
 	check(Enterprise.branches[0].members > 0, "şube günlük simülasyonu")
+	var before_partnerships := SaveManager.build_payload()
+	var budget := Enterprise.routine_costs()
+	check(int(budget.rent) == Members.daily_rent() and int(budget.staff) == Staff.daily_wages()
+		and int(budget.branches) > 0 and Enterprise.routine_cost_total() > Members.projected_daily_cost(),
+		"kapanış bütçesi salon ve faaliyet giderlerini içeriyor")
+	var sport_offer: Dictionary = Enterprise.plan.offers().filter(func(offer): return offer.id == "sports_day").front()
+	check(not Enterprise.plan.sign(sport_offer.id, Clock.day - 1), "eski ortaklık teklifi imzalanamaz")
+	dashboard.tab = 0
+	dashboard.render()
+	await get_tree().process_frame
+	_press(dashboard, "Mahalle anlaşmaları")
+	_press(dashboard, sport_offer.title)
+	_press(dashboard, "Anlaşmayı imzala")
+	await get_tree().process_frame
+	check(Enterprise.plan.agreement.get("id") == "sports_day", "sektörler arası ortaklık ekrandan imzalanıyor")
+	check(SaveManager.apply_payload(SaveManager.build_payload()) and Enterprise.plan.agreement.get("id") == "sports_day",
+		"aktif ortaklık vadesiyle birlikte yükleniyor")
+	Enterprise.plan.settle(int(sport_offer.due) - 1)
+	check(not Enterprise.plan.agreement.is_empty(), "ortaklık vadesinden önce kapanmaz")
+	Enterprise.plan.settle(int(sport_offer.due))
+	check(not Enterprise.plan.last_result.success and String(Enterprise.plan.last_result.missing).contains("araç"),
+		"gerekli araç elde yoksa hakediş çıkmaz")
+	dashboard.cards.selection.clear()
+	check(SaveManager.apply_payload(before_partnerships), "ortaklık örneği geri alındı")
+	check(RealEstate.buy("dukkan") and RealEstate.open_gym(), "Çarşı Açılışı için kendi dükkânında şube")
+	check(Staff.hire("trainer"), "ortaklık için antrenör tutuldu")
+	var shop_matches := Enterprise.plan.offers().filter(func(offer): return offer.id == "shop_opening")
+	check(shop_matches.size() == 1 and Enterprise.plan.sign("shop_opening", Clock.day), "Çarşı Açılışı imzalandı")
+	var shop_due := int(Enterprise.plan.agreement.get("due", Clock.day))
+	Enterprise.plan.settle(shop_due)
+	check(Enterprise.plan.last_result.success and Enterprise.plan.completed_partnerships == ["shop_opening"],
+		"emlak ve salon ortaklığı tamamlandı")
+	var shop_cash := GameState.money
+	Enterprise.plan.settle(shop_due)
+	check(GameState.money == shop_cash and SaveManager.apply_payload(SaveManager.build_payload())
+		and not Enterprise.plan.offers().any(func(offer): return offer.id == "shop_opening"),
+		"yükleme sonrası tamamlanan ortaklık tekrar satılamaz")
+	for i in range(6):
+		Enterprise.advance_day()
+		if Contractor.is_completed(Contractor.find_project("cesme")):
+			break
+	var villa_index := Contractor.projects.find(Contractor.find_project("cesme"))
+	check(Contractor.rent_unit(villa_index, 0), "İlk Anahtar Teslimi için ilk birim kiralandı")
+	check(Enterprise.plan.sign("first_keys", Clock.day), "emlak ve inşaat ortaklığı imzalandı")
+	Enterprise.plan.settle(int(Enterprise.plan.agreement.get("due", Clock.day)))
+	check(Enterprise.plan.last_result.success and Enterprise.plan.completed_partnerships.has("first_keys"),
+		"kiralanan mülk ve daire ortaklığı kapatır")
+	check(SaveManager.apply_payload(before_partnerships), "önceki ekonomiye dönüldü")
 	for side in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(480, 800)]:
 		get_window().size = side
 		await get_tree().process_frame

@@ -13,6 +13,7 @@ var sales_staff := 0
 var deals := 0
 var realized_profit := 0
 var recent_sales: Array = []
+const SALES_WAGE := 90
 const CUSTOMER_INTERVAL := 60.0
 const CUSTOMER_EXPRESS_COST := 250
 
@@ -62,7 +63,7 @@ func _on_day_changed(_day: int) -> void:
 	if Enterprise.active():
 		Enterprise.favorites = Enterprise.favorites.filter(func(id): return not find_listing(int(id)).is_empty())
 		if sales_staff > 0:
-			Enterprise._charge(sales_staff * 90, "arac", "Galeri maaşları")
+			Enterprise._charge(sales_staff * SALES_WAGE, "arac", "Galeri maaşları")
 		for item in inventory:
 			item.days_held = int(item.get("days_held", 0)) + 1
 	else:

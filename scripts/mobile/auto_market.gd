@@ -124,6 +124,8 @@ func _sell_action(parent: Node, item: Dictionary) -> void:
 	var quote := VehicleTrade.delivery_price(item)
 	ui.label(parent, "%s · Teslime hazır" % VehicleTrade.vehicle_label(item), 14)
 	margin(parent, quote, int(item.expenses))
+	if Enterprise.plan.needs_this_vehicle(item):
+		ui.label(parent, "Satarsan Mahalle Spor Günü için uygun aracın kalmaz.", 13).add_theme_color_override("font_color", ui.money_tone(-1))
 	ui.primary(ui.action(parent, "Alıcıya sat · " + ui.price(quote),
 		func(): return VehicleTrade.deliver(item.id, customer, quote)), "teal")
 

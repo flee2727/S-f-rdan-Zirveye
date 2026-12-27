@@ -209,6 +209,10 @@ func _vehicle_listing(card: VBoxContainer, item: Dictionary, model: Dictionary) 
 		VehicleTrade.fault_names(item, bool(item.revealed)), int(item.get("service_km", 0))], 14)
 	var left := GameState.money - VehicleTrade.agreed_price(item)
 	ui.label(card, ("Alımdan sonra kasa  " if left >= 0 else "Eksik nakit  ") + ui.price(absi(left)), 15).add_theme_color_override("font_color", ui.money_tone(left))
+	if left >= 0:
+		var reserve := left - Enterprise.routine_cost_total()
+		var note: String = ("Rutin kapanış giderlerinden sonra " if reserve >= 0 else "Rutin kapanış için eksik ") + ui.price(absi(reserve))
+		ui.label(card, note, 13).add_theme_color_override("font_color", ui.money_tone(reserve))
 	if not VehicleTrade.customer_served and VehicleTrade.matches_request(item):
 		ui.label(card, "Kasa tipi aktif talebe uygun.", 14)
 	ui.action(card, "Favoriden çıkar" if Enterprise.favorites.has(id) else "Favoriye ekle", func():
@@ -241,6 +245,8 @@ func _vehicle_stock(card: VBoxContainer, index: int, item: Dictionary) -> void:
 	var offer := int(item.get("buyer_offer", 0))
 	if offer > 0:
 		autos.margin(card, offer, int(item.expenses))
+		if Enterprise.plan.needs_this_vehicle(item):
+			ui.label(card, "Satarsan Mahalle Spor Günü için uygun aracın kalmaz.", 13).add_theme_color_override("font_color", ui.money_tone(-1))
 		ui.action(card, "Alıcı teklifini kabul et  ·  " + ui.price(offer), func(): return VehicleTrade.accept_buyer(index))
 		var counter = ui.amount(card, "Karşı teklif", int(item.ask))
 		ui.action(card, "Alıcıya karşı teklif ver", func(): return VehicleTrade.counter_buyer(index, counter.text.to_int()))

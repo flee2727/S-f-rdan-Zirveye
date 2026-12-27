@@ -136,6 +136,26 @@ func _charge(amount: int, category: String, label: String) -> void:
 		GameState.spend(payable, category, label)
 	arrears += amount - payable
 
+func _utilities_cost() -> int:
+	return roundi((22 + Members.active_count() * 2) * inflation())
+
+func _branch_cost(branch: Dictionary) -> int:
+	var city := Balance.city_data(branch.city)
+	return roundi((90 * float(city.rent_mult) + (60 if branch.manager else 0) * float(city.wage_mult)) * inflation())
+
+func routine_costs() -> Dictionary:
+	var branches_total := 0
+	for branch in branches:
+		branches_total += _branch_cost(branch)
+	return {"rent": Members.daily_rent(), "staff": Staff.daily_wages(), "utilities": _utilities_cost(),
+		"gallery": VehicleTrade.sales_staff * VehicleTrade.SALES_WAGE, "branches": branches_total}
+
+func routine_cost_total() -> int:
+	var total := 0
+	for amount in routine_costs().values():
+		total += int(amount)
+	return total
+
 func advance_day() -> bool:
 	if advancing or not active() or (arrears > 0 and net_worth() <= 0):
 		return false
@@ -147,7 +167,7 @@ func advance_day() -> bool:
 	var debt_opening := arrears
 	plan.settle(day)
 	Sim.end_day()
-	_charge(roundi((22 + Members.active_count() * 2) * inflation()), "salon", "Elektrik, su ve bakım")
+	_charge(_utilities_cost(), "salon", "Elektrik, su ve bakım")
 	if Clock.day % 11 == 0:
 		_charge(roundi(350 * inflation()), "salon", "Beklenmedik servis gideri")
 	for branch in branches:
@@ -155,7 +175,7 @@ func advance_day() -> bool:
 		var demand := float(city.demand_mult) * (1.12 if season() == "Yaz" else 1.0)
 		branch.members = clampi(int(branch.members) + roundi(demand * (2 if branch.manager else 1)), 0, 40)
 		var revenue := roundi((int(branch.members) * 12 + int(branch.capital) * 0.012) * demand)
-		var cost := roundi((90 * float(city.rent_mult) + (60 if branch.manager else 0) * float(city.wage_mult)) * inflation())
+		var cost := _branch_cost(branch)
 		GameState.earn(revenue, true, "isletme", String(branch.title))
 		_charge(cost, "isletme", "Şirket gideri")
 		branch.net = revenue - cost

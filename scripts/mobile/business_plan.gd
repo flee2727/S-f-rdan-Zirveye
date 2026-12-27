@@ -28,12 +28,28 @@ const OFFERS := [
 		"cost": 390, "payment": 1900, "days": 2, "reputation": 2.0, "requirements": {"members": 6, "satisfaction": 72}},
 ]
 
+const PARTNERSHIPS := [
+	{"id": "sports_day", "title": "Mahalle Spor Günü", "client": "Gençlik merkezi", "sector": "arac",
+		"story": "Salonu spor gününe hazırla. Malzemeleri taşımak için temiz, arızasız bir aracı teslim gününe kadar stokta tut.",
+		"cost": 500, "payment": 2400, "days": 2, "reputation": 2.6,
+		"requirements": {"members": 3, "clean": 75, "event_vehicle": 1}},
+	{"id": "shop_opening", "title": "Çarşı Açılışı", "client": "Çarşı esnafı", "sector": "emlak",
+		"story": "Kendi dükkânında salon şubesi aç. Açılış antrenmanını bir antrenörle karşıla.",
+		"cost": 800, "payment": 3400, "days": 3, "reputation": 3.0,
+		"requirements": {"shop_gym": 1, "trainer": 1}},
+	{"id": "first_keys", "title": "İlk Anahtar Teslimi", "client": "Mahalle kooperatifi", "sector": "insaat",
+		"story": "Bitirdiğin binada bir birimi kirala. Mahalledeki diğer mülklerinden birinde de kiracın olsun.",
+		"cost": 1500, "payment": 6200, "days": 3, "reputation": 3.8,
+		"requirements": {"construction_leases": 1, "property_leases": 1}},
+]
+
 const SALON_STEPS := [
 	{"id": "welcome", "title": "İlk üyeni kaydet"},
 	{"id": "equip", "title": "Salona ekipman ekle"},
 	{"id": "close", "title": "İlk hesabı kapat"},
 ]
 
+var completed_partnerships: Array = []
 var salon_steps: Array = []
 var agreement: Dictionary = {}
 var last_result: Dictionary = {}
@@ -50,21 +66,54 @@ func offers() -> Array[Dictionary]:
 	var first := posmod(Clock.day - 1, OFFERS.size())
 	var available: Array[Dictionary] = []
 	for offset in range(2):
-		var offer: Dictionary = OFFERS[(first + offset) % OFFERS.size()].duplicate(true)
-		offer.day = Clock.day
-		offer.due = Clock.day + int(offer.days) - 1
-		available.append(offer)
+		available.append(_date_offer(OFFERS[(first + offset) % OFFERS.size()]))
+	for partnership in PARTNERSHIPS:
+		if not completed_partnerships.has(partnership.id) and _partnership_available(partnership.id):
+			available.append(_date_offer(partnership))
 	return available
+
+func _date_offer(template: Dictionary) -> Dictionary:
+	var offer := template.duplicate(true)
+	offer.day = Clock.day
+	offer.due = Clock.day + int(offer.days) - 1
+	return offer
+
+func _partnership_available(id: String) -> bool:
+	match id:
+		"sports_day":
+			return VehicleTrade.deals > 0
+		"shop_opening":
+			return RealEstate.count("dukkan") > 0
+		"first_keys":
+			return Contractor.projects.any(func(project): return Contractor.is_completed(project))
+	return false
+
+func _is_event_vehicle(item: Dictionary) -> bool:
+	return bool(item.get("detailed", false)) and (item.get("faults", []) as Array).is_empty()
+
+func needs_this_vehicle(item: Dictionary) -> bool:
+	if agreement.get("id") != "sports_day" or not _is_event_vehicle(item):
+		return false
+	return not VehicleTrade.inventory.any(func(car):
+		return int(car.id) != int(item.id) and _is_event_vehicle(car))
 
 func requirements(offer: Dictionary) -> Array[Dictionary]:
 	var current := {
 		"members": Members.active_count(), "clean": int(Gym.cleanliness),
 		"equipment": Gym.installed.size(), "trainer": Staff.size_of_role("trainer"),
+		"event_vehicle": int(VehicleTrade.inventory.any(_is_event_vehicle)),
+		"shop_gym": int(RealEstate.occupied.get("dukkan", 0)),
+		"construction_leases": Contractor.rented_units(),
+		"property_leases": int(RealEstate.daily_rent() > 0),
 		"condition": int(Gym.average_condition()), "satisfaction": int(Members.satisfaction()),
 	}
 	var labels := {"members": "Aktif üye", "clean": "Temizlik", "equipment": "Ekipman",
-		"trainer": "Antrenör", "condition": "Ekipman kondisyonu", "satisfaction": "Memnuniyet"}
-	var rows: Array[Dictionary] = [{"title": "Salon açık", "detail": "", "met": Gym.is_open}]
+		"trainer": "Antrenör", "condition": "Ekipman kondisyonu", "satisfaction": "Memnuniyet",
+		"event_vehicle": "Stokta temiz ve arızasız araç", "shop_gym": "Kendi dükkânında salon",
+		"construction_leases": "Projende kiralanan birim", "property_leases": "Portföyde kiracılı mülk"}
+	var rows: Array[Dictionary] = []
+	if String(offer.get("sector", "salon")) in ["salon", "arac", "emlak"]:
+		rows.append({"title": "Salon açık", "detail": "", "met": Gym.is_open})
 	for key in offer.requirements:
 		var target := int(offer.requirements[key])
 		var actual := int(current[key])
@@ -78,7 +127,7 @@ func sign(id: String, offer_day: int) -> bool:
 	for offer in offers():
 		if offer.id != id:
 			continue
-		if not GameState.spend(int(offer.cost), "salon", String(offer.title) + " hazırlığı"):
+		if not GameState.spend(int(offer.cost), String(offer.get("sector", "salon")), String(offer.title) + " hazırlığı"):
 			return false
 		agreement = offer
 		last_signed_day = Clock.day
@@ -101,7 +150,10 @@ func settle(closing_day: int) -> void:
 		"payout": payout, "cost": int(offer.cost), "missing": ", ".join(missing)}
 	if success:
 		fulfilled += 1
-		GameState.earn(payout, true, "salon", String(offer.title) + " hakedişi")
+		var category := String(offer.get("sector", "salon"))
+		if offer.has("sector"):
+			completed_partnerships.append(String(offer.id))
+		GameState.earn(payout, true, category, String(offer.title) + " hakedişi")
 		GameState.add_reputation(float(offer.reputation))
 	track_first_week()
 
@@ -144,19 +196,24 @@ func track_salon_steps() -> PackedStringArray:
 	return done
 
 func to_dict() -> Dictionary:
-	return {"salon_steps": salon_steps.duplicate(), "agreement": agreement.duplicate(true), "last_result": last_result.duplicate(),
+	return {"completed_partnerships": completed_partnerships.duplicate(), "salon_steps": salon_steps.duplicate(), "agreement": agreement.duplicate(true), "last_result": last_result.duplicate(),
 		"fulfilled": fulfilled, "last_signed_day": last_signed_day, "week_until": week_until,
 		"completed_goals": completed_goals.duplicate(), "week_claimed": week_claimed}
 
 func from_dict(data: Dictionary) -> void:
+	completed_partnerships = []
+	var completed: Array = data.get("completed_partnerships", [])
+	for partnership in PARTNERSHIPS:
+		if completed.has(partnership.id):
+			completed_partnerships.append(partnership.id)
 	salon_steps = []
 	for step in SALON_STEPS:
 		if (data.get("salon_steps", []) as Array).has(step.id):
 			salon_steps.append(step.id)
 	agreement = {}
 	var stored: Dictionary = data.get("agreement", {})
-	for offer in OFFERS:
-		if offer.id == stored.get("id"):
+	for offer in OFFERS + PARTNERSHIPS:
+		if offer.id == stored.get("id") and not completed_partnerships.has(offer.id):
 			agreement = offer.duplicate(true)
 			agreement.day = int(stored.get("day", Clock.day))
 			agreement.due = int(agreement.day) + int(offer.days) - 1
