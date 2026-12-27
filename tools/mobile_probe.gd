@@ -45,6 +45,34 @@ func _run() -> void:
 	check(Gym.installed.size() == 2 and GameState.money == City.start_money(), "başlangıç sermayesi ve salon")
 	check(dashboard.find_children("*", "Node3D", true, false).is_empty(), "aktif sahne tamamen 2B")
 	var before_cards := SaveManager.build_payload()
+	dashboard.tab = 1
+	dashboard.render()
+	await get_tree().process_frame
+	dashboard._batch_arrivals(true, true)
+	dashboard._batch_arrivals(true, false)
+	var before_notice: int = dashboard.activity.size()
+	check(dashboard.status.text.is_empty() and dashboard.activity.size() == before_notice, "otomatik gelişler ekranı kaplamıyor")
+	dashboard._flush_arrivals()
+	check(dashboard.activity.size() == before_notice + 1 and String(dashboard.activity.back()).contains("2 yeni salon başvurusu"),
+		"başvuru ve alıcı gelişleri tek satıra toplandı")
+	_press(dashboard, "İlk üyeyi kaydet")
+	await get_tree().process_frame
+	check(Enterprise.plan.salon_steps == ["welcome"] and Members.active_count() == 1, "ilk hedef gerçekten üye kaydı yapar")
+	_press(dashboard, "Ekipman mağazasını aç")
+	await get_tree().process_frame
+	_press(dashboard, "Yeni " + String(Balance.equipment_data("bench").name))
+	_press(dashboard, "Satın al ve kur  ·  " + dashboard.price(Market.price_of("bench")))
+	await get_tree().process_frame
+	check(Enterprise.plan.salon_steps.has("equip") and Gym.installed.size() == 3, "ekipman hedefi mağazadan kurulumla tamamlanır")
+	_press(dashboard, "İlk günü kapat")
+	await get_tree().process_frame
+	check(Enterprise.plan.salon_steps.size() == 3 and Clock.day == 2 and dashboard.tab == 0, "üçüncü hedef ilk rapora götürür")
+	check(SaveManager.load_game() and Enterprise.plan.salon_steps.size() == 3, "ilk hedefler kaydedilip yüklenir")
+	check(SaveManager.apply_payload(before_cards), "açılış adımlarından önceki veri geri yüklendi")
+	dashboard.cards.selection.clear()
+	dashboard.toast_queue.clear()
+	dashboard.toast_timer.stop()
+	dashboard.status.text = ""
 	var gym_count := Members.prospects.size()
 	var gym_cash := GameState.money
 	check(not Members.advance_prospect_time(Members.PROSPECT_INTERVAL - 1.0) and Members.prospects.size() == gym_count,

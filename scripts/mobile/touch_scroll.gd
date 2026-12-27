@@ -11,6 +11,9 @@ var _replaying := false
 var _finger := -1
 var _suppress_mouse := false
 
+func has_pending_touch() -> bool:
+	return _finger >= 0 or _press != null or _replaying
+
 func _input(event: InputEvent) -> void:
 	if _replaying or not is_visible_in_tree():
 		return

@@ -28,6 +28,13 @@ const OFFERS := [
 		"cost": 390, "payment": 1900, "days": 2, "reputation": 2.0, "requirements": {"members": 6, "satisfaction": 72}},
 ]
 
+const SALON_STEPS := [
+	{"id": "welcome", "title": "İlk üyeni kaydet"},
+	{"id": "equip", "title": "Salona ekipman ekle"},
+	{"id": "close", "title": "İlk hesabı kapat"},
+]
+
+var salon_steps: Array = []
 var agreement: Dictionary = {}
 var last_result: Dictionary = {}
 var fulfilled := 0
@@ -123,12 +130,29 @@ func claim() -> bool:
 	GameState.earn(FIRST_WEEK_REWARD, true, "salon", "İlk hafta açılış desteği")
 	return true
 
+func track_salon_steps() -> PackedStringArray:
+	var done := PackedStringArray()
+	var reached := {
+		"welcome": Members.active_count() > 0 or Members.total_revenue > 0,
+		"equip": Gym.installed.size() >= 3,
+		"close": not Enterprise.daily_report.is_empty(),
+	}
+	for step in SALON_STEPS:
+		if reached[step.id] and not salon_steps.has(step.id):
+			salon_steps.append(step.id)
+			done.append(step.title)
+	return done
+
 func to_dict() -> Dictionary:
-	return {"agreement": agreement.duplicate(true), "last_result": last_result.duplicate(),
+	return {"salon_steps": salon_steps.duplicate(), "agreement": agreement.duplicate(true), "last_result": last_result.duplicate(),
 		"fulfilled": fulfilled, "last_signed_day": last_signed_day, "week_until": week_until,
 		"completed_goals": completed_goals.duplicate(), "week_claimed": week_claimed}
 
 func from_dict(data: Dictionary) -> void:
+	salon_steps = []
+	for step in SALON_STEPS:
+		if (data.get("salon_steps", []) as Array).has(step.id):
+			salon_steps.append(step.id)
 	agreement = {}
 	var stored: Dictionary = data.get("agreement", {})
 	for offer in OFFERS:

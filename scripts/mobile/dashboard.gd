@@ -6,6 +6,7 @@ const Visual = preload("res://scripts/mobile/visual.gd")
 const DisclosureCards = preload("res://scripts/mobile/disclosure_cards.gd")
 const TouchScroll = preload("res://scripts/mobile/touch_scroll.gd")
 const WebTextInput = preload("res://scripts/mobile/web_text_input.gd")
+const PressFeedback = preload("res://scripts/mobile/press_feedback.gd")
 const Glyph = preload("res://scripts/mobile/dashboard_glyph.gd")
 const ACCENT := Color("#57d9cf")
 const GOLD := Color("#ffb54f")
@@ -34,10 +35,23 @@ var activity: Array[String] = []
 var activity_unread := false
 var bell: Button
 var strong := FontVariation.new()
+var theme_cache: Dictionary = {}
+var toast_timer := Timer.new()
+var arrival_timer := Timer.new()
+var toast_frame: PanelContainer
+var toast_queue: Array[String] = []
+var pending_applications := 0
+var pending_buyers := 0
+var pending_market_refresh := false
 
 func _ready() -> void:
 	strong.base_font = ThemeDB.fallback_font
 	strong.variation_embolden = 0.55
+	for timer in [toast_timer, arrival_timer]:
+		timer.one_shot = true
+		add_child(timer)
+	toast_timer.timeout.connect(_advance_toast)
+	arrival_timer.timeout.connect(_flush_arrivals)
 	Clock.running = false
 	SaveManager.autosave_enabled = false
 	pages = Pages.new(self)
@@ -51,29 +65,94 @@ func _process(delta: float) -> void:
 	var car_changed := VehicleTrade.advance_customer_time(elapsed)
 	var gym_changed := Members.advance_prospect_time(elapsed)
 	if car_changed or gym_changed:
-		if (car_changed and tab == 2 and market == 0) or (gym_changed and tab in [0, 1]):
-			save_and_render(true)
-		elif not SaveManager.save_game(false):
+		_batch_arrivals(gym_changed, car_changed)
+		pending_market_refresh = pending_market_refresh or (car_changed and tab == 2 and market == 0) or (gym_changed and tab in [0, 1])
+		if not SaveManager.save_game(false):
 			_toast("Kayıt başarısız: " + SaveManager.last_error)
+	if pending_market_refresh and _can_refresh():
+		render(true)
 	elif tab == 2 and market == 0:
 		pages.autos.update_countdown()
+
+func _can_refresh() -> bool:
+	if scroller.has_pending_touch() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return false
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return false
+	for child in get_children():
+		if child is Window and child.visible:
+			return false
+	return true
+
+func _batch_arrivals(application: bool, buyer: bool) -> void:
+	pending_applications += int(application)
+	pending_buyers += int(buyer)
+	if arrival_timer.is_stopped():
+		arrival_timer.start(12.0)
+
+func _flush_arrivals() -> void:
+	var items := PackedStringArray()
+	if pending_applications > 0:
+		items.append("%d yeni salon başvurusu" % pending_applications)
+	if pending_buyers > 0:
+		items.append("%d alıcı değişimi" % pending_buyers)
+	pending_applications = 0
+	pending_buyers = 0
+	arrival_timer.stop()
+	if not items.is_empty():
+		_record_activity(" · ".join(items), false)
 
 func _notification(what: int) -> void:
 	if initialized and what == NOTIFICATION_APPLICATION_PAUSED:
 		SaveManager.save_game(false)
 
+func _record_activity(message: String, deduplicate := true) -> void:
+	if deduplicate and not activity.is_empty() and activity.back() == message:
+		return
+	activity.append(message)
+	if activity.size() > 8:
+		activity.pop_front()
+	activity_unread = true
+	if is_instance_valid(bell):
+		bell.get_child(0).ink = ACCENT
+		bell.get_child(0).queue_redraw()
+
 func _toast(message: String) -> void:
-	if initialized and not message.is_empty() and (activity.is_empty() or activity.back() != message):
-		activity.append(message)
-		if activity.size() > 8:
-			activity.pop_front()
-		activity_unread = true
-		if is_instance_valid(bell):
-			bell.get_child(0).ink = ACCENT
-			bell.get_child(0).queue_redraw()
-	if is_instance_valid(status):
+	if not is_instance_valid(status):
+		return
+	if not initialized:
 		status.text = message
-		status.visible = initialized or not message.is_empty()
+		status.visible = not message.is_empty()
+		return
+	if message.is_empty():
+		return
+	_record_activity(message)
+	_show_toast(message)
+
+func _show_toast(message: String) -> void:
+	status.text = message
+	toast_frame.show()
+	toast_frame.modulate.a = 0.65
+	toast_frame.create_tween().tween_property(toast_frame, "modulate:a", 1.0, 0.12)
+	toast_timer.start(2.2)
+
+func _advance_toast() -> void:
+	if not is_instance_valid(toast_frame):
+		return
+	if toast_queue.is_empty():
+		status.text = ""
+		toast_frame.hide()
+	else:
+		_show_toast(toast_queue.pop_front())
+
+func _track_salon_steps() -> void:
+	for title in Enterprise.plan.track_salon_steps():
+		var message := "Hedef tamamlandı · " + title
+		_record_activity(message)
+		if toast_timer.is_stopped():
+			_show_toast(message)
+		elif toast_queue.size() < 3:
+			toast_queue.append(message)
 
 func _style(color: Color, radius: int = 12) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -86,16 +165,16 @@ func _style(color: Color, radius: int = 12) -> StyleBoxFlat:
 	return box
 
 func muted() -> Color:
-	return Color("#465b6c") if Enterprise.light else Color("#a3b8cb")
+	return Color("#455b63") if Enterprise.light else Color("#aec3ce")
 
 func panel_tone() -> Color:
-	return Color("#f7fcff") if Enterprise.light else Color("#1b2b3b")
+	return Color("#fbfdf7") if Enterprise.light else Color("#192a36")
 
 func surface_tone() -> Color:
-	return Color("#e0eaf3") if Enterprise.light else Color("#233448")
+	return Color("#e8efe9") if Enterprise.light else Color("#223948")
 
 func _outline() -> Color:
-	return Color("#b5c7d6") if Enterprise.light else Color("#3a5066")
+	return Color("#b2c7bf") if Enterprise.light else Color("#385463")
 
 func framed(fill: Color, outline: Color, radius := 12) -> StyleBoxFlat:
 	var style := _style(fill, radius)
@@ -104,10 +183,14 @@ func framed(fill: Color, outline: Color, radius := 12) -> StyleBoxFlat:
 	return style
 
 func _colors() -> void:
+	if theme_cache.has(Enterprise.light):
+		theme = theme_cache[Enterprise.light]
+		return
 	var ink := Color("#142535") if Enterprise.light else Color("#eef6ff")
 	var surface := surface_tone()
 	var style := Theme.new()
-	style.default_font_size = 15
+	style.default_font = ThemeDB.fallback_font
+	style.default_font_size = 16
 	for kind in ["Label", "Button", "OptionButton", "LineEdit", "PopupMenu"]:
 		style.set_color("font_color", kind, ink)
 		style.set_color("font_hover_color", kind, ink)
@@ -127,6 +210,7 @@ func _colors() -> void:
 		var focus := framed(Color.TRANSPARENT, Color("#287c76") if Enterprise.light else ACCENT, 9)
 		focus.set_border_width_all(2)
 		style.set_stylebox("focus", kind, focus)
+	theme_cache[Enterprise.light] = style
 	theme = style
 
 func _header() -> void:
@@ -232,6 +316,7 @@ func _show_settings() -> void:
 	dialog.popup_centered(Vector2i(315, 155))
 
 func _show_activity() -> void:
+	_flush_arrivals()
 	var dialog := AcceptDialog.new()
 	dialog.title = "Bildirimler"
 	dialog.dialog_text = "Henüz bildirim yok." if activity.is_empty() else "
@@ -312,7 +397,10 @@ func render(keep_scroll := false) -> void:
 		transition.kill()
 	var offset := scroller.scroll_vertical if keep_scroll and is_instance_valid(scroller) else 0
 	var message := status.text if is_instance_valid(status) else ""
+	pending_market_refresh = false
 	for child in get_children():
+		if child is Timer:
+			continue
 		# A tap callback may be running inside the viewport's GUI dispatch.
 		if child is CanvasItem or child is Window:
 			child.hide()
@@ -323,7 +411,7 @@ func render(keep_scroll := false) -> void:
 		_market_background()
 	elif initialized:
 		var bg := ColorRect.new()
-		bg.color = Color("#e8eff7") if Enterprise.light else Color("#101a2a")
+		bg.color = Color("#edf3ed") if Enterprise.light else Color("#111e2b")
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(bg)
 		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -350,13 +438,13 @@ func render(keep_scroll := false) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	scroller.add_child(body)
-	status = label(shell, message, 13)
-	status.max_lines_visible = 2
 	if not initialized:
+		status = label(shell, message, 13)
+		status.max_lines_visible = 2
 		status.visible = not message.is_empty()
 		setup.build(self)
 	else:
-		status.visible = not message.is_empty()
+		_build_toast(message)
 		_navigation()
 		match tab:
 			0: _overview()
@@ -364,15 +452,41 @@ func render(keep_scroll := false) -> void:
 			2: pages.market_page()
 			3: pages.holding()
 		scroller.set_deferred("scroll_vertical", offset)
-	body.modulate.a = 0.65
-	transition = create_tween()
-	transition.tween_property(body, "modulate:a", 1.0, 0.15)
+	if not keep_scroll:
+		body.modulate.a = 0.85
+		transition = create_tween()
+		transition.tween_property(body, "modulate:a", 1.0, 0.15)
+
+func _build_toast(message: String) -> void:
+	toast_frame = PanelContainer.new()
+	toast_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := framed(panel_tone(), money_tone(1), 12)
+	style.shadow_color = Color(0.02, 0.08, 0.11, 0.38)
+	style.shadow_size = 5
+	toast_frame.add_theme_stylebox_override("panel", style)
+	add_child(toast_frame)
+	toast_frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	toast_frame.offset_left = 23
+	toast_frame.offset_right = -23
+	toast_frame.offset_top = -86
+	toast_frame.offset_bottom = -86
+	toast_frame.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	status = label(toast_frame, message, 13)
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.max_lines_visible = 2
+	toast_frame.visible = not message.is_empty()
+
+func bind_press(button: BaseButton) -> void:
+	PressFeedback.bind(button)
 
 func label(parent: Node, txt: String, font_size := 16) -> Label:
 	var item := Label.new()
 	item.text = txt
 	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	item.add_theme_font_size_override("font_size", font_size)
+	var size_role := font_size
+	if initialized and tab == 1:
+		size_role = 22 if font_size >= 20 else (16 if font_size >= 15 else 13)
+	item.add_theme_font_size_override("font_size", size_role)
 	parent.add_child(item)
 	return item
 
@@ -464,6 +578,7 @@ func btn(parent: Node, txt: String, action: Callable) -> Button:
 	item.custom_minimum_size.y = 46
 	item.pressed.connect(action)
 	parent.add_child(item)
+	bind_press(item)
 	return item
 
 func primary(item: Button, accent := "amber") -> Button:
@@ -532,6 +647,8 @@ func money_tone(value: int) -> Color:
 	return (Color("#a72f34") if Enterprise.light else Color("#ff8690")) if value < 0 else (Color("#006b61") if Enterprise.light else ACCENT)
 
 func save_and_render(keep_scroll := false) -> void:
+	if initialized:
+		_track_salon_steps()
 	if not SaveManager.save_game(false):
 		_toast("Kayıt başarısız: " + SaveManager.last_error)
 	render(keep_scroll)
@@ -566,6 +683,15 @@ func _continue_game() -> void:
 	_launch()
 
 func _launch() -> void:
+	status.text = ""
+	activity.clear()
+	activity_unread = false
+	toast_queue.clear()
+	toast_timer.stop()
+	arrival_timer.stop()
+	pending_applications = 0
+	pending_buyers = 0
+	Enterprise.plan.track_salon_steps()
 	Clock.running = false
 	Sim.start()
 	Sim.paused = true

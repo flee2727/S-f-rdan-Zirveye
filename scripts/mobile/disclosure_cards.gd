@@ -43,6 +43,7 @@ func _register(parent: Node, frame: Control, detail: VBoxContainer, group: Strin
 	for color_name in ["font_color", "font_focus_color", "font_pressed_color", "font_hover_color"]:
 		button.add_theme_color_override(color_name, Color.TRANSPARENT)
 	parent.add_child(button)
+	ui.bind_press(button)
 	var inset := MarginContainer.new()
 	inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inset.add_theme_constant_override("margin_left", 9 if compact else 13)
@@ -61,8 +62,8 @@ func _register(parent: Node, frame: Control, detail: VBoxContainer, group: Strin
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.add_theme_constant_override("separation", 1)
 	line.add_child(copy)
-	var heading: Label = ui.label(copy, title, 14 if compact else 16)
-	var note: Label = ui.label(copy, summary, 17 if compact else 13)
+	var heading: Label = ui.label(copy, title, 13 if compact else 16)
+	var note: Label = ui.label(copy, summary, 16 if compact else 13)
 	for item in [heading, note]:
 		item.autowrap_mode = TextServer.AUTOWRAP_OFF
 		item.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

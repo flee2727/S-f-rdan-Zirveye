@@ -13,6 +13,10 @@ func _draw() -> void:
 	var factor := icon_size / 24.0
 	draw_set_transform((size - Vector2.ONE * icon_size) / 2.0, 0, Vector2.ONE * factor)
 	match kind:
+		"done":
+			_line([Vector2(5, 12), Vector2(10, 17), Vector2(20, 7)])
+		"todo":
+			draw_circle(Vector2(12, 12), 5, ink, false, 1.8, true)
 		"up", "down":
 			var y := 5 if kind == "up" else 17
 			_line([Vector2(5, 22 - y), Vector2(12, y), Vector2(19, 22 - y)])

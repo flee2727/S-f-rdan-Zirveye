@@ -3,16 +3,18 @@ extends RefCounted
 const GYM_FRONT := preload("res://assets/district.webp")
 
 var ui
+var equipment_card: Button
 
 func _init(dashboard: Control) -> void:
 	ui = dashboard
 
 func render() -> void:
 	_summary()
+	_first_steps()
 	_memberships()
 	ui.cards.card(ui.body, "gym_sections", "staff", "Personel",
 		"%d çalışan  ·  %s günlük maaş" % [Staff.hired.size(), ui.price(Staff.daily_wages())], _staff, "overview")
-	ui.cards.card(ui.body, "gym_sections", "equipment", "Ekipman",
+	equipment_card = ui.cards.card(ui.body, "gym_sections", "equipment", "Ekipman",
 		"%d / %d alan kullanılıyor" % [Gym.used_slots(), Gym.slots()], _equipment, "tools")
 	var queue := Members.prospects.size()
 	ui.cards.card(ui.body, "gym_sections", "applications", "Üyelik başvuruları",
@@ -23,14 +25,78 @@ func render() -> void:
 		"%d aktif kampanya" % Campaign.active.size(), _campaigns, "market")
 
 func _summary() -> void:
-	var card = ui.box(ui.body, Gym.gym_name, "", "gym")
-	ui.artwork(card, GYM_FRONT, 110)
-	var stats = ui.row(card)
-	ui.chip(stats, "%d / %d üye" % [Members.active_count(), Members.capacity()], "", true)
-	ui.chip(stats, "Memnuniyet %%%d" % Members.satisfaction(), "", false)
-	var finances = ui.row(card)
-	ui.chip(finances, "Günlük hasılat %s" % ui.price(Members.projected_daily_income()), "cash")
-	ui.chip(finances, "İtibar %d" % GameState.reputation, "")
+	var card: VBoxContainer = ui.box(ui.body, Gym.gym_name, "", "gym")
+	var heading := card.get_child(0) as HBoxContainer
+	var name_label := heading.get_child(heading.get_child_count() - 1) as Label
+	name_label.add_theme_font_size_override("font_size", 22)
+	var outline: Color = ui.money_tone(1)
+	var cover_style: StyleBoxFlat = ui.framed(ui.panel_tone(), outline.darkened(0.35) if not Enterprise.light else outline.lightened(0.38), 16)
+	cover_style.shadow_size = 6
+	cover_style.shadow_color = Color(0.06, 0.35, 0.34, 0.20)
+	card.get_parent().add_theme_stylebox_override("panel", cover_style)
+	ui.artwork(card, GYM_FRONT, 124)
+	var stats: HBoxContainer = ui.row(card)
+	ui.tile(stats, "Aktif üye", "%d / %d" % [Members.active_count(), Members.capacity()], ui.money_tone(1))
+	ui.tile(stats, "Memnuniyet", "%%%d" % Members.satisfaction())
+	ui.tile(stats, "Günlük hasılat", ui.price(Members.projected_daily_income()))
+
+func _first_steps() -> void:
+	var plan = Enterprise.plan
+	var done: int = plan.salon_steps.size()
+	if done >= plan.SALON_STEPS.size() and Clock.day > 2:
+		return
+	var title := "Salonun ilk adımları" if done < plan.SALON_STEPS.size() else "İlk adımlar tamamlandı"
+	var card: VBoxContainer = ui.box(ui.body, title, "", "trophy")
+	var progress := ProgressBar.new()
+	progress.show_percentage = false
+	progress.max_value = plan.SALON_STEPS.size()
+	progress.value = done
+	progress.custom_minimum_size.y = 6
+	var track: StyleBoxFlat = ui.framed(ui.surface_tone(), ui._outline(), 4)
+	var fill: StyleBoxFlat = ui.framed(Color("#30a795"), Color("#50bcaf"), 4)
+	for style in [track, fill]:
+		style.content_margin_top = 2
+		style.content_margin_bottom = 2
+	progress.add_theme_stylebox_override("background", track)
+	progress.add_theme_stylebox_override("fill", fill)
+	card.add_child(progress)
+	for step in plan.SALON_STEPS:
+		var completed: bool = plan.salon_steps.has(step.id)
+		var ink: Color = ui.money_tone(1) if completed else ui.muted()
+		var step_row: HBoxContainer = ui.row(card)
+		ui.glyph(step_row, "done" if completed else "todo", ink, 16)
+		var line: Label = ui.label(step_row, step.title, 13)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_theme_color_override("font_color", ink)
+	if done == plan.SALON_STEPS.size():
+		return
+	for step in plan.SALON_STEPS:
+		if plan.salon_steps.has(step.id):
+			continue
+		match step.id:
+			"welcome":
+				if Members.prospects.is_empty():
+					ui.label(card, "Yeni başvuru, salon açık ve yer varsa 1 dakika içinde gelir.", 13)
+				else:
+					var candidate: Dictionary = Members.prospects[0]
+					var fee := Members.price_for(String(candidate.plan))
+					ui.label(card, "%s · %s üyelik · %s" % [candidate.name, Members.plan_label(candidate.plan), ui.price(fee)], 13)
+					ui.primary(ui.action(card, "İlk üyeyi kaydet", func(): return Members.sign_up(0), Members.free_capacity() > 0), "teal")
+			"equip":
+				ui.primary(ui.btn(card, "Ekipman mağazasını aç", func():
+					ui.cards.selection["gym_sections"] = "equipment"
+					ui.cards.selection["gym_equipment"] = "buy"
+					ui.render(true)
+					if is_instance_valid(equipment_card):
+						ui.scroller.ensure_control_visible.call_deferred(equipment_card)), "teal")
+			"close":
+				ui.primary(ui.action(card, "İlk günü kapat", func():
+					if not Enterprise.advance_day():
+						return false
+					ui.tab = 0
+					ui.scroller.scroll_vertical = 0
+					return true), "teal")
+		break
 
 func _memberships() -> void:
 	var plans = ui.box(ui.body, "Üyelik paketleri", "", "cash")
@@ -112,7 +178,7 @@ func _equipment(parent: VBoxContainer) -> void:
 func _shop(parent: VBoxContainer) -> void:
 	for type in Balance.EQUIPMENT:
 		var equipment := Balance.equipment_data(type)
-		ui.cards.card(parent, "gym_shop", type, String(equipment.name), ui.price(Market.price_of(type)), func(detail: VBoxContainer):
+		ui.cards.card(parent, "gym_shop", type, "Yeni " + String(equipment.name), ui.price(Market.price_of(type)), func(detail: VBoxContainer):
 			ui.action(detail, "Satın al ve kur  ·  " + ui.price(Market.price_of(type)),
 				func(): return Gym.buy_mobile(type)), "tools")
 
