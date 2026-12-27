@@ -442,7 +442,10 @@ func suggested_price(index: int) -> int:
 func set_ask(index: int, price: int) -> void:
 	if index < 0 or index >= inventory.size():
 		return
-	inventory[index]["ask"] = maxi(0, price)
+	var next_price := maxi(0, price)
+	if int(inventory[index].get("ask", 0)) == next_price:
+		return
+	inventory[index]["ask"] = next_price
 	inventory[index].erase("buyer_offer")
 	changed.emit()
 
@@ -453,9 +456,30 @@ func buyer_chance(index: int) -> float:
 	var ask := int(item.get("ask", 0))
 	if ask <= 0:
 		return 0.0
+	return _buyer_chance_at(item, ask)
+
+func _buyer_chance_at(item: Dictionary, ask: int) -> float:
 	var fair := maxf(1.0, float(fair_value_of(item)))
 	var ratio := float(ask) / fair
 	return clampf(1.05 - (ratio - 1.0) * 2.4, 0.03, 0.97)
+
+func _is_starter_deal(item: Dictionary, ask: int) -> bool:
+	return Enterprise.active() and item.has("budget_factor") and ask <= fair_value_of(item)
+
+## The public listing pays at most the asking price. The customer can offer less.
+func listing_outlook(item: Dictionary, ask: int) -> Dictionary:
+	if ask <= 0:
+		return {}
+	var entry_deal := _is_starter_deal(item, ask)
+	var fair := fair_value_of(item)
+	var cost := int(item.get("expenses", 0))
+	var low := maxi(1, mini(ask, roundi(fair * (0.92 if entry_deal else 0.78))))
+	var high := maxi(1, mini(ask, roundi(fair * (1.02 if entry_deal else 1.06))))
+	return {
+		"chance": 1.0 if entry_deal else minf(0.9, _buyer_chance_at(item, ask) * (0.45 + sales_staff * 0.08)),
+		"low": low, "high": high, "net_low": low - cost, "net_high": high - cost,
+	}
+
 
 func profit_of(index: int) -> int:
 	if index < 0 or index >= inventory.size():
@@ -555,12 +579,15 @@ func _auto_sell_pass() -> void:
 		if not Enterprise.active():
 			item.days_held = int(item.get("days_held", 0)) + 1
 		var ask := int(item.get("ask", 0))
-		var entry_deal := Enterprise.active() and item.has("budget_factor") and ask <= fair_value_of(item)
-		if ask > 0 and (entry_deal or _rng.randf() < minf(0.9, buyer_chance(index) * (0.45 + sales_staff * 0.08))):
+		if ask > 0:
+			var outlook := listing_outlook(item, ask)
+			var chance := float(outlook.chance)
 			if Enterprise.active():
-				if int(item.get("buyer_offer", 0)) <= 0:
-					item.buyer_offer = maxi(1, mini(int(item.ask), roundi(fair_value_of(item) * (_rng.randf_range(0.92, 1.02) if entry_deal else _rng.randf_range(0.78, 1.06)))))
-			else:
+				if int(item.get("buyer_offer", 0)) <= 0 and (chance >= 1.0 or _rng.randf() < chance):
+					var entry_deal := _is_starter_deal(item, ask)
+					var offer := roundi(fair_value_of(item) * (_rng.randf_range(0.92, 1.02) if entry_deal else _rng.randf_range(0.78, 1.06)))
+					item.buyer_offer = maxi(1, mini(ask, offer))
+			elif _rng.randf() < chance:
 				_complete_sale(index)
 		index -= 1
 

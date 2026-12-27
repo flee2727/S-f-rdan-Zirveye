@@ -28,6 +28,7 @@ var favorites_only := false
 var sort_mode := 0
 var segment := ""
 var pages: RefCounted
+var city_desk: RefCounted
 var transition: Tween
 var setup := SetupScreen.new()
 var cards := DisclosureCards.new(self)
@@ -55,6 +56,7 @@ func _ready() -> void:
 	Clock.running = false
 	SaveManager.autosave_enabled = false
 	pages = Pages.new(self)
+	city_desk = CityDesk.new(self)
 	Events.toast.connect(_toast)
 	render()
 
@@ -66,7 +68,9 @@ func _process(delta: float) -> void:
 	var gym_changed := Members.advance_prospect_time(elapsed)
 	if car_changed or gym_changed:
 		_batch_arrivals(gym_changed, car_changed)
-		pending_market_refresh = pending_market_refresh or (car_changed and tab == 2 and market == 0) or (gym_changed and tab in [0, 1])
+		var market_visible := tab == 2 and market == 0
+		var stock_on_overview := tab == 0 and not VehicleTrade.inventory.is_empty()
+		pending_market_refresh = pending_market_refresh or (car_changed and (market_visible or stock_on_overview)) or (gym_changed and tab in [0, 1])
 		if not SaveManager.save_game(false):
 			_toast("Kayıt başarısız: " + SaveManager.last_error)
 	if pending_market_refresh and _can_refresh():
@@ -702,4 +706,4 @@ func _launch() -> void:
 	save_and_render()
 
 func _overview() -> void:
-	CityDesk.new(self).render()
+	city_desk.render()

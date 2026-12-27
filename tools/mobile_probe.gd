@@ -157,6 +157,31 @@ func _run() -> void:
 		"ilk gün başlangıç kasasıyla galerisiz araç alınır")
 	check(not VehicleTrade.buy(second_id) and not VehicleTrade.expand(), "galerisiz stok bir araçla sınırlı")
 	VehicleTrade.set_ask(0, roundi(VehicleTrade.suggested_price(0) * 0.90))
+	var listed_car: Dictionary = VehicleTrade.inventory[0]
+	var fair := VehicleTrade.suggested_price(0)
+	var quick_price := roundi(fair * 0.93)
+	var high_price := roundi(fair * 1.04)
+	var quickly := VehicleTrade.listing_outlook(listed_car, quick_price)
+	var high := VehicleTrade.listing_outlook(listed_car, high_price)
+	check(quickly.chance > high.chance and quickly.high < high.high and int(high.net_high) == int(high.high) - int(listed_car.expenses),
+		"fiyat seçimi teklif aralığını ve gelme ihtimalini değiştirir")
+	check(VehicleTrade.listing_outlook(listed_car, 0).is_empty(), "geçersiz fiyatın önizlemesi yok")
+	dashboard.tab = 2
+	dashboard.render()
+	await get_tree().process_frame
+	_press(dashboard, VehicleTrade.vehicle_label(listed_car))
+	_press(dashboard, "Satış fiyatını belirle")
+	_press(dashboard, "Çabuk sat")
+	_press(dashboard, "Satış ilanını yayınla")
+	await get_tree().process_frame
+	check(int(listed_car.ask) == quick_price and not listed_car.has("buyer_offer"), "hızlı fiyat gerçekten satış ilanını açar")
+	listed_car.buyer_offer = int(quickly.low)
+	VehicleTrade.set_ask(0, quick_price)
+	check(int(listed_car.buyer_offer) == int(quickly.low), "değişmeyen fiyat bekleyen teklifi korur")
+	listed_car.erase("buyer_offer")
+	dashboard.tab = 0
+	dashboard.render()
+	await get_tree().process_frame
 	var plan = Enterprise.plan
 	var deal: Dictionary = plan.offers()[0]
 	var before := GameState.money

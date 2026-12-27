@@ -6,6 +6,7 @@ var autos: AutoMarket
 var affordable_only := false
 var buyer_only := false
 var jump_to_listings := false
+var jump_to_stock := false
 const GymPage := preload("res://scripts/mobile/gym_page.gd")
 
 var ui
@@ -93,7 +94,7 @@ func vehicles() -> void:
 	var results = ui.box(ui.body, "Araç ilanları", "", "car")
 	if jump_to_listings:
 		jump_to_listings = false
-		_scroll_to_listings.call_deferred(results.get_child(0))
+		_scroll_to_market_item.call_deferred(results.get_child(0))
 	if buyer_only:
 		ui.label(results, "Alıcının istediği kasa tipleri", 15)
 		ui.btn(results, "Alıcı filtresini temizle", func():
@@ -131,12 +132,23 @@ func vehicles() -> void:
 			"%s  ·  %d km  ·  %s" % [ui.price(price), item.km, model.segment],
 			func(detail: VBoxContainer): _vehicle_listing(detail, item, model))
 		autos.photo(listing, item)
-	if visible == 0:
-		ui.label(results, "Bu filtrelere uyan ilan yok.")
+	if listings.is_empty():
+		ui.label(results, "Bugünkü ilanlar tükendi. Yeni araçlar bir sonraki oyun günü gelir; mevcut araca teklif gelmeye devam edebilir.", 14)
+		ui.btn(results, "Gün özetine git", func():
+			ui.tab = 0
+			ui.render())
+	elif visible == 0:
+		ui.label(results, "Bu filtrelere uyan ilan yok.", 14)
+		ui.btn(results, "Tüm ilanları göster", func():
+			buyer_only = false
+			affordable_only = false
+			ui.segment = ""
+			ui.favorites_only = false
+			ui.render(true))
 	if not dealer:
 		_gallery_path()
 
-func _scroll_to_listings(target: Control) -> void:
+func _scroll_to_market_item(target: Control) -> void:
 	await ui.get_tree().process_frame
 	if is_instance_valid(target) and target.is_visible_in_tree():
 		ui.scroller.ensure_control_visible(target)
@@ -151,6 +163,9 @@ func _vehicle_inventory(dealer: bool) -> void:
 		var owned = ui.cards.card(stock, "vehicle_stock", str(item.id), VehicleTrade.vehicle_label(item), status,
 			func(detail: VBoxContainer): _vehicle_stock(detail, index, item))
 		autos.photo(owned, item)
+		if jump_to_stock and ui.cards.selection.get("vehicle_stock") == str(item.id):
+			_scroll_to_market_item.call_deferred(owned)
+	jump_to_stock = false
 
 func _gallery_path() -> void:
 	var cash_needed := Balance.GALLERY_OPEN_COST + VehicleTrade.GALLERY_CASH_RESERVE
@@ -220,20 +235,49 @@ func _vehicle_stock(card: VBoxContainer, index: int, item: Dictionary) -> void:
 	ui.label(card, "Piyasa %s · %d gündür stokta" % [ui.price(VehicleTrade.fair_value_of(item)), item.days_held], 14)
 	ui.action(card, "Onarım ve bakım · " + ui.price(VehicleTrade.repair_cost(index)), func(): return VehicleTrade.repair(index), VehicleTrade.repair_cost(index) > 0)
 	ui.action(card, "Temizle  ·  " + ui.price(300), func(): return VehicleTrade.detail(index), not bool(item.get("detailed", false)))
-	var ask = ui.amount(card, "Satış fiyatı", int(item.ask) if int(item.ask) > 0 else VehicleTrade.suggested_price(index))
-	ui.action(card, "Satış ilanı yayınla / güncelle", func():
-		if ask.text.to_int() <= 0:
-			return false
-		VehicleTrade.set_ask(index, ask.text.to_int())
-		return true)
-	if int(item.ask) > 0:
-		ui.label(card, "İlan fiyatı %s  ·  Hedef kâr %s" % [ui.price(item.ask), ui.price(VehicleTrade.profit_of(index))])
+	ui.cards.card(card, "stock_pricing", str(item.id), "Satış fiyatını belirle",
+		"İlanda · " + ui.price(int(item.ask)) if int(item.ask) > 0 else "Hazır fiyat seç veya kendi fiyatını yaz",
+		func(detail: VBoxContainer): _stock_price(detail, index, item), "cash")
 	var offer := int(item.get("buyer_offer", 0))
 	if offer > 0:
 		autos.margin(card, offer, int(item.expenses))
 		ui.action(card, "Alıcı teklifini kabul et  ·  " + ui.price(offer), func(): return VehicleTrade.accept_buyer(index))
 		var counter = ui.amount(card, "Karşı teklif", int(item.ask))
 		ui.action(card, "Alıcıya karşı teklif ver", func(): return VehicleTrade.counter_buyer(index, counter.text.to_int()))
+
+func _stock_price(card: VBoxContainer, index: int, item: Dictionary) -> void:
+	var fair := VehicleTrade.suggested_price(index)
+	var current := int(item.ask)
+	var ask: LineEdit = ui.amount(card, "Satış fiyatı", current if current > 0 else fair)
+	var presets: HBoxContainer = ui.row(card)
+	var preview: Label = ui.label(card, "", 14)
+	var update := func():
+		var amount := ask.text.to_int() if ask.text.is_valid_int() else 0
+		var spread := VehicleTrade.listing_outlook(item, amount)
+		if spread.is_empty():
+			preview.text = "Pozitif bir satış fiyatı yaz."
+			return
+		var offer: String = ui.price(spread.low)
+		if int(spread.high) != int(spread.low):
+			offer += " – " + ui.price(spread.high)
+		preview.text = "Teklif gelme ihtimali: %%%d / piyasa turu\nOlası teklif: %s\nMasraflar sonrası: %s – %s" % [
+			roundi(float(spread.chance) * 100.0), offer, ui.price(spread.net_low), ui.price(spread.net_high)]
+		preview.add_theme_color_override("font_color", ui.money_tone(int(spread.net_low)))
+	for preset in [{"title": "Çabuk sat", "ratio": 0.93}, {"title": "Yüksek fiyat", "ratio": 1.04}]:
+		var price := maxi(1, roundi(fair * float(preset.ratio)))
+		var button: Button = ui.btn(presets, preset.title, func():
+			ask.text = str(price)
+			update.call())
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ask.text_changed.connect(func(_text): update.call())
+	update.call()
+	ui.primary(ui.action(card, "Satış ilanını yayınla", func():
+		if not ask.text.is_valid_int() or ask.text.to_int() <= 0 or ask.text.to_int() > 999999999:
+			return false
+		VehicleTrade.set_ask(index, ask.text.to_int())
+		return true), "teal")
+	if int(item.get("buyer_offer", 0)) > 0:
+		ui.label(card, "Fiyatı değiştirirsen bekleyen teklif kapanır.", 13)
 
 func construction() -> void:
 	var unlocked := Contractor.is_unlocked()
