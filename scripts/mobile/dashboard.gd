@@ -149,8 +149,10 @@ func _advance_toast() -> void:
 	else:
 		_show_toast(toast_queue.pop_front())
 
-func _track_salon_steps() -> void:
-	for title in Enterprise.plan.track_salon_steps():
+func _track_milestones() -> void:
+	var titles := Enterprise.plan.track_salon_steps()
+	titles.append_array(Enterprise.plan.track_growth())
+	for title in titles:
 		var message := "Hedef tamamlandı · " + title
 		_record_activity(message)
 		if toast_timer.is_stopped():
@@ -652,7 +654,7 @@ func money_tone(value: int) -> Color:
 
 func save_and_render(keep_scroll := false) -> void:
 	if initialized:
-		_track_salon_steps()
+		_track_milestones()
 	if not SaveManager.save_game(false):
 		_toast("Kayıt başarısız: " + SaveManager.last_error)
 	render(keep_scroll)
@@ -696,6 +698,7 @@ func _launch() -> void:
 	pending_applications = 0
 	pending_buyers = 0
 	Enterprise.plan.track_salon_steps()
+	Enterprise.plan.track_growth()
 	Clock.running = false
 	Sim.start()
 	Sim.paused = true

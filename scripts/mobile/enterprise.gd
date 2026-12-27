@@ -80,14 +80,27 @@ func net_worth() -> int:
 		total += int(branch.cost) * 7 / 10 + int(branch.capital)
 	return total
 
+func branch_open_cost(city: String) -> int:
+	if not Balance.CITIES.has(city):
+		return 0
+	return roundi(14000 * float(Balance.city_data(city).rent_mult) * inflation())
+
+func branch_city_outlook(city: String) -> Dictionary:
+	var data := Balance.city_data(city)
+	if data.is_empty():
+		return {}
+	var available := city != City.selected and not branches.any(func(branch):
+		return branch.city == city and branch.sector == "Spor salonu")
+	return {"available": available, "opening": branch_open_cost(city),
+		"daily": _branch_cost({"city": city, "manager": false}),
+		"demand": roundi(float(data.demand_mult) * 100.0)}
+
 func open_branch(city: String) -> bool:
-	if not Balance.CITIES.has(city) or city == City.selected:
+	var outlook := branch_city_outlook(city)
+	if outlook.is_empty() or not outlook.available:
 		return false
-	for branch in branches:
-		if branch.city == city and branch.sector == "Spor salonu":
-			return false
-	var cost := roundi(14000 * float(Balance.city_data(city).rent_mult) * inflation())
-	return open_company("Spor salonu", city, cost, Balance.city_data(city).name + " Şubesi")
+	var title := String(Balance.city_data(city).name) + " Şubesi"
+	return open_company("Spor salonu", city, int(outlook.opening), title)
 
 func open_company(sector: String, city: String, cost: int, title: String) -> bool:
 	if not Balance.CITIES.has(city) or cost < 1000 or title.strip_edges().is_empty():

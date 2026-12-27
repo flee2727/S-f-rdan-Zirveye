@@ -7,6 +7,7 @@ var leases: Dictionary = {}
 var asking: Dictionary = {}
 var improvements: Dictionary = {}
 var occupied: Dictionary = {}
+var review_days: Dictionary = {}
 
 func _ready() -> void:
 	Events.day_changed.connect(_on_day_changed)
@@ -17,6 +18,7 @@ func reset() -> void:
 	asking = {}
 	improvements = {}
 	occupied = {}
+	review_days = {}
 
 func count(id: String) -> int:
 	return int(owned.get(id, 0))
@@ -73,6 +75,7 @@ func sell(id: String) -> bool:
 	if int(owned[id]) <= 0:
 		owned.erase(id)
 		asking.erase(id)
+		review_days.erase(id)
 		improvements.erase(id)
 	GameState.earn(refund, false, "emlak", "Mülk satışı")
 	Events.property_sold.emit(id)
@@ -109,7 +112,7 @@ func _on_day_changed(_day: int) -> void:
 
 func to_dict() -> Dictionary:
 	return {"owned": owned.duplicate(), "leases": leases.duplicate(true), "asking": asking.duplicate(),
-		"improvements": improvements.duplicate(), "occupied": occupied.duplicate()}
+		"improvements": improvements.duplicate(), "occupied": occupied.duplicate(), "review_days": review_days.duplicate()}
 
 func from_dict(data: Dictionary) -> void:
 	reset()
@@ -117,6 +120,7 @@ func from_dict(data: Dictionary) -> void:
 	asking = data.get("asking", {}).duplicate()
 	improvements = data.get("improvements", {}).duplicate()
 	occupied = data.get("occupied", {}).duplicate()
+	review_days = data.get("review_days", {}).duplicate()
 	if not data.has("leases"):
 		for id in data.get("owned", {}):
 			if Balance.PROPERTIES.has(id):
@@ -146,10 +150,30 @@ func resale_of(id: String) -> int:
 func ask_rent(id: String) -> int:
 	return int(asking.get(id, Balance.property_data(id).get("rent", 0)))
 
+func rent_reference(id: String) -> int:
+	var base := float(Balance.property_data(id).get("rent", 0))
+	return maxi(1, roundi(base * _index() * (1.0 + int(improvements.get(id, 0)) * 0.15)))
+
+func listing_wait_days(id: String, rent: int) -> int:
+	return maxi(1, ceili(3.0 * rent / rent_reference(id)))
+
+func next_review_day(id: String) -> int:
+	return int(review_days.get(id, 0)) if vacant_count(id) > 0 else 0
+
 func list_rent(id: String, rent: int) -> bool:
-	if count(id) <= int(occupied.get(id, 0)) or rent <= 0 or rent > 100000:
+	if vacant_count(id) <= 0 or rent <= 0 or rent > 100000:
 		return false
+	if int(asking.get(id, 0)) == rent and next_review_day(id) > 0:
+		return true
 	asking[id] = rent
+	review_days[id] = Clock.day + listing_wait_days(id, rent)
+	return true
+
+func cancel_rent_listing(id: String) -> bool:
+	if not asking.has(id):
+		return false
+	asking.erase(id)
+	review_days.erase(id)
 	return true
 
 func renovation_cost(id: String) -> int:
@@ -163,7 +187,11 @@ func renovate(id: String) -> bool:
 	return true
 
 func lease_status(id: String) -> String:
-	return "%d kiracı · %s/gün · Tadilat %d/3" % [int((leases.get(id, []) as Array).size()), UITheme.money(ask_rent(id)), int(improvements.get(id, 0))]
+	var active: Array = leases.get(id, [])
+	var total := 0
+	for rent in active:
+		total += int(rent)
+	return "%d kiracı · %s/gün · Tadilat %d/3" % [active.size(), UITheme.money(total), int(improvements.get(id, 0))]
 
 func open_gym() -> bool:
 	if count("dukkan") <= int(occupied.get("dukkan", 0)) + (leases.get("dukkan", []) as Array).size():
@@ -189,19 +217,33 @@ func sign_viewing_lease(id: String, renovated: bool, quoted_rent: int) -> bool:
 		return false
 	if quoted_rent <= 0 or quoted_rent != viewing_rent(id, renovated):
 		return false
-	var current: Array = leases.get(id, [])
-	current.append(quoted_rent)
-	leases[id] = current
+	_add_lease(id, quoted_rent)
+	if vacant_count(id) == 0:
+		review_days.erase(id)
 	Events.toast.emit("Anahtar teslim! İlk kira gün kapanışında kasaya girer.")
 	return true
 
+func _add_lease(id: String, rent: int) -> void:
+	var current: Array = leases.get(id, [])
+	current.append(rent)
+	leases[id] = current
+
 func _find_tenants(day: int) -> void:
 	for id in asking:
-		var active_leases: Array = leases.get(id, [])
-		if active_leases.size() + int(occupied.get(id, 0)) >= count(id):
+		if vacant_count(id) <= 0:
+			review_days.erase(id)
 			continue
-		var target := float(Balance.property_data(id).rent) * _index() * (1.0 + int(improvements.get(id, 0)) * 0.15)
-		var interval := maxi(1, ceili(3 * ask_rent(id) / maxf(target, 1.0)))
-		if day % interval == 0:
-			active_leases.append(ask_rent(id))
-			leases[id] = active_leases
+		var rent := ask_rent(id)
+		var interval := listing_wait_days(id, rent)
+		var due := int(review_days.get(id, 0))
+		if due > 0 and day < due:
+			continue
+		# Existing save files used calendar-based searches. Keep that cadence until the next lease.
+		if due == 0 and day % interval != 0:
+			continue
+		_add_lease(id, rent)
+		Events.toast.emit("%s kiralandı · %s/gün" % [Balance.property_data(id).name, UITheme.money(rent)])
+		if vacant_count(id) > 0:
+			review_days[id] = day + interval
+		else:
+			review_days.erase(id)

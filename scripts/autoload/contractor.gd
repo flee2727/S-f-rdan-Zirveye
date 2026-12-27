@@ -300,6 +300,36 @@ func rent_unit(index: int, unit_index: int) -> bool:
 	changed.emit()
 	return true
 
+func lease_exit_cost(index: int, unit_index: int) -> int:
+	var units := units_of(index)
+	if unit_index < 0 or unit_index >= units.size():
+		return 0
+	var unit: Dictionary = units[unit_index]
+	return 3 * int(unit.rent) if unit.status == "kiralik" else 0
+
+func end_unit_lease(index: int, unit_index: int) -> bool:
+	var cost := lease_exit_cost(index, unit_index)
+	if cost <= 0 or not GameState.spend(cost, "insaat", "Erken kira feshi"):
+		return false
+	var project := project_of(index)
+	project.units[unit_index].status = "sahip"
+	project.cost = int(project.cost) + cost
+	Events.toast.emit("Birim boşaldı. Satabilir veya yeniden kiralayabilirsin.")
+	changed.emit()
+	return true
+
+func project_outlook(land_id: String, project_id: String) -> Dictionary:
+	if not Balance.land_projects(land_id).has(project_id):
+		return {}
+	var spec := Balance.project_data(project_id)
+	var land := Balance.land_data(land_id)
+	var project := find_project(land_id)
+	var land_cost := int(land.price) if project.is_empty() else int(project.cost)
+	var cost := project_price(project_id)
+	return {"build": cost, "land_and_build": land_cost + cost, "days": int(spec.days),
+		"units": int(spec.units), "gross_sales": int(spec.units) * int(spec.unit_value),
+		"daily_rent": int(spec.units) * int(spec.unit_rent)}
+
 func daily_rent_income() -> int:
 	var total := 0
 	for project in projects:

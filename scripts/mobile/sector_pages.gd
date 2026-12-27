@@ -308,17 +308,11 @@ func _land_detail(card: VBoxContainer, id: String, data: Dictionary) -> void:
 	if not Contractor.land_owned(id):
 		if Contractor.is_unlocked():
 			ui.action(card, "Arsayı al  ·  " + ui.price(data.price), func(): return Contractor.buy_land(id))
-		for project_id in Balance.land_projects(id):
-			var spec := Balance.project_data(project_id)
-			var total := int(data.price) + Contractor.project_price(project_id)
-			ui.label(card, "%s · %d birim · %s arsa ve proje" % [spec.name, spec.units, ui.price(total)], 14)
+		_compare_projects(card, id, false)
 		return
 	var project := Contractor.find_project(id)
 	if String(project.project_id).is_empty():
-		for project_id in Balance.land_projects(id):
-			var spec := Balance.project_data(project_id)
-			ui.action(card, "%s · %s" % [spec.name, ui.money(Contractor.project_price(project_id))],
-				func(): return Contractor.start_project(id, project_id))
+		_compare_projects(card, id, true)
 		return
 	var idx := Contractor.projects.find(project)
 	district_art(card, 3 if Contractor.is_completed(project) else 1, 120)
@@ -333,7 +327,9 @@ func _land_detail(card: VBoxContainer, id: String, data: Dictionary) -> void:
 	if Contractor.is_completed(project):
 		autos.margin(card, int(project.revenue), int(project.cost))
 	if not Contractor.is_completed(project):
-		ui.label(card, "%d / %d gün · %d ekip" % [project.days_done, project.days_total, int(project.get("crews", 1))])
+		var crews := maxi(1, int(project.get("crews", 1)))
+		var eta := ceili(float(int(project.days_total) - int(project.days_done)) / crews)
+		ui.label(card, "%d ekip · Gecikme olmazsa %d kapanış kaldı" % [crews, eta], 14)
 		ui.action(card, "Ek ekip tut · " + ui.price(2500), func(): return Contractor.add_crew(idx), int(project.get("crews", 1)) < 3)
 		var steps := mini(2, int(project.days_total) - int(project.days_done))
 		if not project.get("extra_shift", false):
@@ -343,10 +339,37 @@ func _land_detail(card: VBoxContainer, id: String, data: Dictionary) -> void:
 	var units := Contractor.units_of(idx)
 	for i in range(units.size()):
 		var unit: Dictionary = units[i]
-		ui.label(card, "Birim %d · %s" % [unit.no, Contractor.unit_status_label(unit.status)])
-		if unit.status == "sahip":
-			ui.action(card, "Sat  ·  " + ui.money(unit.value), func(): return Contractor.sell_unit(idx, i))
-			ui.action(card, "Kirala  ·  " + ui.money(unit.rent) + "/gün", func(): return Contractor.rent_unit(idx, i))
+		ui.cards.card(card, "construction_units", "%s_%d" % [id, i], "Birim %d" % int(unit.no),
+			Contractor.unit_status_label(unit.status), func(detail: VBoxContainer): _unit_actions(detail, idx, i, unit), "holding")
+
+func _compare_projects(card: VBoxContainer, land_id: String, owned: bool) -> void:
+	for project_id in Balance.land_projects(land_id):
+		var spec := Balance.project_data(project_id)
+		var forecast := Contractor.project_outlook(land_id, project_id)
+		ui.cards.card(card, "build_compare", project_id, spec.name, "%d birim · %d oyun günü" % [forecast.units, forecast.days],
+			func(detail: VBoxContainer):
+				var totals: HBoxContainer = ui.row(detail)
+				ui.tile(totals, "Arsa ve inşaat", ui.price(forecast.land_and_build))
+				ui.tile(totals, "Hepsi satılırsa", ui.price(forecast.gross_sales))
+				ui.label(detail, "Hepsi kiralanırsa %s/gün" % ui.price(forecast.daily_rent), 14)
+				ui.label(detail, "Satış tutarı brüt. Ek ekip, gecikme ve vardiya maliyetleri hesaba dahil değil.", 13)
+				if owned:
+					ui.primary(ui.action(detail, "Projeyi başlat · " + ui.price(forecast.build),
+						func(): return Contractor.start_project(land_id, project_id), GameState.can_afford(int(forecast.build))), "teal"),
+			"build")
+
+func _unit_actions(card: VBoxContainer, project: int, index: int, unit: Dictionary) -> void:
+	match unit.status:
+		"sahip":
+			ui.action(card, "Sat · " + ui.price(unit.value), func(): return Contractor.sell_unit(project, index))
+			ui.action(card, "Kiraya ver · " + ui.price(unit.rent) + "/gün", func(): return Contractor.rent_unit(project, index))
+		"kiralik":
+			ui.label(card, "Günlük kira " + ui.price(unit.rent), 14)
+			var fee := Contractor.lease_exit_cost(project, index)
+			ui.action(card, "Kirayı sonlandır · " + ui.price(fee),
+				func(): return Contractor.end_unit_lease(project, index), GameState.can_afford(fee))
+		_:
+			ui.label(card, "Satış tutarı " + ui.price(unit.value), 14)
 
 func _project_stages(parent: Node, project: Dictionary) -> void:
 	var stage := Contractor.stage_index(project)
@@ -378,12 +401,42 @@ func _estate_detail(card: VBoxContainer, id: String, spec: Dictionary) -> void:
 		ui.label(card, RealEstate.lease_status(id))
 		if RealEstate.vacant_count(id) > 0:
 			_viewing(card, id)
-		var rent = ui.amount(card, "Günlük kira", RealEstate.ask_rent(id))
-		ui.action(card, "Kira ilanı ver", func(): return RealEstate.list_rent(id, rent.text.to_int()))
-		ui.action(card, "Tadilat  ·  " + ui.money(RealEstate.renovation_cost(id)), func(): return RealEstate.renovate(id))
+			var due := RealEstate.next_review_day(id)
+			var caption := "%s/gün · %d. gün görüşme" % [ui.price(RealEstate.ask_rent(id)), due] if due > 0 else "Fiyatı seç, kiracı aramaya başla"
+			ui.cards.card(card, "rental_pricing", id, "Kira ilanı", caption,
+				func(detail: VBoxContainer): _rent_pricing(detail, id), "cash")
+		var can_renovate := int(RealEstate.improvements.get(id, 0)) < 3
+		ui.action(card, "Tadilat · " + ui.price(RealEstate.renovation_cost(id)),
+			func(): return RealEstate.renovate(id), can_renovate and GameState.can_afford(RealEstate.renovation_cost(id)))
 		if id == "dukkan":
 			ui.action(card, "Kendi dükkânında salon aç  ·  " + ui.price(6000), RealEstate.open_gym)
 		ui.action(card, "Bir mülk sat  ·  " + ui.money(RealEstate.resale_of(id)), func(): return RealEstate.sell(id))
+
+func _rent_pricing(card: VBoxContainer, id: String) -> void:
+	var reference := RealEstate.rent_reference(id)
+	var rent: LineEdit = ui.amount(card, "Günlük kira", RealEstate.ask_rent(id))
+	var presets: HBoxContainer = ui.row(card)
+	var status: Label = ui.label(card, "", 14)
+	var refresh := func():
+		var amount := rent.text.to_int()
+		if not rent.text.is_valid_int() or amount <= 0 or amount > 100000:
+			status.text = "1 ile 100.000 arasında bir kira yaz."
+			return
+		var existing := RealEstate.next_review_day(id) if amount == RealEstate.ask_rent(id) else 0
+		var day := existing if existing > 0 else Clock.day + RealEstate.listing_wait_days(id, amount)
+		status.text = "Görüşme günü %d · Günlük kira %s" % [day, ui.price(amount)]
+	for option in [{"name": "Hızlı dolsun", "factor": 0.90}, {"name": "Yüksek kira", "factor": 1.20}]:
+		var price := maxi(1, roundi(reference * float(option.factor)))
+		var button: Button = ui.btn(presets, option.name, func():
+			rent.text = str(price)
+			refresh.call())
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rent.text_changed.connect(func(_text): refresh.call())
+	refresh.call()
+	ui.primary(ui.action(card, "Kira ilanını yayınla", func():
+		return rent.text.is_valid_int() and RealEstate.list_rent(id, rent.text.to_int())), "teal")
+	if RealEstate.asking.has(id):
+		ui.action(card, "Kira ilanını kaldır", func(): return RealEstate.cancel_rent_listing(id))
 
 func _viewing(parent: Node, id: String) -> void:
 	var viewing = ui.box(parent, "Anahtar kimde kalacak?", "", "holding")
@@ -426,11 +479,31 @@ func holding() -> void:
 	for i in range(ranks.size()):
 		_rank_line(overview, i + 1, ranks[i].name, int(ranks[i].value))
 	ui.cards.card(ui.body, "holding", "expand", "Yeni pazarlara açıl", "Şube aç, şirket kur veya devral", _expansion, "globe")
+	var progress: int = Enterprise.plan.growth_goals.size()
+	ui.cards.card(ui.body, "holding", "growth", "Büyüme defteri",
+		"%d / %d dönüm noktası" % [progress, Enterprise.plan.GROWTH_GOALS.size()], _growth, "trophy")
 	for i in range(Enterprise.branches.size()):
 		var branch: Dictionary = Enterprise.branches[i]
 		ui.cards.card(ui.body, "holding", "branch_%d" % i, String(branch.title),
 			"%s · Günlük net %s" % [Balance.city_data(branch.city).name, ui.price(branch.net)],
 			func(detail: VBoxContainer): _branch_detail(detail, i, branch), "holding")
+
+func _growth(card: VBoxContainer) -> void:
+	for goal in Enterprise.plan.GROWTH_GOALS:
+		if Enterprise.plan.growth_goals.has(goal.id):
+			var line: HBoxContainer = ui.row(card)
+			ui.glyph(line, "done", ui.money_tone(1), 17)
+			var title: Label = ui.label(line, goal.title, 14)
+			title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else:
+			ui.btn(card, goal.title, func():
+				ui.tab = int(goal.tab)
+				ui.market = int(goal.market)
+				if goal.id == "partnership":
+					ui.cards.selection["overview_jobs"] = "deals"
+				elif goal.id == "new_city":
+					ui.cards.selection["holding"] = "expand"
+				ui.render())
 
 func _expansion(expansion: VBoxContainer) -> void:
 	var cities := OptionButton.new()
@@ -438,7 +511,17 @@ func _expansion(expansion: VBoxContainer) -> void:
 	for id in ids:
 		cities.add_item(String(Balance.city_data(id).name))
 	expansion.add_child(cities)
-	ui.primary(ui.action(expansion, "Salon şubesi aç", func(): return Enterprise.open_branch(ids[cities.selected])))
+	var district: Label = ui.label(expansion, "", 14)
+	var open: Button = ui.primary(ui.action(expansion, "Salon şubesi aç", func(): return Enterprise.open_branch(ids[cities.selected])))
+	var refresh := func():
+		var info := Enterprise.branch_city_outlook(ids[cities.selected])
+		district.text = "Açılış %s · Günlük gider %s\nTalep endeksi %d" % [
+			ui.price(info.opening), ui.price(info.daily), info.demand]
+		if not info.available:
+			district.text += "\nBu şehirde zaten salonun var."
+		open.disabled = not info.available or not GameState.can_afford(int(info.opening))
+	cities.item_selected.connect(func(_selected): refresh.call())
+	refresh.call()
 	ui.label(expansion, "Şirket adı", 13).add_theme_color_override("font_color", ui.muted())
 	var name = ui.field(expansion, "Şirket adını gir")
 	ui.action(expansion, "Hizmet şirketi kur · " + ui.price(22000), func():

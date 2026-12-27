@@ -127,6 +127,11 @@ func _run() -> void:
 	_press(dashboard, "Temizle · " + dashboard.price(300))
 	await get_tree().process_frame
 	check(bool(car.detailed), "alıcı kartından araç hazırlanabiliyor")
+	var forecast := VehicleTrade.preparation_outlook(car, VehicleTrade.current_request())
+	check(int(forecast.prep) == 0 and int(forecast.quote) == VehicleTrade.delivery_price(car),
+		"hazırlık tahmini gerçek alıcı fiyatıyla eşleşir")
+	check(VehicleTrade.upcoming_request().client != VehicleTrade.current_request().client,
+		"sıradaki alıcı ayrı ve önceden belirli")
 	var quote := VehicleTrade.delivery_price(car)
 	check(quote > 0 and not VehicleTrade.deliver(car.id, 0, quote) and not VehicleTrade.deliver(car.id, VehicleTrade.customer_id, quote + 1), "eski veya değiştirilmiş fiyat geçersiz")
 	var prior := Ledger.entries.size()
@@ -249,6 +254,25 @@ func _run() -> void:
 		GameState.money == cash_before_shift - Contractor.EXTRA_SHIFT_COST, "ek vardiya projeyi ilerletir ve bütçeye işler")
 	check(not Contractor.run_extra_shift("cesme"), "aynı şantiyede ikinci vardiya alınamaz")
 	check(RealEstate.buy("daire") and RealEstate.list_rent("daire", 220), "kiracı ilanı")
+	var first_due := RealEstate.next_review_day("daire")
+	var reference := RealEstate.rent_reference("daire")
+	var fast_days := RealEstate.listing_wait_days("daire", roundi(reference * 0.9))
+	var high_days := RealEstate.listing_wait_days("daire", roundi(reference * 1.2))
+	check(first_due > Clock.day and high_days > fast_days and RealEstate.list_rent("daire", 220)
+		and RealEstate.next_review_day("daire") == first_due, "kira stratejisi süreyi değiştirir, aynı fiyat tarihi korur")
+	check(SaveManager.apply_payload(SaveManager.build_payload()) and RealEstate.next_review_day("daire") == first_due,
+		"kiracı görüşme günü kayıtta korunuyor")
+	var rental_listing := SaveManager.build_payload()
+	check(RealEstate.cancel_rent_listing("daire") and RealEstate.next_review_day("daire") == 0
+		and RealEstate.vacant_count("daire") == 1 and not RealEstate.cancel_rent_listing("daire"),
+		"ilanda vazgeçmek mülkü veya kirayı değiştirmez")
+	check(SaveManager.apply_payload(rental_listing), "kaldırma testinden önceki ilan geri geldi")
+	var villa_quote := Contractor.project_outlook("cesme", "villa")
+	check(int(villa_quote.units) == 2 and int(villa_quote.gross_sales) == 156000
+		and int(villa_quote.land_and_build) > int(villa_quote.build), "proje karşılaştırması arsa ve brüt satışları hesaba katar")
+	var city_quote := Enterprise.branch_city_outlook("bursa")
+	check(city_quote.available and int(city_quote.opening) == Enterprise.branch_open_cost("bursa")
+		and int(city_quote.daily) > 0 and int(city_quote.demand) > 0, "şehir rehberi gerçek açılış tutarını gösterir")
 	var before_viewing := SaveManager.build_payload()
 	var basic_quote := RealEstate.viewing_rent("daire", false)
 	var premium_quote := RealEstate.viewing_rent("daire", true)
@@ -312,6 +336,18 @@ func _run() -> void:
 	Enterprise.plan.settle(int(Enterprise.plan.agreement.get("due", Clock.day)))
 	check(Enterprise.plan.last_result.success and Enterprise.plan.completed_partnerships.has("first_keys"),
 		"kiralanan mülk ve daire ortaklığı kapatır")
+	Enterprise.plan.track_growth()
+	check(Enterprise.plan.growth_goals.has("first_build") and Enterprise.plan.growth_goals.has("first_lease")
+		and Enterprise.plan.growth_goals.has("new_city") and Enterprise.plan.growth_goals.has("partnership"),
+		"büyüme defteri gerçek işletme olaylarına göre tamamlanır")
+	check(SaveManager.apply_payload(SaveManager.build_payload()) and Enterprise.plan.growth_goals.has("first_build")
+		and Enterprise.plan.track_growth().is_empty(), "dönüm noktaları yüklenir ve tekrar bildirim üretmez")
+	var fee := Contractor.lease_exit_cost(villa_index, 0)
+	var exit_cash := GameState.money
+	check(fee > 0 and Contractor.end_unit_lease(villa_index, 0)
+		and GameState.money == exit_cash - fee and not Contractor.end_unit_lease(villa_index, 0),
+		"kira feshi bir kez ücret alır ve birimi boşaltır")
+	check(Contractor.sell_unit(villa_index, 0), "kira feshi sonrası daire yeniden satılabilir")
 	check(SaveManager.apply_payload(before_partnerships), "önceki ekonomiye dönüldü")
 	for side in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(480, 800)]:
 		get_window().size = side

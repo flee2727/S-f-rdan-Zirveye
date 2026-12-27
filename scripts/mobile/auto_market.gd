@@ -60,6 +60,31 @@ func brief(parent: Node, find_match: Callable) -> void:
 		GameState.can_afford(VehicleTrade.CUSTOMER_EXPRESS_COST))
 	ui.primary(skip)
 
+	var upcoming := VehicleTrade.upcoming_request()
+	var facts := PackedStringArray([str(upcoming.segment) if not String(upcoming.segment).is_empty() else "Her kasa"])
+	if upcoming.clean:
+		facts.append("temiz")
+	if upcoming.repair:
+		facts.append("arızasız")
+	ui.cards.card(card, "auto_upcoming", "next", "Sıradaki alıcı", "%s · %s" % [upcoming.client, " · ".join(facts)],
+		func(detail: VBoxContainer): _upcoming_detail(detail, upcoming), "market")
+
+func _upcoming_detail(card: VBoxContainer, upcoming: Dictionary) -> void:
+	ui.label(card, "Piyasa değerinin %%%d üstünde ödeme." % int(upcoming.bonus), 14)
+	var matches := 0
+	for item in VehicleTrade.inventory:
+		var outlook := VehicleTrade.preparation_outlook(item, upcoming)
+		if outlook.is_empty():
+			continue
+		matches += 1
+		ui.label(card, VehicleTrade.vehicle_label(item), 15)
+		ui.label(card, "Hazırlık %s · Tahmini teklif %s" % [ui.price(outlook.prep), ui.price(outlook.quote)], 13)
+		var net := int(outlook.net)
+		ui.label(card, "Tahmini net %s" % ui.price(net), 13).add_theme_color_override("font_color", ui.money_tone(net))
+	if matches == 0:
+		ui.label(card, "Stokta bu alıcıya uygun kasa yok.", 13)
+
+
 func _buyer_dialogue(parent: Node, request: Dictionary) -> void:
 	var lines := [
 		"Çekimlere giderken arabamın içi pırıl pırıl olsun.",
@@ -112,8 +137,8 @@ func _buyer_actions(card: VBoxContainer, request: Dictionary, find_match: Callab
 	var item: Dictionary = VehicleTrade.inventory[candidate]
 	ui.label(card, "%s · Teslimat hazırlığı" % VehicleTrade.vehicle_label(item), 14)
 	if request.clean and not item.get("detailed", false):
-		ui.action(card, "Temizle · " + ui.price(300),
-			func(): return VehicleTrade.detail(candidate), GameState.can_afford(300))
+		ui.action(card, "Temizle · " + ui.price(VehicleTrade.DETAIL_COST),
+			func(): return VehicleTrade.detail(candidate), GameState.can_afford(VehicleTrade.DETAIL_COST))
 	if request.repair and not item.faults.is_empty():
 		var cost := VehicleTrade.repair_cost(candidate)
 		ui.action(card, "Onar · " + ui.price(cost),

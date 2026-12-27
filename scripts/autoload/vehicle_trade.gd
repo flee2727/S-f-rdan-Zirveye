@@ -14,6 +14,7 @@ var deals := 0
 var realized_profit := 0
 var recent_sales: Array = []
 const SALES_WAGE := 90
+const DETAIL_COST := 300
 const CUSTOMER_INTERVAL := 60.0
 const CUSTOMER_EXPRESS_COST := 250
 
@@ -429,11 +430,14 @@ func repair(index: int) -> bool:
 		Events.toast.emit(Loc.t("toast_no_money"))
 		return false
 	item["faults"] = []
-	item["condition"] = clampf(float(item.get("condition", 70.0)) + 12.0, 0.0, 100.0)
+	item["condition"] = _condition_after_repair(item)
 	item["expenses"] = int(item.get("expenses", 0)) + cost
 	changed.emit()
 	Events.toast.emit("Araç bakımı yapıldı (%s)." % UITheme.money(cost))
 	return true
+
+func _condition_after_repair(item: Dictionary) -> float:
+	return clampf(float(item.get("condition", 70.0)) + 12.0, 0.0, 100.0)
 
 func suggested_price(index: int) -> int:
 	if index < 0 or index >= inventory.size():
@@ -505,6 +509,25 @@ func try_sell(index: int) -> bool:
 func current_request() -> Dictionary:
 	return REQUESTS[(customer_id - 1) % REQUESTS.size()]
 
+func upcoming_request() -> Dictionary:
+	return REQUESTS[customer_id % REQUESTS.size()]
+
+func preparation_outlook(item: Dictionary, request: Dictionary) -> Dictionary:
+	if not _matches_request(item, request):
+		return {}
+	var projected := item.duplicate()
+	var prep := 0
+	if request.clean and not projected.get("detailed", false):
+		prep += DETAIL_COST
+		projected.detailed = true
+	if request.repair and not (projected.get("faults", []) as Array).is_empty():
+		prep += repair_cost_of(projected)
+		projected.faults = []
+		projected.condition = _condition_after_repair(projected)
+	var quote := _request_quote(projected, request)
+	return {"prep": prep, "quote": quote, "net": quote - int(item.get("expenses", 0)) - prep}
+
+
 func advance_customer_time(seconds: float) -> bool:
 	if not Enterprise.active() or seconds <= 0.0:
 		return false
@@ -529,7 +552,10 @@ func _next_customer() -> void:
 	customer_served = false
 
 func matches_request(item: Dictionary) -> bool:
-	var segment: String = current_request().segment
+	return _matches_request(item, current_request())
+
+func _matches_request(item: Dictionary, request: Dictionary) -> bool:
+	var segment: String = request.segment
 	return segment.is_empty() or Balance.car_data(item.model).segment == segment
 
 func delivery_price(item: Dictionary) -> int:
@@ -540,6 +566,9 @@ func delivery_price(item: Dictionary) -> int:
 		return 0
 	if request.repair and not item.faults.is_empty():
 		return 0
+	return _request_quote(item, request)
+
+func _request_quote(item: Dictionary, request: Dictionary) -> int:
 	return roundi(fair_value_of(item) * (1.0 + request.bonus / 100.0))
 
 func deliver(id: int, expected_customer: int, quoted: int) -> bool:
@@ -646,10 +675,10 @@ func detail(index: int) -> bool:
 	if index < 0 or index >= inventory.size():
 		return false
 	var item: Dictionary = inventory[index]
-	if bool(item.get("detailed", false)) or not GameState.spend(300, "arac", "Araç temizliği"):
+	if bool(item.get("detailed", false)) or not GameState.spend(DETAIL_COST, "arac", "Araç temizliği"):
 		return false
 	item.detailed = true
-	item.expenses = int(item.expenses) + 300
+	item.expenses = int(item.expenses) + DETAIL_COST
 	return true
 
 func accept_buyer(index: int) -> bool:

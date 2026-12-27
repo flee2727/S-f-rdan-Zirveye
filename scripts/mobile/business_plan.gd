@@ -49,6 +49,16 @@ const SALON_STEPS := [
 	{"id": "close", "title": "İlk hesabı kapat"},
 ]
 
+const GROWTH_GOALS := [
+	{"id": "first_sale", "title": "İlk araç satışı", "tab": 2, "market": 0},
+	{"id": "gallery", "title": "İlk galeri", "tab": 2, "market": 0},
+	{"id": "first_lease", "title": "İlk kiracı", "tab": 2, "market": 2},
+	{"id": "first_build", "title": "İlk bina", "tab": 2, "market": 1},
+	{"id": "new_city", "title": "Başka şehirde ilk şube", "tab": 3, "market": 0},
+	{"id": "partnership", "title": "İlk sektör ortaklığı", "tab": 0, "market": 0},
+]
+
+var growth_goals: Array = []
 var completed_partnerships: Array = []
 var salon_steps: Array = []
 var agreement: Dictionary = {}
@@ -195,12 +205,33 @@ func track_salon_steps() -> PackedStringArray:
 			done.append(step.title)
 	return done
 
+func track_growth() -> PackedStringArray:
+	var newly_done := PackedStringArray()
+	var reached := {
+		"first_sale": VehicleTrade.deals > 0,
+		"gallery": VehicleTrade.is_unlocked(),
+		"first_lease": RealEstate.daily_rent() > 0 or Contractor.rented_units() > 0,
+		"first_build": Contractor.projects.any(func(project): return Contractor.is_completed(project)),
+		"new_city": Enterprise.branches.any(func(branch): return branch.city != City.selected and branch.sector == "Spor salonu"),
+		"partnership": not completed_partnerships.is_empty(),
+	}
+	for goal in GROWTH_GOALS:
+		if reached[goal.id] and not growth_goals.has(goal.id):
+			growth_goals.append(goal.id)
+			newly_done.append(goal.title)
+	return newly_done
+
 func to_dict() -> Dictionary:
-	return {"completed_partnerships": completed_partnerships.duplicate(), "salon_steps": salon_steps.duplicate(), "agreement": agreement.duplicate(true), "last_result": last_result.duplicate(),
+	return {"growth_goals": growth_goals.duplicate(), "completed_partnerships": completed_partnerships.duplicate(), "salon_steps": salon_steps.duplicate(), "agreement": agreement.duplicate(true), "last_result": last_result.duplicate(),
 		"fulfilled": fulfilled, "last_signed_day": last_signed_day, "week_until": week_until,
 		"completed_goals": completed_goals.duplicate(), "week_claimed": week_claimed}
 
 func from_dict(data: Dictionary) -> void:
+	growth_goals = []
+	var saved_goals: Array = data.get("growth_goals", [])
+	for goal in GROWTH_GOALS:
+		if saved_goals.has(goal.id):
+			growth_goals.append(goal.id)
 	completed_partnerships = []
 	var completed: Array = data.get("completed_partnerships", [])
 	for partnership in PARTNERSHIPS:
