@@ -7,7 +7,6 @@ signal changed()
 var list: Array = []
 var prospects: Array = []
 const PROSPECT_INTERVAL := 60.0
-const EXPRESS_PROSPECT_COST := 250
 var prospect_remaining := PROSPECT_INTERVAL
 var monthly_fee := Balance.BASE_MONTHLY_FEE
 var plan_prices: Dictionary = {}
@@ -149,22 +148,10 @@ func advance_prospect_time(seconds: float) -> bool:
 	prospect_remaining = maxf(0.0, prospect_remaining - seconds)
 	if prospect_remaining > 0.0:
 		return false
-	_add_timed_prospect()
-	return true
-
-func invite_prospect() -> bool:
-	if not can_add_prospect() or not GameState.spend(EXPRESS_PROSPECT_COST, "pazarlama", "Salon üyelik daveti"):
-		return false
-	_add_timed_prospect("aylik")
-	return true
-
-func _add_timed_prospect(plan := "") -> void:
-	var candidate := _make_prospect()
-	if not plan.is_empty():
-		candidate.plan = plan
-	prospects.append(candidate)
+	prospects.append(_make_prospect())
 	prospect_remaining = PROSPECT_INTERVAL
 	changed.emit()
+	return true
 
 func _make_prospect() -> Dictionary:
 	var plans := Balance.plan_ids()

@@ -47,15 +47,18 @@ func _run() -> void:
 	var before_cards := SaveManager.build_payload()
 	var gym_count := Members.prospects.size()
 	var gym_cash := GameState.money
-	check(Members.advance_prospect_time(Members.PROSPECT_INTERVAL) and Members.prospects.size() == gym_count + 1 and Clock.day == 1,
-		"salon başvurusu gün değişmeden gelir")
-	check(Members.invite_prospect() and Members.prospects.back().plan == "aylik" and GameState.money == gym_cash - Members.EXPRESS_PROSPECT_COST,
-		"salon daveti aylık aday ekler ve oyun parası harcar")
+	check(not Members.advance_prospect_time(Members.PROSPECT_INTERVAL - 1.0) and Members.prospects.size() == gym_count,
+		"süre dolmadan aday gelmez")
+	check(Members.advance_prospect_time(1.0) and Members.prospects.size() == gym_count + 1
+		and Clock.day == 1 and GameState.money == gym_cash, "salon başvurusu ücretsiz ve gün değişmeden gelir")
 	SaveManager.apply_payload(before_cards)
 	dashboard.tab = 1
 	dashboard.render()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_press(dashboard, "Üyelik başvuruları")
+	check(_button(dashboard, "Aylık üyelik adayı çağır · " + dashboard.price(250)) == null,
+		"başvurular kartında ücretli aday düğmesi yok")
 	check(dashboard.body.find_children("*", "OptionButton", true, false).is_empty(), "salonda açılır menü yok")
 	check(_button(dashboard, "Fiyatı kaydet") == null and _button(dashboard, "Antrenör") == null, "paket ve personel ayrıntıları kapalı başlıyor")
 	_press(dashboard, "3 Aylık")

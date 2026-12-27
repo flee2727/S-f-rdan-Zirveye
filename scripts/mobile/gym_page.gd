@@ -117,8 +117,6 @@ func _shop(parent: VBoxContainer) -> void:
 				func(): return Gym.buy_mobile(type)), "tools")
 
 func _applications(parent: VBoxContainer) -> void:
-	ui.action(parent, "Aylık üyelik adayı çağır · " + ui.price(Members.EXPRESS_PROSPECT_COST),
-		Members.invite_prospect, Members.can_add_prospect() and GameState.can_afford(Members.EXPRESS_PROSPECT_COST))
 	if Members.prospects.is_empty():
 		ui.label(parent, "Bekleyen başvuru yok.", 14)
 		return
