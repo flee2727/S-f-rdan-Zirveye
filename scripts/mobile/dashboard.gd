@@ -130,6 +130,9 @@ func _colors() -> void:
 	theme = style
 
 func _header() -> void:
+	if tab == 2:
+		_market_header()
+		return
 	var header_panel := PanelContainer.new()
 	header_panel.add_theme_stylebox_override("panel", framed(panel_tone(), _outline(), 14))
 	shell.add_child(header_panel)
@@ -142,6 +145,63 @@ func _header() -> void:
 	glyph(brand_area, "market", Color("#9a530a") if Enterprise.light else GOLD, 21)
 	_icon_button(header, "settings", "Ayarlar", _show_settings)
 	bell = _icon_button(header, "bell", "Bildirimler", _show_activity)
+
+func _market_header() -> void:
+	var header := row(shell)
+	var wordmark := VBoxContainer.new()
+	wordmark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wordmark.add_theme_constant_override("separation", 0)
+	header.add_child(wordmark)
+	var first := label(wordmark, "SIFIRDAN", 15)
+	var brand_line := row(wordmark)
+	var second := label(brand_line, "ZİRVEYE", 23)
+	glyph(brand_line, "market", Color("#915000") if Enterprise.light else GOLD, 18)
+	for line in [first, second]:
+		line.autowrap_mode = TextServer.AUTOWRAP_OFF
+		line.add_theme_font_override("font", strong)
+	second.add_theme_color_override("font_color", Color("#915000") if Enterprise.light else Color("#ffd46e"))
+	var cash_pill := PanelContainer.new()
+	cash_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var gold := framed(Color("#f6e4b3") if Enterprise.light else Color("#57401d"), Color("#cba659"), 10)
+	gold.content_margin_left = 8
+	gold.content_margin_right = 8
+	gold.content_margin_top = 6
+	gold.content_margin_bottom = 6
+	gold.shadow_color = Color(0.96, 0.65, 0.20, 0.22)
+	gold.shadow_size = 6
+	cash_pill.add_theme_stylebox_override("panel", gold)
+	header.add_child(cash_pill)
+	var cash := label(cash_pill, price(GameState.money), 14)
+	cash.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cash.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cash_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cash.tooltip_text = price(GameState.money)
+	cash.add_theme_color_override("font_color", Color("#67420d") if Enterprise.light else Color("#ffdc7b"))
+	cash.add_theme_font_override("font", strong)
+	var settings := _icon_button(header, "settings", "Ayarlar", _show_settings)
+	bell = _icon_button(header, "bell", "Bildirimler", _show_activity)
+	for button in [settings, bell]:
+		button.flat = false
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+func _market_background() -> void:
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color("#2e214e"), Color("#171e37"), Color("#0d1729")])
+	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 256
+	texture.height = 256
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.98, 0.10)
+	texture.fill_to = Vector2(0.08, 0.80)
+	var background := TextureRect.new()
+	background.texture = texture
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _icon_button(parent: Node, icon: String, title: String, callback: Callable) -> Button:
 	var item := Button.new()
@@ -219,7 +279,11 @@ func _navigation() -> void:
 		var style := framed(surface_tone() if tab == i else Color.TRANSPARENT, Color.TRANSPARENT, 9)
 		if tab == i:
 			style.border_color = Color("#229187") if Enterprise.light else ACCENT
-			style.border_width_top = 2
+			if tab == 2:
+				style.bg_color = Color("#153d50") if not Enterprise.light else surface_tone()
+				style.border_width_bottom = 2
+			else:
+				style.border_width_top = 2
 		item.add_theme_stylebox_override("normal", style)
 		item.add_theme_stylebox_override("focus", framed(Color.TRANSPARENT, _outline(), 9))
 		nav.add_child(item)
@@ -255,7 +319,9 @@ func render(keep_scroll := false) -> void:
 		child.queue_free()
 	cards.begin_render()
 	_colors()
-	if initialized:
+	if initialized and tab == 2 and not Enterprise.light:
+		_market_background()
+	elif initialized:
 		var bg := ColorRect.new()
 		bg.color = Color("#e8eff7") if Enterprise.light else Color("#101a2a")
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE

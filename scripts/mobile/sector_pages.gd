@@ -28,8 +28,12 @@ func market_page() -> void:
 			ui.market = i
 			ui.render())
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_override("font", ui.strong)
 		if i == ui.market:
 			ui.primary(button, "teal")
+			var active: StyleBoxFlat = button.get_theme_stylebox("normal").duplicate()
+			active.border_width_bottom = 3
+			button.add_theme_stylebox_override("normal", active)
 	match int(ui.market):
 		0: vehicles()
 		1: construction()
@@ -45,16 +49,32 @@ func district_art(parent: Node, slot: int, height: int) -> void:
 
 func vehicles() -> void:
 	var dealer := VehicleTrade.is_unlocked()
-	var summary = ui.box(ui.body, "Galeri" if dealer else "Mahalle oto pazarı", "", "car")
-	district_art(summary, 2, 125)
-	if dealer:
-		var indicators = ui.row(summary)
-		ui.chip(indicators, "%d kurgusal model" % Balance.car_ids().size(), "car")
-		ui.chip(indicators, "Endeks %.1f" % (Enterprise.car_index() * 100), "market", true)
-	var metrics = ui.row(summary)
-	ui.tile(metrics, "Kasa", ui.price(GameState.money), ui.money_tone(1))
-	ui.tile(metrics, "Stok %d / %d · Net" % [VehicleTrade.inventory.size(), VehicleTrade.stock_limit()],
-		ui.price(VehicleTrade.realized_profit), ui.money_tone(VehicleTrade.realized_profit))
+	var summary: VBoxContainer = ui.box(ui.body, "Oto Galerisi" if dealer else "Mahalle Oto Pazarı", "", "car")
+	var edge := Color("#48858a") if Enterprise.light else Color("#47919c")
+	var style: StyleBoxFlat = ui.framed(ui.panel_tone(), edge, 15)
+	style.set_border_width_all(2)
+	style.shadow_color = Color(0.13, 0.70, 0.76, 0.19)
+	style.shadow_size = 8
+	summary.get_parent().add_theme_stylebox_override("panel", style)
+	var heading := summary.get_child(0) as HBoxContainer
+	var rank: Label = ui.label(heading, "Açık galeri" if dealer else "Küçük pazar", 12)
+	rank.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rank.add_theme_color_override("font_color", ui.muted())
+	district_art(summary, 2, 131)
+	var metrics: HBoxContainer = ui.row(summary)
+	ui.tile(metrics, "Kasa", ui.price(GameState.money), Color("#915000") if Enterprise.light else Color("#ffd46e"), true)
+	var used := VehicleTrade.inventory.size()
+	var limit := VehicleTrade.stock_limit()
+	var stock: VBoxContainer = ui.tile(metrics, "Stok", "%d / %d" % [used, limit], ui.money_tone(1))
+	var progress := ProgressBar.new()
+	progress.show_percentage = false
+	progress.max_value = limit
+	progress.value = used
+	progress.custom_minimum_size.y = 7
+	progress.add_theme_stylebox_override("background", ui.framed(ui.panel_tone(), ui._outline(), 5))
+	progress.add_theme_stylebox_override("fill", ui.framed(Color("#23adae"), Color("#5ed3d0"), 5))
+	stock.add_child(progress)
+	ui.label(stock, "Net %s" % ui.price(VehicleTrade.realized_profit), 12)
 	autos.history(summary)
 	autos.brief(ui.body, func():
 		buyer_only = true
@@ -125,7 +145,9 @@ func _vehicle_inventory(dealer: bool) -> void:
 	var stock = ui.box(ui.body, "Galeri stoku" if dealer else "Aracım", "", "car")
 	for index in range(VehicleTrade.inventory.size()):
 		var item: Dictionary = VehicleTrade.inventory[index]
-		var status := "Alıcı teklifi · %s" % ui.price(int(item.buyer_offer)) if int(item.get("buyer_offer", 0)) > 0 else "Toplam maliyet %s" % ui.price(int(item.expenses))
+		var status := "Kondisyon %d%% · Değer %s" % [int(item.condition), ui.price(VehicleTrade.fair_value_of(item))]
+		if int(item.get("buyer_offer", 0)) > 0:
+			status = "İlan teklifi · " + ui.price(int(item.buyer_offer))
 		var owned = ui.cards.card(stock, "vehicle_stock", str(item.id), VehicleTrade.vehicle_label(item), status,
 			func(detail: VBoxContainer): _vehicle_stock(detail, index, item))
 		autos.photo(owned, item)

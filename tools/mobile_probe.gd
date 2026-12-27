@@ -92,14 +92,19 @@ func _run() -> void:
 	check(dashboard.cards.selection.get("vehicle_listing") == str(sample.id), "fotoğraflı araç kartı açıldı")
 	check(VehicleTrade.buy(sample.id), "teslimat için araç alındı")
 	var car: Dictionary = VehicleTrade.inventory[0]
-	check(VehicleTrade.delivery_price(car) == 0 and VehicleTrade.detail(0), "ilk müşteri temizlik istiyor")
+	dashboard.render()
+	await get_tree().process_frame
+	check(VehicleTrade.delivery_price(car) == 0 and _button(dashboard, "Temizle · " + dashboard.price(300)) != null,
+		"alıcı kartı eksik temizliği gösteriyor")
+	_press(dashboard, "Temizle · " + dashboard.price(300))
+	await get_tree().process_frame
+	check(bool(car.detailed), "alıcı kartından araç hazırlanabiliyor")
 	var quote := VehicleTrade.delivery_price(car)
 	check(quote > 0 and not VehicleTrade.deliver(car.id, 0, quote) and not VehicleTrade.deliver(car.id, VehicleTrade.customer_id, quote + 1), "eski veya değiştirilmiş fiyat geçersiz")
 	var prior := Ledger.entries.size()
 	dashboard.render()
 	await get_tree().process_frame
-	_press(dashboard, VehicleTrade.vehicle_label(car))
-	_press(dashboard, "Teslim et  ·  " + dashboard.price(quote))
+	_press(dashboard, "Alıcıya sat · " + dashboard.price(quote))
 	await get_tree().process_frame
 	var receipts := Ledger.entries.slice(prior).filter(func(row): return row.label == "Araç satışı")
 	check(receipts.size() == 1 and receipts[0].amount == quote and VehicleTrade.realized_profit == quote - car.cost - 300, "teslimat tutarı ve temizlik dahil net kâr")

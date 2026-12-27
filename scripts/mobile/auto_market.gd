@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BUYERS := preload("res://assets/market_buyers.webp")
 const CARS := preload("res://assets/vehicles.png")
 const SEGMENTS := ["Hatchback", "Sedan", "SUV", "Ticari", "Coupé"]
 var ui
@@ -35,39 +36,102 @@ func photo(button: Button, item: Dictionary) -> void:
 func brief(parent: Node, find_match: Callable) -> void:
 	var request := VehicleTrade.current_request()
 	var done := VehicleTrade.customer_served
-	var card = ui.box(parent, "Teslim edildi" if done else "Pazardaki alıcı", "", "market")
-	countdown = ui.label(card, "", 14)
+	var card: VBoxContainer = ui.box(parent, "Teslim edildi" if done else "Pazardaki Alıcı", "", "market")
+	var heading := card.get_child(0) as HBoxContainer
+	countdown = ui.label(heading, "", 12)
+	countdown.autowrap_mode = TextServer.AUTOWRAP_OFF
+	countdown.add_theme_color_override("font_color", ui.muted())
 	update_countdown()
-	if not done:
-		var client = ui.label(card, request.client, 17)
-		client.add_theme_font_override("font", ui.strong)
-		client.add_theme_color_override("font_color", ui.money_tone(1))
-		var lines := {
-			"Duru Fotoğraf": "Çekimlere giderken arabamın içi pırıl pırıl olsun.",
-			"Ada Çiçek": "Dar sokaklarda rahat dönen, arızasız bir hatchback arıyorum.",
-			"Kıyı Transfer": "Misafirlerimi temiz, arızasız bir sedanla karşılayacağım.",
-			"Kent Servis": "Yarın yola çıkacağım. Arızası olmasın, kasası fark etmez.",
-		}
-		ui.label(card, "“%s”" % lines.get(request.client, ""), 15)
-		var needs := ["Her kasa" if request.segment == "" else request.segment]
+	if done:
+		ui.label(card, "Bu alıcı aracını teslim aldı.", 14)
+	else:
+		_buyer_dialogue(card, request)
+		var requirements = ui.row(card)
+		ui.chip(requirements, "Her kasa" if request.segment == "" else request.segment, "")
 		if request.clean:
-			needs.append("temizlenmiş")
+			ui.chip(requirements, "Temiz", "")
 		if request.repair:
-			needs.append("arızasız")
-		ui.label(card, " · ".join(needs), 15)
-		ui.label(card, "Teslimatta piyasanın %%%d üstünde ödeme." % request.bonus, 14)
-		if VehicleTrade.inventory.is_empty():
-			ui.primary(ui.btn(card, "Bütçeme uyan aracı bul", find_match), "teal")
+			ui.chip(requirements, "Arızasız", "")
+		ui.chip(requirements, "+%%%d ödeme" % request.bonus, "", true)
+		_buyer_actions(card, request, find_match)
 	var customer := VehicleTrade.customer_id
-	ui.action(card, "Sıradaki alıcıya geç · " + ui.price(VehicleTrade.CUSTOMER_EXPRESS_COST),
+	var skip: Button = ui.action(card, "Sıradaki alıcıya geç · " + ui.price(VehicleTrade.CUSTOMER_EXPRESS_COST),
 		func(): return VehicleTrade.call_next_customer(customer),
 		GameState.can_afford(VehicleTrade.CUSTOMER_EXPRESS_COST))
+	ui.primary(skip)
+
+func _buyer_dialogue(parent: Node, request: Dictionary) -> void:
+	var lines := [
+		"Çekimlere giderken arabamın içi pırıl pırıl olsun.",
+		"Dar sokaklarda rahat dönen, arızasız bir hatchback arıyorum.",
+		"Misafirlerimi temiz, arızasız bir sedanla karşılayacağım.",
+		"Yarın yola çıkacağım. Arızası olmasın, kasası fark etmez.",
+	]
+	var slot := (VehicleTrade.customer_id - 1) % lines.size()
+	var row: HBoxContainer = ui.row(parent)
+	row.add_theme_constant_override("separation", 10)
+	var portrait := AtlasTexture.new()
+	portrait.atlas = BUYERS
+	portrait.filter_clip = true
+	var cell := BUYERS.get_size() / 2.0
+	portrait.region = Rect2(Vector2(slot % 2, floori(slot / 2.0)) * cell, cell)
+	var frame: Panel = ui.artwork(row, portrait, 58)
+	frame.custom_minimum_size.x = 58
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(copy)
+	var client: Label = ui.label(copy, request.client, 17)
+	client.add_theme_font_override("font", ui.strong)
+	client.add_theme_color_override("font_color", ui.money_tone(1))
+	var bubble := PanelContainer.new()
+	bubble.add_theme_stylebox_override("panel", ui.framed(ui.surface_tone(), ui._outline(), 9))
+	copy.add_child(bubble)
+	ui.label(bubble, "“%s”" % lines[slot], 14)
+
+func _buyer_actions(card: VBoxContainer, request: Dictionary, find_match: Callable) -> void:
+	if VehicleTrade.inventory.is_empty():
+		ui.label(card, "Satış için önce uygun bir araç al.", 13)
+		ui.primary(ui.btn(card, "Uygun araçları bul", find_match), "teal")
+		return
+	var candidate := -1
+	for index in range(VehicleTrade.inventory.size()):
+		var item: Dictionary = VehicleTrade.inventory[index]
+		if VehicleTrade.delivery_price(item) > 0:
+			_sell_action(card, item)
+			return
+		if candidate == -1 and VehicleTrade.matches_request(item):
+			candidate = index
+	if candidate == -1:
+		ui.label(card, "Stokta uygun kasa yok. Bu alıcı %s istiyor." % request.segment, 14)
+		if VehicleTrade.free_slots() > 0:
+			ui.btn(card, "Uygun araçları bul", find_match)
+		else:
+			ui.label(card, "Yer açmak için aracını ilana koy veya sıradaki alıcıyı bekle.", 13)
+		return
+	var item: Dictionary = VehicleTrade.inventory[candidate]
+	ui.label(card, "%s · Teslimat hazırlığı" % VehicleTrade.vehicle_label(item), 14)
+	if request.clean and not item.get("detailed", false):
+		ui.action(card, "Temizle · " + ui.price(300),
+			func(): return VehicleTrade.detail(candidate), GameState.can_afford(300))
+	if request.repair and not item.faults.is_empty():
+		var cost := VehicleTrade.repair_cost(candidate)
+		ui.action(card, "Onar · " + ui.price(cost),
+			func(): return VehicleTrade.repair(candidate), GameState.can_afford(cost))
+
+func _sell_action(parent: Node, item: Dictionary) -> void:
+	var customer := VehicleTrade.customer_id
+	var quote := VehicleTrade.delivery_price(item)
+	ui.label(parent, "%s · Teslime hazır" % VehicleTrade.vehicle_label(item), 14)
+	margin(parent, quote, int(item.expenses))
+	ui.primary(ui.action(parent, "Alıcıya sat · " + ui.price(quote),
+		func(): return VehicleTrade.deliver(item.id, customer, quote)), "teal")
 
 func update_countdown() -> void:
 	if not is_instance_valid(countdown):
 		return
 	var seconds := ceili(VehicleTrade.customer_remaining)
-	var text := "Sıradaki alıcı  %d:%02d" % [seconds / 60, seconds % 60]
+	var text := "%02d:%02d" % [floori(seconds / 60.0), seconds % 60]
 	if countdown.text != text:
 		countdown.text = text
 
@@ -78,29 +142,10 @@ func margin(parent: Node, amount: int, cost: int) -> void:
 	result.add_theme_font_override("font", ui.strong)
 
 func delivery(parent: Node, item: Dictionary) -> void:
-	var customer := VehicleTrade.customer_id
 	if VehicleTrade.customer_served or not VehicleTrade.matches_request(item):
 		return
-	var request := VehicleTrade.current_request()
-	var quote := VehicleTrade.delivery_price(item)
-	var ticks := ["✓ Kasa uygun"]
-	if request.clean:
-		ticks.append("✓ Temiz" if item.get("detailed", false) else "○ Temizle")
-	if request.repair:
-		ticks.append("✓ Arızasız" if item.faults.is_empty() else "○ Onar")
-	ui.label(parent, "   ".join(ticks), 14)
-	if quote > 0:
-		ui.label(parent, request.client + " · Hemen teslim", 14)
-		margin(parent, quote, int(item.expenses))
-		ui.primary(ui.action(parent, "Teslim et  ·  " + ui.price(quote),
-			func(): return VehicleTrade.deliver(item.id, customer, quote)), "teal")
-	else:
-		var missing := []
-		if request.clean and not item.get("detailed", false):
-			missing.append("temizlik")
-		if request.repair and not item.faults.is_empty():
-			missing.append("onarım")
-		ui.label(parent, request.client + " için gerekenler → " + " ve ".join(missing), 14)
+	if VehicleTrade.delivery_price(item) > 0:
+		_sell_action(parent, item)
 
 func history(parent: Node) -> void:
 	if VehicleTrade.recent_sales.is_empty():
