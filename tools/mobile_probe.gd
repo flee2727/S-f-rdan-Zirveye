@@ -185,7 +185,22 @@ func _run() -> void:
 	check(VehicleTrade.accept_buyer(0) and VehicleTrade.inventory.is_empty(), "gerçek alıcı teklifi ve maliyet")
 	check(Contractor.unlock() and Contractor.buy_land("cesme") and Contractor.buy_land("sanayi"), "iki bağımsız arsa")
 	check(Contractor.start_project("cesme", "villa") and Contractor.start_project("sanayi", "is_merkezi"), "eşzamanlı şantiye")
+	var project := Contractor.find_project("cesme")
+	var cash_before_shift := GameState.money
+	check(Contractor.run_extra_shift("cesme") and int(project.days_done) == 2 and
+		GameState.money == cash_before_shift - Contractor.EXTRA_SHIFT_COST, "ek vardiya projeyi ilerletir ve bütçeye işler")
+	check(not Contractor.run_extra_shift("cesme"), "aynı şantiyede ikinci vardiya alınamaz")
 	check(RealEstate.buy("daire") and RealEstate.list_rent("daire", 220), "kiracı ilanı")
+	var before_viewing := SaveManager.build_payload()
+	var basic_quote := RealEstate.viewing_rent("daire", false)
+	var premium_quote := RealEstate.viewing_rent("daire", true)
+	var cash_before_lease := GameState.money
+	check(premium_quote > basic_quote and not RealEstate.sign_viewing_lease("daire", true, premium_quote),
+		"yüksek teklif tadilat olmadan açılamaz")
+	check(RealEstate.sign_viewing_lease("daire", false, basic_quote) and RealEstate.daily_rent() == basic_quote
+		and GameState.money == cash_before_lease, "anahtar tesliminde günlük kira kaydedilir, kasaya avans girmez")
+	check(not RealEstate.sign_viewing_lease("daire", false, basic_quote), "dolu mülk tekrar kiralanamaz")
+	check(SaveManager.apply_payload(before_viewing), "kiracı ziyareti testinden önceki kayıt dönüyor")
 	check(Enterprise.open_branch("bursa") and Enterprise.transfer(0, 2500) and Enterprise.hire_manager(0), "şube sermayesi ve yönetici")
 	for i in range(12):
 		Enterprise.advance_day()

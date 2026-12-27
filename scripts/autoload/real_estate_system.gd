@@ -174,6 +174,27 @@ func open_gym() -> bool:
 	occupied["dukkan"] = int(occupied.get("dukkan", 0)) + 1
 	return true
 
+func vacant_count(id: String) -> int:
+	return maxi(0, count(id) - int(occupied.get(id, 0)) - leases.get(id, []).size())
+
+func viewing_rent(id: String, renovated: bool) -> int:
+	var base := int(Balance.property_data(id).get("rent", 0))
+	var factor := 1.10 if renovated else 0.78
+	return roundi(base * _index() * factor)
+
+func sign_viewing_lease(id: String, renovated: bool, quoted_rent: int) -> bool:
+	if not Enterprise.active() or vacant_count(id) <= 0:
+		return false
+	if renovated and int(improvements.get(id, 0)) < 1:
+		return false
+	if quoted_rent <= 0 or quoted_rent != viewing_rent(id, renovated):
+		return false
+	var current: Array = leases.get(id, [])
+	current.append(quoted_rent)
+	leases[id] = current
+	Events.toast.emit("Anahtar teslim! İlk kira gün kapanışında kasaya girer.")
+	return true
+
 func _find_tenants(day: int) -> void:
 	for id in asking:
 		var active_leases: Array = leases.get(id, [])

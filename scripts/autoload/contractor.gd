@@ -5,6 +5,7 @@ extends Node
 signal changed()
 
 const STAGES := 4
+const EXTRA_SHIFT_COST := 1800
 
 var unlocked := false
 ## Her kayıt: {id, land_id, project_id, days_done, days_total, units, revenue, cost, completed_day}
@@ -32,11 +33,8 @@ func _on_day_changed(_day: int) -> void:
 			if GameState.spend(overrun, "insaat", "Şantiye ek maliyeti"):
 				project.cost = int(project.cost) + overrun
 			continue
-		project["days_done"] = mini(int(project.days_total), int(project.days_done) + int(project.get("crews", 1)))
+		_advance_project(project, int(project.get("crews", 1)))
 		changed_any = true
-		if int(project["days_done"]) >= int(project["days_total"]):
-			Events.contract_completed.emit(String(project.get("project_id", "")))
-			Events.toast.emit("%s tamamlandı. Daireleri satabilir veya kiraya verebilirsin." % project_title(project))
 	if changed_any:
 		changed.emit()
 	if Enterprise.active():
@@ -49,6 +47,27 @@ func _on_day_changed(_day: int) -> void:
 	var rent := daily_rent_income()
 	if rent > 0:
 		GameState.earn(rent, true, "insaat", "Daire kirası")
+
+func _advance_project(project: Dictionary, steps: int) -> void:
+	project.days_done = mini(int(project.days_total), int(project.days_done) + steps)
+	if is_completed(project):
+		project.completed_day = Clock.day
+		Events.contract_completed.emit(String(project.project_id))
+		Events.toast.emit("%s tamamlandı. Daireleri satabilir veya kiraya verebilirsin." % project_title(project))
+
+func run_extra_shift(land_id: String) -> bool:
+	var project := find_project(land_id)
+	if not Enterprise.active() or project.is_empty() or String(project.project_id).is_empty():
+		return false
+	if is_completed(project) or project.get("extra_shift", false):
+		return false
+	if not GameState.spend(EXTRA_SHIFT_COST, "insaat", "Tek seferlik şantiye mesaisi"):
+		return false
+	project.extra_shift = true
+	project.cost = int(project.cost) + EXTRA_SHIFT_COST
+	_advance_project(project, 2)
+	changed.emit()
+	return true
 
 ## --- Ofis açılışı ---
 

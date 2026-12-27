@@ -32,7 +32,7 @@ func photo(button: Button, item: Dictionary) -> void:
 	image.offset_bottom = 107
 	button.get_child(0).offset_top = 105
 
-func brief(parent: Node) -> void:
+func brief(parent: Node, find_match: Callable) -> void:
 	var request := VehicleTrade.current_request()
 	var done := VehicleTrade.customer_served
 	var card = ui.box(parent, "Teslim edildi" if done else "Pazardaki alıcı", "", "market")
@@ -42,6 +42,13 @@ func brief(parent: Node) -> void:
 		var client = ui.label(card, request.client, 17)
 		client.add_theme_font_override("font", ui.strong)
 		client.add_theme_color_override("font_color", ui.money_tone(1))
+		var lines := {
+			"Duru Fotoğraf": "Çekimlere giderken arabamın içi pırıl pırıl olsun.",
+			"Ada Çiçek": "Dar sokaklarda rahat dönen, arızasız bir hatchback arıyorum.",
+			"Kıyı Transfer": "Misafirlerimi temiz, arızasız bir sedanla karşılayacağım.",
+			"Kent Servis": "Yarın yola çıkacağım. Arızası olmasın, kasası fark etmez.",
+		}
+		ui.label(card, "“%s”" % lines.get(request.client, ""), 15)
 		var needs := ["Her kasa" if request.segment == "" else request.segment]
 		if request.clean:
 			needs.append("temizlenmiş")
@@ -49,6 +56,8 @@ func brief(parent: Node) -> void:
 			needs.append("arızasız")
 		ui.label(card, " · ".join(needs), 15)
 		ui.label(card, "Teslimatta piyasanın %%%d üstünde ödeme." % request.bonus, 14)
+		if VehicleTrade.inventory.is_empty():
+			ui.primary(ui.btn(card, "Bütçeme uyan aracı bul", find_match), "teal")
 	var customer := VehicleTrade.customer_id
 	ui.action(card, "Sıradaki alıcıya geç · " + ui.price(VehicleTrade.CUSTOMER_EXPRESS_COST),
 		func(): return VehicleTrade.call_next_customer(customer),
@@ -74,6 +83,12 @@ func delivery(parent: Node, item: Dictionary) -> void:
 		return
 	var request := VehicleTrade.current_request()
 	var quote := VehicleTrade.delivery_price(item)
+	var ticks := ["✓ Kasa uygun"]
+	if request.clean:
+		ticks.append("✓ Temiz" if item.get("detailed", false) else "○ Temizle")
+	if request.repair:
+		ticks.append("✓ Arızasız" if item.faults.is_empty() else "○ Onar")
+	ui.label(parent, "   ".join(ticks), 14)
 	if quote > 0:
 		ui.label(parent, request.client + " · Hemen teslim", 14)
 		margin(parent, quote, int(item.expenses))
